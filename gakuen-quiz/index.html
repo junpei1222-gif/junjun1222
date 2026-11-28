@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>学園大付属 間違い直しクイズ</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✏️</text></svg>">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
+    background: #fdf6e3;
+    color: #33322e;
+    min-height: 100vh;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 16px 16px 48px; }
+  header {
+    background: #2b6cb0; color: #fff; border-radius: 16px;
+    padding: 14px 18px; display: flex; align-items: center; gap: 10px;
+    box-shadow: 0 3px 0 #1d4e79;
+  }
+  header .ttl { font-size: 20px; font-weight: 800; line-height: 1.3; }
+  header .sub { font-size: 12px; opacity: .85; }
+  header .spacer { flex: 1; }
+  #soundBtn {
+    border: none; background: rgba(255,255,255,.18); color: #fff;
+    border-radius: 999px; padding: 8px 12px; font-size: 13px; font-weight: 700;
+    cursor: pointer; white-space: nowrap;
+  }
+  .progress-row { display: flex; align-items: center; gap: 10px; margin: 16px 2px 8px; }
+  #progressText { font-size: 14px; font-weight: 700; color: #6b6252; white-space: nowrap; }
+  .bar { flex: 1; height: 12px; background: #eee0bd; border-radius: 999px; overflow: hidden; }
+  #barFill { height: 100%; width: 0%; background: #f2b134; border-radius: 999px; transition: width .3s; }
+  #scoreText { font-size: 14px; font-weight: 700; color: #6b6252; white-space: nowrap; }
+  .card {
+    background: #fff; border-radius: 16px; padding: 20px 18px;
+    box-shadow: 0 2px 8px rgba(90,70,20,.12); border: 2px solid #f0e3bb;
+  }
+  .subj {
+    display: inline-block; font-size: 13px; font-weight: 800; color: #fff;
+    background: #e8873a; border-radius: 999px; padding: 3px 12px; margin-bottom: 10px;
+  }
+  .subj.rika { background: #3d9d74; } .subj.shakai { background: #7a5fb5; } .subj.kokugo { background: #d3547f; }
+  #qText { font-size: 19px; font-weight: 700; line-height: 1.65; margin: 2px 0 16px; white-space: pre-wrap; }
+  .choices { display: grid; gap: 10px; }
+  .choice {
+    text-align: left; font-size: 17px; font-weight: 600; line-height: 1.5;
+    background: #fffaf0; border: 2.5px solid #d9c98f; border-radius: 12px;
+    padding: 13px 14px; cursor: pointer; color: #33322e; width: 100%;
+    display: flex; gap: 10px; align-items: flex-start;
+  }
+  .choice .mark {
+    flex: 0 0 auto; width: 26px; height: 26px; border-radius: 50%;
+    border: 2px solid #c9b678; display: inline-flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 800; color: #8a7a45; background: #fff;
+  }
+  .choice:active { transform: scale(.99); }
+  .choice.correct { background: #e3f6e8; border-color: #2f9e44; }
+  .choice.correct .mark { background: #2f9e44; border-color: #2f9e44; color: #fff; }
+  .choice.wrong { background: #fdecec; border-color: #e03131; }
+  .choice.wrong .mark { background: #e03131; border-color: #e03131; color: #fff; }
+  .choice.dim { opacity: .55; }
+  .choice[disabled] { cursor: default; }
+  #feedback { display: none; margin-top: 16px; }
+  #verdict { font-size: 20px; font-weight: 800; margin-bottom: 6px; }
+  #verdict.ok { color: #2f9e44; } #verdict.ng { color: #e03131; }
+  #explain {
+    font-size: 15px; line-height: 1.7; background: #fdf6e3; border: 1.5px dashed #d9c98f;
+    border-radius: 10px; padding: 10px 12px; white-space: pre-wrap;
+  }
+  .bigbtn {
+    display: block; width: 100%; margin-top: 16px; border: none; cursor: pointer;
+    background: #2b6cb0; color: #fff; font-size: 18px; font-weight: 800;
+    border-radius: 12px; padding: 14px; box-shadow: 0 3px 0 #1d4e79;
+  }
+  .bigbtn:active { transform: translateY(2px); box-shadow: 0 1px 0 #1d4e79; }
+  #resultCard { display: none; text-align: center; }
+  #resultScore { font-size: 44px; font-weight: 800; color: #2b6cb0; margin: 8px 0 2px; }
+  #resultMsg { font-size: 18px; font-weight: 700; margin-bottom: 6px; }
+  #resultDetail { font-size: 14px; color: #6b6252; line-height: 1.7; }
+  .foot { text-align: center; font-size: 12px; color: #a2936f; margin-top: 18px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="ttl">✏️ 学園大付属 間違い直しクイズ</div>
+      <div class="sub">2026年11月28日 入試の間違い直し・全27問</div>
+    </div>
+    <div class="spacer"></div>
+    <button id="soundBtn" type="button">音：オン</button>
+  </header>
+
+  <div class="progress-row">
+    <div id="progressText">だい 1 もん</div>
+    <div class="bar"><div id="barFill"></div></div>
+    <div id="scoreText">せいかい 0</div>
+  </div>
+
+  <div class="card" id="quizCard">
+    <span class="subj" id="subjChip">算数</span>
+    <div id="qText"></div>
+    <div class="choices" id="choices"></div>
+    <div id="feedback">
+      <div id="verdict"></div>
+      <div id="explain"></div>
+      <button class="bigbtn" id="nextBtn" type="button">つぎへ ▶</button>
+    </div>
+  </div>
+
+  <div class="card" id="resultCard">
+    <div style="font-size:40px">🎉</div>
+    <div id="resultScore">0 / 27</div>
+    <div id="resultMsg"></div>
+    <div id="resultDetail"></div>
+    <button class="bigbtn" id="retryBtn" type="button">もう一度やる（シャッフル）</button>
+  </div>
+
+  <div class="foot">間違えた問題は、Quizletのセットでも復習できます</div>
+</div>
+
+<script>
+const DATA = [{"answer": 0, "choices": ["13/20", "33/20", "1/4", "7/10"], "explain": "通分すると 10/20＋15/20＋8/20−20/20＝13/20。33/20は最後の「−1」を引くのを忘れた答え。", "question": "1/2＋3/4＋2/5−1＝？", "subject": "算数"}, {"answer": 2, "choices": ["9/8", "1/4", "1/8", "1/2"], "explain": "0.75÷0.6＝1.25。カッコの中は 3.7×2.5＝9.25、9.25−5/4＝8。9÷8＝9/8。1.25−9/8＝1/8。9/8は後半だけを計算した答え。", "question": "0.75÷0.6−9÷（3.7×2.5−5/4）＝？", "subject": "算数"}, {"answer": 3, "choices": ["2%", "4%", "6%", "5%"], "explain": "混ぜた後の食塩は500g×8%＝40g。そのうち10%の食塩水から入った分は300g×10%＝30g。はじめの食塩水の食塩は40−30＝10gだから、10÷200＝5%。", "question": "ある食塩水200gに、濃さ10%の食塩水300gを混ぜると濃さ8%になった。はじめの食塩水の濃さは何%？", "subject": "算数"}, {"answer": 1, "choices": ["12本", "13本", "14本", "15本"], "explain": "n本目までの合計は 3×n×(n＋1) m。13本で3×13×14＝546m、14本だと3×14×15＝630mで600mをこえてしまう。", "question": "3m間隔でコーンが並ぶ。出発点から3m先に1本目があり、1本目まで行って戻り、次に2本目まで行って戻り…と進む。毎回出発点まで戻るとき、走る距離の合計が600mをこえない範囲で往復を終えられるのは、最大何本目まで？", "subject": "算数"}, {"answer": 3, "choices": ["130.24cm²", "160cm²", "172.56cm²", "210.24cm²"], "explain": "辺に沿う部分は10×4の長方形4つで160cm²。角の部分は半径4cmの四分円4つ分で、合わせると半径4cmの円1つ分＝50.24cm²。合計210.24cm²。172.56は角を半径2cmの円で計算した答え。", "question": "半径2cmの円が、1辺10cmの正方形の外側を辺に沿ってちょうど1周したとき、円が通過した部分の面積は？（円周率3.14）", "subject": "算数"}, {"answer": 2, "choices": ["両方減る", "心拍数だけ増えて、呼吸数は減る", "両方増える", "心拍数は減って、呼吸数だけ増える"], "explain": "運動すると筋肉がたくさんの酸素を必要とするので、心臓は速く打ち、呼吸も速くなって、酸素を多く取り入れて送り出す。", "question": "しばらく走っているとき、安静時と比べて心拍数と呼吸数はふつうどう変わる？", "subject": "理科"}, {"answer": 3, "choices": ["右心房", "右心室", "左心房", "左心室"], "explain": "心房は血液を受け取る部屋、心室は送り出す部屋。全身へ向かう大動脈に血液を送り出すのは左心室。", "question": "ヒトの心臓で、大動脈に血液を送り出す部屋はどれ？", "subject": "理科"}, {"answer": 2, "choices": ["肺へ送る血液の量が多いから", "右心室より多くの血液が入ってくるから", "全身に高い圧力で血液を送り出す必要があるから", "心臓の中でいちばん大きい部屋だから"], "explain": "左右の心室が送り出す血液の量はほぼ同じ。でも全身の血管は肺の血管より血液が流れにくい（抵抗が大きい）ので、左心室は高い圧力で押し出す必要があり、壁が厚くなっている。", "question": "ヒトの左心室の壁が右心室より厚いのはなぜ？", "subject": "理科"}, {"answer": 1, "choices": ["動脈血・えら", "静脈血・えら", "動脈血・全身", "静脈血・全身"], "explain": "魚の心臓は、全身から戻ってきた静脈血を受け取り、えらへ送る。えらで酸素を受け取った動脈血は、心臓を通らずにそのまま全身へ流れる。", "question": "マダイ（魚）の心室を出る血液の種類と、次に向かう先は？", "subject": "理科"}, {"answer": 3, "choices": ["アカハライモリ・ウシガエル・エリマキトカゲ", "ウシガエル・カスミサンショウウオ・オットセイ", "アカハライモリ・カスミサンショウウオ・イリオモテヤマネコ", "アカハライモリ・ウシガエル・カスミサンショウウオ"], "explain": "アカハライモリ・ウシガエル・カスミサンショウウオは、いずれも両生類で、幼生の時期にえらで呼吸する。エリマキトカゲはハ虫類、オットセイとイリオモテヤマネコはホニュウ類で、幼生の時期はない。", "question": "3種すべてが、幼生（子の時期）にえらで呼吸する組み合わせはどれ？", "subject": "理科"}, {"answer": 2, "choices": ["①だけがまちがい", "②と③がまちがい", "全部まちがい", "全部正しい"], "explain": "①カモノハシは卵を産むホニュウ類。②魚類・両生類の卵には、ニワトリの卵のような固い殻はない。③両生類はふつう水の中に卵を産む。だから全部まちがい。", "question": "まちがっている説明はどれ？ ①ホニュウ類はすべて子どもを産む ②魚類・両生類の卵には固い殻がある ③両生類は陸の上に卵を産む", "subject": "理科"}, {"answer": 1, "choices": ["月のほうが大きく見えるとき", "月のほうが小さく見えるとき", "月と太陽が同じ大きさに見えるとき", "月が地球にいちばん近づいたとき"], "explain": "月が地球から遠い位置にあると小さく見えて、太陽をかくしきれない。ふちだけが輪のように光って見えるのが金環日食。月が大きく見えて中心が重なると、皆既日食になる。", "question": "金環日食（金環食）が起こるのは、地球から見た月の大きさが太陽と比べてどうなっているとき？", "subject": "理科"}, {"answer": 3, "choices": ["積乱雲が発達し、風は時計回りにふきこむ", "層状の雲が広がり、風は反時計回りにふきこむ", "積乱雲が発達し、風は中心から外へふき出す", "積乱雲が発達し、風は反時計回りにふきこむ"], "explain": "台風の目を囲む部分では、はげしい上昇気流で積乱雲が発達する。北半球では、地表付近の風は上から見て反時計回りに中心へふきこむ。", "question": "台風の目を取り巻く雲と、地表付近での風のふきこみ方は？", "subject": "理科"}, {"answer": 2, "choices": ["X：20g、Y：40g", "X：30g、Y：30g", "X：40g、Y：20g", "X：45g、Y：15g"], "explain": "増える分は、支点からの距離の逆比になる。EはCに近いので、Xのほうが多く増える。X：Y＝20：10＝2：1だから、Xは40g、Yは20g増える。", "question": "均一な棒をCとIの真下で支える（支点の間は30cm）。Eの穴（Cから10cm、Iから20cm）に60gのおもりをつるすと、つるす前と比べて、台はかりX（C側）・Y（I側）の表示はそれぞれ何g増える？", "subject": "理科"}, {"answer": 1, "choices": ["20g", "30g", "40g", "60g"], "explain": "Yに近い位置なので、重さwgのうちXは w÷6、Yは 5w÷6 増える。40＋w÷6＝20＋5w÷6 を解くと w＝30g。30gをつるすと、XもYも45gになる。", "question": "水平な棒を、30cm離れた台はかりXとYで支えている。今の表示はXが40g、Yが20g。Xから25cm、Yから5cmの位置におもりをつるして、XとYの表示を同じにしたい。おもりは何g？", "subject": "理科"}, {"answer": 2, "choices": ["北九州港", "長崎港", "博多港", "鹿児島港"], "explain": "博多港（福岡市）と釜山の間には、フェリー「ニューかめりあ」などの定期航路があり、韓国からの観光客が多い。", "question": "韓国・釜山との間にフェリーの定期航路があり、韓国からの観光客が多い九州の港は？", "subject": "社会"}, {"answer": 3, "choices": ["(1)鉄道 (2)水運 (3)天然ガス", "(1)水運 (2)道路 (3)天然ガス", "(1)水運 (2)鉄道 (3)石炭", "(1)水運 (2)鉄道 (3)天然ガス"], "explain": "日本とイギリスは島国なので船（水運）の割合が高い。アメリカは大陸の国で鉄道輸送が中心。パイプラインは、天然ガスのような気体の燃料を運ぶのに使われる。", "question": "貨物輸送の割合のグラフから答える。(1)日本とイギリスで割合が高い輸送方法 (2)アメリカで最も割合が高い輸送方法 (3)パイプラインで運ばれる主な気体の燃料", "subject": "社会"}, {"answer": 1, "choices": ["コンテナ船", "タンカー", "ばら積み船", "フェリー"], "explain": "タンカーは石油などの液体を運ぶ専用の船。コンテナ船はコンテナ、ばら積み船は穀物や鉱石、フェリーは人や車を運ぶ。", "question": "原油を運ぶための専用の船を何という？", "subject": "社会"}, {"answer": 3, "choices": ["X：正、Y：正", "X：正、Y：誤", "X：誤、Y：正", "X：誤、Y：誤"], "explain": "X：ご恩と奉公で幕府づくりをしたのは源頼朝（鎌倉幕府）。Y：金閣は書院造ではない。書院造の代表は、義政の東求堂同仁斎。だから両方とも誤り。", "question": "足利義満の説明 X「ご恩と奉公の関係を基礎とした幕府づくりをおこなった」Y「京都の北山に書院造を取り入れた金閣を建てた」。X・Yの正誤は？", "subject": "社会"}, {"answer": 2, "choices": ["廃藩置県", "大政奉還", "版籍奉還", "地租改正"], "explain": "版（領地）と籍（領民）を返したので版籍奉還。廃藩置県はその後に藩を県に置きかえた政策、大政奉還は徳川慶喜が政権を朝廷に返したこと。", "question": "明治時代、大名が領地（版）と領民（籍）を天皇に返した政策を何という？", "subject": "社会"}, {"answer": 2, "choices": ["A：目、B：舌", "A：舌、B：手", "A：舌、B：目", "A：耳、B：目"], "explain": "「舌を巻く」はひどく感心すること。「目がない」はとても好きでたまらないこと。", "question": "「訂正する力の強さに（A）を巻く」「舶来のものに（B）がない」。（A）・（B）に入る、体の一部を表す漢字一字は？", "subject": "国語"}, {"answer": 1, "choices": ["おじいちゃまと一緒に暮らしていたころのおばあちゃまの状況", "おじいちゃまと長く話をする前のすみれの状況", "おばあちゃまと一緒に暮らしていたころのおじいちゃまの状況", "協定を取り結んだあとのおじいちゃまとすみれの状況"], "explain": "話をする前のすみれも、家族や友人への不満を誰にも言わず、一人で抱えていた。おばあちゃまとおじいちゃまは、ふたりのときは悪態をついて本音を共有していたので当てはまらない。", "question": "『おまじない』で「自分のものだけにして、誰にも言わず、こうやって生きてきた」というおじいちゃまの状況と、最も近いのは誰のどんな状況？", "subject": "国語"}, {"answer": 2, "choices": ["つとめている", "こらえている", "こなしている", "ささえている"], "explain": "本文の最後に「お互いの役割を、思いやりをもってこなしている」と書かれている。", "question": "『おまじない』の最後の場面。「お互いの役割を、思いやりをもって（　）」に入る、本文中の6字の表現は？", "subject": "国語"}, {"answer": 1, "choices": ["初定", "所定", "諸定", "処定"], "explain": "あらかじめ決められていることを「所定」という。", "question": "「ショテイの位置に戻す」のショテイを漢字で書くと？", "subject": "国語"}, {"answer": 2, "choices": ["巨容", "許溶", "許容", "拠容"], "explain": "「許容」は受け入れて許すこと。「許容範囲をこえる」は、受け入れられる限度をこえる、という意味。", "question": "「キョヨウ範囲をこえる」のキョヨウを漢字で書くと？", "subject": "国語"}, {"answer": 2, "choices": ["着く", "付く", "就く", "即く"], "explain": "仕事や地位に「就く」。「着く」は到着、「付く」はくっつく、「即く」は位につく（即位）ときに使う。", "question": "「新しい仕事にツく」のツくを漢字で書くと？", "subject": "国語"}, {"answer": 1, "choices": ["郎報", "朗報", "朗保", "良報"], "explain": "よい知らせは「朗報」。「朗」は明るくほがらか、という意味。", "question": "「ロウホウが届く」のロウホウを漢字で書くと？", "subject": "国語"}];
+const $ = id => document.getElementById(id);
+const SUBJ_CLASS = { "算数": "", "理科": "rika", "社会": "shakai", "国語": "kokugo" };
+const MARKS = ["1", "2", "3", "4"];
+
+let order = [], pos = 0, score = 0, current = null, answered = false;
+let soundOn = true, audioCtx = null;
+
+function shuffle(a) {
+  const r = a.slice();
+  for (let i = r.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [r[i], r[j]] = [r[j], r[i]];
+  }
+  return r;
+}
+
+function beep(freq, dur, delay, type) {
+  if (!soundOn) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended" || audioCtx.state === "interrupted") audioCtx.resume();
+    const t = audioCtx.currentTime + (delay || 0);
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type || "sine"; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.22, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(t); o.stop(t + dur + 0.05);
+  } catch (e) { /* 音が出なくても続行 */ }
+}
+const sndOk = () => { beep(660, 0.12, 0); beep(880, 0.18, 0.1); };
+const sndNg = () => { beep(196, 0.22, 0, "square"); };
+
+function start() {
+  order = shuffle(DATA.map((_, i) => i));
+  pos = 0; score = 0;
+  $("resultCard").style.display = "none";
+  $("quizCard").style.display = "block";
+  render();
+}
+
+function render() {
+  answered = false;
+  const q = DATA[order[pos]];
+  const choices = shuffle(q.choices.map((text, i) => ({ text, correct: i === q.answer })));
+  current = { q, choices };
+  $("subjChip").textContent = q.subject;
+  $("subjChip").className = "subj " + (SUBJ_CLASS[q.subject] || "");
+  $("qText").textContent = q.question;
+  $("progressText").textContent = "だい " + (pos + 1) + " もん";
+  $("barFill").style.width = (pos / DATA.length * 100) + "%";
+  $("scoreText").textContent = "せいかい " + score;
+  $("feedback").style.display = "none";
+  const box = $("choices");
+  box.innerHTML = "";
+  choices.forEach((c, i) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "choice";
+    const m = document.createElement("span"); m.className = "mark"; m.textContent = MARKS[i];
+    const t = document.createElement("span"); t.textContent = c.text;
+    b.appendChild(m); b.appendChild(t);
+    b.addEventListener("click", () => choose(i, b));
+    box.appendChild(b);
+  });
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function choose(i, btn) {
+  if (answered) return;
+  answered = true;
+  const { q, choices } = current;
+  const buttons = Array.from($("choices").children);
+  buttons.forEach((b, j) => {
+    b.disabled = true;
+    if (choices[j].correct) b.classList.add("correct");
+    else if (j === i) b.classList.add("wrong");
+    else b.classList.add("dim");
+  });
+  const ok = choices[i].correct;
+  if (ok) { score++; sndOk(); } else { sndNg(); }
+  $("scoreText").textContent = "せいかい " + score;
+  $("barFill").style.width = ((pos + 1) / DATA.length * 100) + "%";
+  const v = $("verdict");
+  v.textContent = ok ? "⭕ せいかい！" : "❌ ざんねん… こたえは「" + q.choices[q.answer] + "」";
+  v.className = ok ? "ok" : "ng";
+  $("explain").textContent = "【かいせつ】" + q.explain;
+  $("nextBtn").textContent = (pos + 1 >= DATA.length) ? "けっかを見る ▶" : "つぎへ ▶";
+  $("feedback").style.display = "block";
+}
+
+function showResult() {
+  $("quizCard").style.display = "none";
+  $("resultCard").style.display = "block";
+  $("barFill").style.width = "100%";
+  $("resultScore").textContent = score + " / " + DATA.length;
+  let msg;
+  if (score === DATA.length) msg = "かんぺき！ぜんぶ直せたね 🏆";
+  else if (score >= 22) msg = "すごい！あと少しでかんぺき";
+  else if (score >= 16) msg = "よくがんばった！間違えたところをもう一度見てみよう";
+  else msg = "だいじょうぶ。かいせつを読んで、もう一度やってみよう";
+  $("resultMsg").textContent = msg;
+  const bySubj = {};
+  $("resultDetail").textContent = "おつかれさま！このクイズは、入試で間違えた問題だけを集めたものです。";
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+$("nextBtn").addEventListener("click", () => {
+  pos++;
+  if (pos >= DATA.length) showResult(); else render();
+});
+$("retryBtn").addEventListener("click", start);
+$("soundBtn").addEventListener("click", () => {
+  soundOn = !soundOn;
+  $("soundBtn").textContent = soundOn ? "音：オン" : "音：オフ";
+  if (soundOn) sndOk();
+});
+
+start();
+</script>
+</body>
+</html>
