@@ -39,9 +39,13 @@ const FORT_WX = 4300;              // 要塞のワールドX
 const BOSS_AT = 8700;              // ボス出現スクロール位置
 const OPT_GAP = 12;                // オプションの追従間隔（移動履歴フレーム数）
 const SHIELD_HP = 3;
-const PW_LABELS = ['スピード', 'ミサイル', 'ダブル', 'レーザー', 'オプション', 'シールド', 'ボム'];
-const PW_NAMES  = ['スピードアップ！', 'ミサイル装備！', 'ダブル装備！', 'レーザー装備！', 'オプション追加！', 'シールド展開！', 'ボムストック+1！'];
-const BOMB_MAX = 3;                // ボムの最大所持数
+const PW_LABELS = ['スピード', 'ミサイル', 'ダブル', 'レーザー', 'オプション', 'シールド'];
+const PW_NAMES  = ['スピードアップ！', 'ミサイル装備！', 'ダブル装備！', 'レーザー装備！', 'オプション追加！', 'シールド展開！'];
+const SPEED_LV_MAX = 3;            // スピードの最大段階
+const OPTION_MAX = 2;              // オプションの最大数
+const BOMB_MAX = 3;                // ボムの最大所持数（ゲージが1周＝シールド→スピードへ移るたびに自動で+1）
+const RES_LAPS = 3;                // ボム満タン後、この回数ゲージが周回するとリザレクション+1
+const RES_MAX = 1;                 // リザレクションの最大所持数
 const BOMB_ENEMY_DMG = 999;        // ボム：画面内の通常敵へのダメージ（雑魚は一掃）
 const BOMB_CORE_DMG = 15;          // ボム：要塞・ボスの各コアへの固定ダメージ（ガード中・隠れ中のコアには通らない）
 const BOMB_INV = 180;              // ボム発動後の無敵時間（フレーム）
@@ -232,13 +236,23 @@ for (const ev of ['pointerdown', 'mousedown', 'click']) window.addEventListener(
 // ポーズを切り替える入力（全入力元）。自動ポーズの瞬間に届いていたものはここで捨てる
 const PAUSE_TOGGLES = ['KeyP', 'Escape', 'GpStart', 'GpSelect', 'TouchPause'];
 function discardTouchMove() { touch.accX = touch.accY = touch.adjY = 0; }
+// リザレクション発動に使う決定入力。ポーズに入る瞬間に届いていたものは捨て、ポーズ画面が開いた後の新しい押下だけを受け付ける
+// （パッドの発動判定は GpRes。GpShot は通常のショット・画面送り用で、念のため一緒に捨てる）
+const RES_DECIDE = ['Enter', 'NumpadEnter', 'GpShot', 'GpRes', 'TouchRes'];
+function discardResDecide() { for (const k of RES_DECIDE) delete pressed[k]; }
+// resArmed：ポーズ画面が描画されて決定入力を受け付けられる状態か。ポーズに入るたび（手動・自動・既にポーズ中の自動ポーズの再入も）
+// false に戻し、render() がポーズ画面を描いた時点で true にする（その時点までに届いていた決定入力はそこで捨てる）。
+// これで「ポーズに入った更新」と「画面が一度も表示されていない間」の決定入力は、届いた順序に関係なく発動しない
+let resArmed = false;
+function enterPause() { paused = true; resArmed = false; discardResDecide(); }
 // 自動ポーズ（フォーカス喪失・パッド切断）の共通処理
 // away：フォーカスを失っている／裏に回っている間 true。クリア画面の自動遷移タイマーを止めるのに使う
 let away = false;
 function autoPause() {
   for (const k of PAUSE_TOGGLES) delete pressed[k];
   discardTouchMove();
-  if (state === 'play') paused = true;
+  // 既にポーズ中なら開いたまま（閉じない・保留中の決定入力も発動させない）。決定は画面の再描画後の新しい押下だけ
+  if (state === 'play') enterPause();
 }
 function releaseAll() {
   for (const k in keys) keys[k] = false;
@@ -307,6 +321,7 @@ function onTouchStart(e) {
     if (state === 'play') {
       const L = tbtnLayout();
       if (hitPause(p, L)) { pressed.TouchPause = true; continue; }
+      if (paused && resReady() && hitResBtn(p)) { pressed.TouchRes = true; continue; }   // ポーズ画面のリザレクションボタン
       if (!paused && hitPower(p, L)) { pressed.TouchPower = true; continue; }
       if (!paused && hitBomb(p, L)) { pressed.TouchBomb = true; continue; }
     } else {
@@ -349,6 +364,10 @@ function onTouchCancel(e) {
   for (const t of e.changedTouches) if (t.identifier === touch.dragId) touchReset();
 }
 document.addEventListener('touchstart', onTouchStart, { passive: false });
+// マウス：ポーズ画面のリザレクションボタンのクリックだけ受け付ける（他のマウス操作はゲームに使わない）
+window.addEventListener('mousedown', e => {
+  if (state === 'play' && paused && resReady() && hitResBtn(toGame(e))) pressed.TouchRes = true;
+});
 document.addEventListener('touchmove', onTouchMove, { passive: false });
 document.addEventListener('touchend', onTouchEnd, { passive: false });
 document.addEventListener('touchcancel', onTouchCancel, { passive: false });
@@ -404,6 +423,8 @@ function pollGamepads() {
   const seen = new Set();
   for (const g of use) {
     seen.add(g.index);
+    // known=false：接続（再接続を含む）後の最初のサンプル。切断で押下履歴が消えるため、ここで既に押されているボタンにもエッジが出る
+    const known = gpPrev.has(g.index);
     const prev = gpPrev.get(g.index) || [];
     const now = [];
     for (let i = 0; i < g.buttons.length; i++) now[i] = btnDown(g, i);
@@ -412,6 +433,9 @@ function pollGamepads() {
     for (let i = 0; i < now.length; i++) if (edge(i)) { any = true; break; }
     if (any) { initAudio(); touch.mode = false; away = false; }
     if (edge(GP_BTN.A) || edge(GP_BTN.X)) pressed.GpShot = true;
+    // リザレクションの決定用（ポーズ画面のA・X）。接続時点で既に押されていたA・Xは、一度離して押し直すまで数えない
+    // （押しっぱなしのまま抜き差ししただけで発動しないように）。通常のショット・画面送りは GpShot のまま変えない
+    if (known && (edge(GP_BTN.A) || edge(GP_BTN.X))) pressed.GpRes = true;
     if (edge(GP_BTN.B) || edge(GP_BTN.Y)) pressed.GpPower = true;
     if (edge(GP_BTN.LB) || edge(GP_BTN.RB)) pressed.GpBomb = true;
     if (edge(GP_BTN.START)) pressed.GpStart = true;
@@ -526,6 +550,8 @@ function sfx(n) {
       case 'extend': tone('square', 880, 1760, 0.3, 0.05); break;
       case 'eshot': tone('triangle', 520, 300, 0.06, 0.02); break;
       case 'pause': tone('sine', 600, 600, 0.08, 0.05); break;
+      case 'resget': tone('triangle', 660, 660, 0.1, 0.05); tone('triangle', 880, 880, 0.1, 0.05, 0.1); tone('triangle', 1320, 1760, 0.3, 0.05, 0.2); break;
+      case 'res': tone('sine', 220, 880, 0.5, 0.12); tone('square', 880, 1760, 0.35, 0.04, 0.25); break;
       case 'fanfare':
         tone('square', 523, 523, 0.11, 0.045); tone('square', 659, 659, 0.11, 0.045, 0.12);
         tone('square', 784, 784, 0.11, 0.045, 0.24); tone('square', 1046, 1046, 0.5, 0.05, 0.36); break;
@@ -759,7 +785,7 @@ function musicUpdate() {
     if (want) musicStart(want);
     else musicStop(muted ? 0.05 : 0.8);
   }
-  const duck = state === 'play' && paused;
+  const duck = state === 'play' && (paused || !!(P && P.resWait));   // リザレクションの選択待ちも通常ポーズと同じ音量に下げる
   if (duck !== music.duck) {
     music.duck = duck;
     const t = AC.currentTime;
@@ -854,7 +880,7 @@ const gapMid = sx => (ceilY(sx) + groundY(sx)) / 2;
 // ============================================================
 let state = 'title';      // title / play / gameover / clear
 let paused = false;
-let frameCount = 0, stateT = 0, titleT = 0;
+let frameCount = 0, stateT = 0, titleT = 0, bannerClock = 0;
 let hiScore = 0;
 try { hiScore = +localStorage.getItem('azureVector.hi') || 0; } catch (err) { hiScore = 0; }
 function saveHi() {
@@ -888,7 +914,10 @@ const bossK = () => 1 + 0.06 * (G.stage - 1);                 // 中ボス・ボ
 function makePlayer() {
   const p = { x: 110, y: H / 2, px: 110, py: H / 2, alive: true, inv: 120, respawnT: 0, speedLv: 0, missile: 0, double: 0,
               laser: 0, options: 0, shield: 0, shieldMax: 0, shieldFlash: 0, gauge: -1, shotCd: 0, missileCd: 0, trail: [], tilt: 0,
-              bombs: 0, bombInv: 0, weapon: 0 };   // double/laser：レベル（0=未装備〜3。持ち替えても両方保持）。weapon：有効な武器（0=通常弾のみ／2=ダブル／3=レーザー。ゲージ番号と同じ）。shield：残り回数、shieldMax：防げる回数の上限（0=未取得）。bombs：ボム所持数（死亡しても持ち越す）。bombInv：ボム無敵の残り（表示の区別用）
+              bombs: 0, bombInv: 0, weapon: 0, res: 0, resLaps: 0, resWait: false, resWeapon: 0 };
+  // res：リザレクション所持数（0/1。ボムと同じく死亡・ステージ・周回をまたいで持ち越し、新しいゲームで0）。resLaps：ボム満タン後の周回数（0〜2）。
+  // resWait：リザレクション所持中に死亡し、ポーズ画面での選択待ち（この間ゲームは止まる）。resWeapon：死亡時点の有効武器（復活時に戻す）
+  // double/laser：レベル（0=未装備〜3。持ち替えても両方保持）。weapon：有効な武器（0=通常弾のみ／2=ダブル／3=レーザー。ゲージ番号と同じ）。shield：残り回数、shieldMax：防げる回数の上限（0=未取得）。bombs：ボム所持数（死亡しても持ち越す）。bombInv：ボム無敵の残り（表示の区別用）
   resetTrail(p);
   return p;
 }
@@ -916,7 +945,7 @@ function startStage() {
   G.final = false; G.bonus = 0; G.allBonus = 0;
   enemies.length = 0; ebul.length = 0; pbul.length = 0; caps.length = 0; fireworks.length = 0;
   groups = {}; fort = null; boss = null;
-  P.alive = true; P.respawnT = 0;
+  P.alive = true; P.respawnT = 0; P.resWait = false;
   P.x = 110; P.y = H / 2; P.px = P.x; P.py = P.y; P.inv = Math.max(P.inv, 120);
   // 発射間隔の残りは持ち越さない（クリア画面中は減らないため、次面の初弾がずれる）。装備・ゲージは引き継ぐ
   P.shotCd = 0; P.missileCd = 0;
@@ -1124,13 +1153,12 @@ const TERRAIN_PTS = [[16, 0], [-12, -7], [-12, 7], [0, -5], [0, 5]];
 function optPos(i) { return P.trail[Math.min(P.trail.length - 1, (i + 1) * OPT_GAP)]; }
 function canActivate(i) {
   switch (i) {
-    case 0: return P.speedLv < 3;
+    case 0: return P.speedLv < SPEED_LV_MAX;
     case 1: return P.missile < MISSILE_LV_MAX;
     case 2: return P.weapon !== 2 || P.double < DOUBLE_LV_MAX;   // 他の武器からの持ち替えは上限到達済みでも可（切り替えのみ）
     case 3: return P.weapon !== 3 || P.laser < LASER_LV_MAX;
-    case 4: return P.options < 2;
+    case 4: return P.options < OPTION_MAX;
     case 5: return true;                  // シールドは上限なしで累積（取得のたびに上限+1）
-    case 6: return P.bombs < BOMB_MAX;
   }
   return false;
 }
@@ -1149,7 +1177,6 @@ function activatePower() {
       P.shieldMax = P.shieldMax > 0 ? P.shieldMax + 1 : SHIELD_HP;
       P.shield = P.shield > 0 ? P.shield + 1 : P.shieldMax;
       break;
-    case 6: P.bombs++; break;                          // ストックするだけ（発動は useBomb）
   }
   let msg = PW_NAMES[P.gauge];
   if (P.gauge === 1 && P.missile >= 2) msg = 'ミサイル Lv2！';
@@ -1198,6 +1225,49 @@ function useBomb() {
   addText(P.x, P.y - 26, 'ボム！', '#ffe9b0');
   sfx('bomb');
 }
+// カプセル取得でゲージが1周した（シールド→スピード）ときの自動ストック。
+// ボムが上限未満なら+1。上限なら周回を数え、RES_LAPS 回でリザレクション+1（所持中は数えない＝増えない）。
+// 周回数はボムを使って上限未満になっても保持する（次に満タンの状態で周回したら続きから数える）
+function onGaugeLap() {
+  if (P.bombs < BOMB_MAX) {
+    P.bombs++;
+    addText(P.x, P.y - 26, 'ボムストック+1！', '#ffd27a');
+    sfx('power');
+  } else if (P.res < RES_MAX) {
+    P.resLaps++;
+    if (P.resLaps >= RES_LAPS) {
+      P.res++; P.resLaps = 0;
+      addText(P.x, P.y - 26, 'リザレクション獲得！', '#ff9cf0');
+      rings.push({ x: P.x, y: P.y, r: 8, vr: 5, life: 26, max: 26, dead: false });
+      sfx('resget');
+    } else {
+      addText(P.x, P.y - 26, `リザレクションまで あと${RES_LAPS - P.resLaps}周`, '#e6b8ff');
+    }
+  }
+}
+// リザレクション所持中の死亡後の待機（P.resWait）を終えて復活させる。
+// useRes=true：ポーズ画面のリザレクションボタン＝マックス状態で復活（ストック消費）。シールドとボム数は変えない。
+// useRes=false：ポーズ解除＝従来どおりの通常復活（装備は killPlayer でリセット済み。ストックは残る）
+// 死亡演出中（respawnT 消化中・残機とストックあり）にポーズ画面から選んだ場合は、演出の残りを打ち切ってそのまま復活する。
+function reviveFromWait(useRes) {
+  if (!P.resWait && !(useRes && resReady())) return;
+  P.resWait = false; P.respawnT = 0;
+  respawn();
+  if (useRes && P.res > 0) {
+    P.res--;
+    P.speedLv = SPEED_LV_MAX; P.missile = MISSILE_LV_MAX; P.double = DOUBLE_LV_MAX; P.laser = LASER_LV_MAX;
+    P.options = OPTION_MAX; P.weapon = P.resWeapon;   // 有効な武器は死亡時点のもの（0=通常弾のままでも両方 Lv 最大を保持）
+    addText(P.x + 30, P.y - 26, 'リザレクション！ フルパワー復活', '#ff9cf0');
+    rings.push({ x: P.x, y: P.y, r: 10, vr: 9, life: 34, max: 34, dead: false });
+    sfx('res');
+  }
+}
+// ポーズ画面でリザレクションを選べる状態か：死亡後の選択待ち（resWait）、または残機とストックがある死亡演出中（respawnT 消化中）。
+// 死亡演出中のポーズでは respawnT が進まないので、待たずにその場で選べるようにする。生存中は false（ボタンは灰色）
+function resReady() { return !!P && P.res > 0 && (P.resWait || (!P.alive && P.respawnT > 0 && G.lives > 0)); }
+// ポーズ画面のリザレクションボタン（タッチ用の配置。ゲーム座標）
+function resBtnRect() { const w = 300, h = 56; return { x: (W - w) / 2, y: H / 2 + 70, w, h }; }
+function hitResBtn(p) { const b = resBtnRect(), m = 10; return p.x >= b.x - m && p.x <= b.x + b.w + m && p.y >= b.y - m && p.y <= b.y + b.h + m; }
 function touchesTerrain(cx, cy) {
   for (const [px, py] of TERRAIN_PTS) {
     const x = cx + px, y = cy + py;
@@ -1217,7 +1287,9 @@ function updatePlayer() {
   if (!P.alive) {
     if (P.respawnT > 0) P.respawnT--;
     if (P.respawnT <= 0) {
-      if (G.lives > 0) respawn();
+      // リザレクション所持中は自動で復活せず、ポーズ画面での選択を待つ（ゲームは stepGame 側で止める）
+      if (G.lives > 0 && P.res > 0) { if (!P.resWait) { P.resWait = true; discardTouchMove(); } }
+      else if (G.lives > 0) respawn();
       // ボス撃破演出中ならゲームオーバーを保留し、toClear() でクリアを優先する
       else if (!(boss && boss.state === 'dying')) toGameOver();
     }
@@ -1349,6 +1421,8 @@ function killPlayer() {
   const cx = Math.max(P.x, 150);
   dropCap(cx, clamp(P.y, ceilY(cx) + 16, groundY(cx) - 16), true);
   // ミサイルLv・ダブルLv・レーザーLv・シールド上限（次の取得で3回に戻る）も含めて全装備をリセット
+  // （リザレクションで復活したときに戻せるよう、有効な武器だけ覚えておく。ボム・リザレクションのストックは持ち越し）
+  P.resWeapon = P.weapon;
   P.speedLv = 0; P.missile = 0; P.double = 0; P.laser = 0; P.weapon = 0; P.options = 0; P.shield = 0; P.shieldMax = 0; P.gauge = -1;
   G.lives--;
 }
@@ -2260,7 +2334,9 @@ function updateCaps() {
       const dx = c.x - P.x, dy = c.y - P.y;
       if (dx * dx + dy * dy < 22 * 22) {
         c.dead = true;
+        const lap = P.gauge === PW_LABELS.length - 1;   // シールド→スピードへ移る＝ゲージが1周
         P.gauge = (P.gauge + 1) % PW_LABELS.length;
+        if (lap) onGaugeLap();
         addScore(100);
         sfx('cap');
       }
@@ -2357,6 +2433,8 @@ function updateParticles() {
 //  更新
 // ============================================================
 function stepGame() {
+  // リザレクションの選択待ち：ポーズ画面を開くまでゲーム全体を止める（敵・弾・スクロール・粒子・バナーも進めない。星空と星雲は update() 側で止める）
+  if (P.resWait) return;
   G.t++;
   const lock = fort && (fort.state === 'dying' || (fort.state === 'alive' && fort.x <= 600 && !fort.released));
   G.scrollSpeed = lock ? 0 : BASE_SCROLL;
@@ -2377,9 +2455,13 @@ function stepGame() {
 function update() {
   frameCount++;
   if (gpNotice && --gpNotice.t <= 0) gpNotice = null;
-  if (!(state === 'play' && paused)) { updateStars(); nebX += 0.12; }
+  // ポーズ中とリザレクションの選択待ち中は背景・演出のタイマーを止める
+  const frozen = state === 'play' && (paused || P.resWait);
+  if (!frozen) { updateStars(); nebX += 0.12; }
   if (shake > 0) { shake *= 0.88; if (shake < 0.3) shake = 0; }
-  if (bombFlash > 0 && !(state === 'play' && paused)) bombFlash--;
+  if (bombFlash > 0 && !frozen) bombFlash--;
+  // 警告バナーの色の切り替え用。選択待ち中（その上のポーズ画面を含む）は進めない（通常のポーズ中は従来どおり点滅）
+  if (!(state === 'play' && P.resWait)) bannerClock++;
   if (pressed.KeyM) { muted = !muted; applyMute(); }
   const start = pressed.KeyZ || pressed.Space || pressed.Enter || pressed.NumpadEnter;
   const gpOk = pressed.GpShot || pressed.GpStart;   // コントローラーの決定（A / X / START）
@@ -2392,10 +2474,20 @@ function update() {
     case 'play':
       if (PAUSE_TOGGLES.some(k => pressed[k])) {
         paused = !paused;
-        if (paused) discardTouchMove();   // 手動ポーズでも未消費のドラッグ量・指よけ補正は捨てる
+        // 手動ポーズでも未消費のドラッグ量・指よけ補正は捨てる。同じ更新に入っていた決定入力も捨てる
+        // （P＋Enter や START＋A の同時押しで、ポーズ画面を見ないままリザレクションを消費しないように）
+        if (paused) { discardTouchMove(); enterPause(); }
+        else if (P.resWait) reviveFromWait(false);   // 選択待ちでのポーズ解除＝従来どおりの通常復活（装備リセット）
         sfx('pause');
       }
-      if (paused) { if (pressed.KeyR) newGame(); }
+      if (paused) {
+        if (pressed.KeyR) newGame();
+        // リザレクションはポーズ画面からだけ発動できる（Enter / パッドA・X / 画面のボタン）。使えるのは死亡後（演出中または選択待ち）だけ
+        // resArmed：ポーズ画面が描画された後の新しい押下だけを数える（ポーズに入った更新・画面表示前の入力は数えない）
+        else if (resArmed && resReady() && (pressed.Enter || pressed.NumpadEnter || pressed.GpRes || pressed.TouchRes)) {
+          reviveFromWait(true); paused = false;
+        }
+      }
       else stepGame();
       break;
     case 'gameover':
@@ -3028,7 +3120,7 @@ function drawHUD() {
   const hudR = (touchUIOn() && state === 'play') ? tbtnLayout().pause.x - 12 : W - 16;
   ctx.textAlign = 'right';  outlinedText(`STAGE ${G.stage}　第${G.loop}周　残機 ${Math.max(0, G.lives)}`, hudR, 10, '#ffffff');
   // パワーアップゲージ
-  // 枠数は PW_LABELS.length（7枠）。右側にボム数・盾の表示を置く余白を残すため1枠の幅は 102
+  // 枠数は PW_LABELS.length（6枠）。右側にボム数・盾・リザレクションの表示を置く余白を残すため1枠の幅は 102
   const NG = PW_LABELS.length, cw = 102, ch = 22, gx = (W - cw * NG) / 2, gy = H - ch - 6, gr = gx + cw * NG;
   ctx.fillStyle = 'rgba(4,8,24,0.72)'; ctx.fillRect(gx - 4, gy - 4, cw * NG + 8, ch + 8);
   ctx.font = 'bold 13px ' + FONT; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
@@ -3047,7 +3139,6 @@ function drawHUD() {
     if (i === 2 && P.double >= 2) label += ' ' + P.double;
     if (i === 3 && P.laser >= 2) label += ' ' + P.laser;
     if (i === 4 && P.options > 0) label += ` ${P.options}`;
-    if (i === 6 && P.bombs > 0) label += ` ${P.bombs}`;
     ctx.fillStyle = active ? (avail ? '#241000' : '#5a3a20') : avail ? '#cfe0ff' : 'rgba(140,155,190,0.38)';
     ctx.fillText(label, x + cw / 2, gy + ch / 2 + 1);
     if (!avail) { ctx.fillStyle = active ? '#5a3a20' : 'rgba(140,155,190,0.38)'; ctx.fillRect(x + 14, gy + ch / 2, cw - 28, 1.5); }
@@ -3058,6 +3149,18 @@ function drawHUD() {
   ctx.textAlign = 'left';
   const bombTxt = 'ボム ×' + P.bombs;
   ctx.fillStyle = P.bombs > 0 ? '#ffd27a' : 'rgba(160,150,120,0.6)'; ctx.fillText(bombTxt, gr + 10, gy + ch / 2 + 1);
+  // ボム表示の1段上：リザレクション（所持中は ✚、ボム満タン後は周回の進み ●○○。ボム満タン前で進みも無ければ出さない）
+  if (P.res > 0 || P.bombs >= BOMB_MAX || P.resLaps > 0) {
+    ctx.font = 'bold 11px ' + FONT;
+    if (P.res > 0) {
+      const a = 0.75 + 0.25 * Math.sin(frameCount * 0.12);
+      ctx.fillStyle = `rgba(255,156,240,${a})`; ctx.fillText('✚ リザレクション', gr + 10, gy - 9);
+    } else {
+      ctx.fillStyle = 'rgba(230,184,255,0.8)';
+      ctx.fillText('リザレクション ' + '●'.repeat(P.resLaps) + '○'.repeat(RES_LAPS - P.resLaps), gr + 10, gy - 9);
+    }
+    ctx.font = 'bold 12px ' + FONT;
+  }
   // 上限3回のうちは ■（残り）＋□（使用済み）、上限4回以上は「残り/上限」の数字（右端の余白が約60pxしかないため）
   // 収まるときは従来どおり gr+62 から左揃え。右端（W-6）からはみ出す大きな値は右端に揃え、
   // それでもボム表示に重なる長さなら、ボム表示の右〜右端の幅に横方向だけ縮めて描く（fillText の maxWidth）
@@ -3096,7 +3199,7 @@ function drawHUD() {
     ctx.globalAlpha = clamp(a, 0, 1);
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.font = '900 44px ' + FONT;
-    const col = banner.warn ? (((frameCount >> 3) & 1) ? '#ff4d5e' : '#ffd0d0') : '#ffffff';
+    const col = banner.warn ? (((bannerClock >> 3) & 1) ? '#ff4d5e' : '#ffd0d0') : '#ffffff';
     outlinedText(banner.text, W / 2, 190, col);
     if (banner.sub) { ctx.font = 'bold 20px ' + FONT; outlinedText(banner.sub, W / 2, 236, '#ffe3a8'); }
     ctx.globalAlpha = 1;
@@ -3124,7 +3227,7 @@ function drawTitle() {
   ctx.font = '16px ' + FONT; ctx.fillStyle = '#d8e4ff';
   const lines = ['移動：矢印キー / WASD　　ショット：Z / スペース（長押しで連射）',
                  'パワーアップ発動：X　ボム：C　ポーズ：P（ポーズ中にRでリスタート）　音のON/OFF：M',
-                 'オレンジのカプセルを取るとゲージが進む。光っている項目をXで発動！',
+                 'オレンジのカプセルを取るとゲージが進む。光っている項目をXで発動！（ゲージ1周ごとにボム+1）',
                  'コントローラー：スティック/十字キーで移動　A・Xショット　B・Y発動　LB・RBボム　START/SELECTポーズ'];
   const showTouch = isTouchDev || touch.mode;
   if (showTouch) lines.push('スマホ：画面をドラッグで移動（触れている間は自動連射）　右下ボタンで発動・その左でボム　右上でポーズ');
@@ -3191,10 +3294,36 @@ function render() {
   drawHUD();
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   if (state === 'play' && paused) {
+    // ポーズ画面をここで初めて表示する：それまでに届いていた決定入力を捨ててから、以降の新しい押下を受け付ける
+    if (!resArmed) { discardResDecide(); resArmed = true; }
     dim(0.55);
     ctx.font = '900 48px ' + FONT; outlinedText('ポーズ中', W / 2, H / 2 - 20, '#ffffff');
     ctx.font = 'bold 18px ' + FONT;
     outlinedText(touchUIOn() ? '右上の ▶ ボタン / P / START で再開　／　R で最初から' : 'P / START で再開　／　R で最初から', W / 2, H / 2 + 34, '#cfe0ff');
+    // リザレクション所持中はボタンを出す。押せるのは死亡後（死亡演出中または選択待ち）だけ（生存中は灰色で案内のみ）
+    if (P.res > 0) {
+      const b = resBtnRect(), on = resReady(), pl = 0.7 + 0.3 * Math.sin(frameCount * 0.15);
+      ctx.fillStyle = on ? `rgba(200,60,180,${0.45 + 0.25 * pl})` : 'rgba(60,50,80,0.6)'; ctx.fillRect(b.x, b.y, b.w, b.h);
+      ctx.strokeStyle = on ? '#ffd0f6' : 'rgba(190,170,210,0.6)'; ctx.lineWidth = 2.5; ctx.strokeRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2);
+      ctx.font = '900 22px ' + FONT; outlinedText('✚ リザレクション', W / 2, b.y + 20, on ? '#ffffff' : 'rgba(210,200,225,0.7)');
+      ctx.font = 'bold 13px ' + FONT;
+      outlinedText(on ? (touchUIOn() ? 'タップ / Enter / A でフルパワー復活' : 'Enter / A でフルパワー復活') : 'ミスしたときに使えます',
+                   W / 2, b.y + 42, on ? '#ffe9fb' : 'rgba(210,200,225,0.7)');
+      // 再開したときの動き：選択待ちなら通常復活、死亡演出中なら演出の続きへ（その後の選択待ちでもう一度選べる）
+      if (on) {
+        ctx.font = 'bold 14px ' + FONT;
+        outlinedText(P.resWait ? '再開を選ぶと通常どおり復活（装備はリセット・リザレクションは残る）'
+                               : '再開するとミスの続きへ（このあともポーズ画面で選べます）', W / 2, b.y + b.h + 22, '#cfe0ff');
+      }
+    }
+  } else if (state === 'play' && P.resWait) {
+    // リザレクション所持中のミス：ゲームを止めてポーズ画面を開くよう案内する
+    dim(0.35);
+    ctx.font = '900 36px ' + FONT; outlinedText('ミス！', W / 2, H / 2 - 30, '#ff9cf0');
+    ctx.font = 'bold 18px ' + FONT;
+    outlinedText(touchUIOn() ? '右上のポーズボタン / P / START でポーズ画面へ' : 'P / START でポーズ画面へ', W / 2, H / 2 + 14, '#ffffff');
+    ctx.font = 'bold 15px ' + FONT;
+    outlinedText('ポーズ画面で「リザレクション」を選ぶとフルパワーで復活できます', W / 2, H / 2 + 42, '#ffd0f6');
   } else if (state === 'gameover') {
     dim(Math.min(0.6, stateT / 60));
     ctx.font = '900 60px ' + FONT; outlinedText('ゲームオーバー', W / 2, H / 2 - 50, '#ff5a6e');
