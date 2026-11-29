@@ -38,7 +38,7 @@ const BASE_SCROLL = 1.6;           // 強制スクロール速度(px/フレー�
 const FORT_WX = 4300;              // 要塞のワールドX
 const BOSS_AT = 8700;              // ボス出現スクロール位置
 const OPT_GAP = 12;                // オプションの追従間隔（移動履歴フレーム数）
-const SHIELD_BASE = 2;             // シールドの基準値（前ガード2枚）。取得時の補充・追加は必ず前から行う
+const SHIELD_BASE = 2;             // シールドの1回の取得で増える枚数の目安（前ガード2枚）。現在 gainShield() は直接2枚ずつ増やす（取得・追加は必ず前から行う）
 const SHIELD_SIDE_MAX = 5;         // 前ガード・後ろガードそれぞれの上限枚数
 const SHIELD_TOTAL_MAX = 10;       // 合計の上限枚数
 const PW_LABELS = ['スピード', 'ミサイル', 'ダブル', 'レーザー', 'オプション', 'シールド'];
@@ -949,9 +949,10 @@ const bossK = () => 1 + 0.06 * (G.stage - 1);                 // 中ボス・ボ
 function makePlayer() {
   const p = { x: 110, y: H / 2, px: 110, py: H / 2, alive: true, inv: 120, respawnT: 0, speedLv: 0, missile: 0, double: 0,
               laser: 0, options: 0, shieldF: 0, shieldB: 0, shieldFlashF: 0, shieldFlashB: 0, gauge: -1, shotCd: 0, missileCd: 0, trail: [], tilt: 0,
-              bombs: 0, bombInv: 0, weapon: 0, res: 0, resLaps: 0 };
+              bombs: 0, bombInv: 0, weapon: 0, res: 0, resLaps: 0, deathSnap: null };
   // res：リザレクションのストック数（上限なし。ボムと同じく死亡・ステージ・周回をまたいで持ち越し、新しいゲームで0）。
   // ポーズ画面から好きなときに使う消費アイテム（useResurrection）。resLaps：ボム満タン後の周回数（0〜2）
+  // deathSnap：最後に死んだ瞬間の装備 { speedLv, missile, double, laser, options, weapon }（シールドは含まない。死ぬたびに上書き。まだ死んでいなければ null）。リザレクションの復元先
   // double/laser：レベル（0=未装備〜ダブル5／レーザー5。持ち替えても両方保持）。weapon：有効な武器（0=通常弾のみ／2=ダブル／3=レーザー。ゲージ番号と同じ）。shieldF／shieldB：前ガード・後ろガードの残り枚数（各0〜5・合計10まで。shieldFlashF／B はブロック時にその側だけ光らせる残りフレーム）。bombs：ボム所持数（死亡しても持ち越す）。bombInv：ボム無敵の残り（表示の区別用）
   resetTrail(p);
   return p;
@@ -1125,7 +1126,9 @@ function makeStraight(x, y, follow, red) {
            red: !!red, capsule: !!red, t: 0, flash: 0, cx: x, cy: y, dead: false };
 }
 function makeTurret(side, x, mount) {
-  return { type: 'turret', side, x, y: 0, cx: x, cy: 0, hp: Math.round(2 * D().hp), r: 12, score: 200,
+  // 生成時の中心を初回更新と同じ値にする（オプション接触の区間が巨大にならないように）
+  const ty = mount ? mount.obj.gy + mount.dy : (side === 'floor' ? groundY(x) : ceilY(x));
+  return { type: 'turret', side, x, y: 0, cx: x, cy: ty + (side === 'floor' ? -8 : 8), hp: Math.round(2 * D().hp), r: 12, score: 200,
            ang: side === 'floor' ? -Math.PI / 2 : Math.PI / 2, fireT: Math.round(rand(40, 120)),
            flash: 0, mount: mount || null, t: 0, dead: false };
 }
@@ -1137,9 +1140,11 @@ function spawnEvent(e) {
       groups[id] = { n: 5, killed: 0 };
       const follow = e.y === 'mid';
       for (let k = 0; k < 5; k++) {
-        enemies.push({ type: 'wave', x: W + 30 + k * 44, y: -100, baseY: follow ? 0 : e.y, follow, amp: e.amp,
+        const wx = W + 30 + k * 44, wBase = follow ? 0 : e.y;
+        enemies.push({ type: 'wave', x: wx, y: -100, baseY: wBase, follow, amp: e.amp,
                        vx: -2.7 * d.spd - 0.15 * (G.loop - 1), hp: 1, r: 12, score: 100, group: id, t: k * 7, flash: 0,
-                       cx: 0, cy: 0, dead: false });
+                       // 生成時の中心を初回更新と同じ値にする（仮値だとオプション接触の区間が巨大になり誤発する）
+                       cx: wx, cy: (follow ? gapMid(wx) : wBase) + e.amp * Math.sin(wx * 0.012), dead: false });
       }
       break;
     }
@@ -1152,7 +1157,7 @@ function spawnEvent(e) {
     case 'aimer': {
       const follow = e.y === 'mid', x = W + 40;
       enemies.push({ type: 'aimer', x, y: follow ? gapMid(x) : e.y, phase: 'in', targetX: rand(640, 800),
-                     hp: Math.round(3 * d.hp), r: 15, score: 300, t: 0, fireT: 50, flash: 0, cx: x, cy: 0, dead: false });
+                     hp: Math.round(3 * d.hp), r: 15, score: 300, t: 0, fireT: 50, flash: 0, cx: x, cy: follow ? gapMid(x) : e.y, dead: false });
       break;
     }
     case 'turret': {
@@ -1169,7 +1174,8 @@ function spawnEvent(e) {
 // ============================================================
 //  弾・エフェクト
 // ============================================================
-// noBlock=true の弾（ボス固有の特殊攻撃）はオプションで防げず、すり抜ける（シールドでは従来どおり防げる）
+// noBlock=true の弾は「弾幕の壁」系の看板攻撃（全方位リング・壁・波状カーテン）だけで、オプションで防げず、すり抜ける（シールドでは従来どおり防げる）。
+// 螺旋・首振り連射・氷塊などそれ以外の攻撃は noBlock=false（オプションで防げる）
 // red=true は隠しボス（蝶・マルバーツ）の赤弾（見た目だけ赤くする。判定は同じ）
 function eShot(x, y, ang, spd, noBlock, red) {
   if (ebul.length > 360) return;
@@ -1255,15 +1261,16 @@ function canActivate(i) {
   return false;
 }
 // ---- シールド（前ガード shieldF／後ろガード shieldB） ----
-// 基準は「前2枚」（SHIELD_BASE）。各側の上限 SHIELD_SIDE_MAX、合計の上限 SHIELD_TOTAL_MAX。自動では補充されない（回復は取得のみ）
+// 各側の上限 SHIELD_SIDE_MAX、合計の上限 SHIELD_TOTAL_MAX。自動では補充されない（回復は取得のみ）
 const shieldTotal = () => P.shieldF + P.shieldB;
 // 取得（ゲージのシールド枠の発動＝取得すべて）。増やすのはいつも前から：
-//  前が1以下 → 前を2枚（SHIELD_BASE）に補充（後ろはそのまま）／前が2〜4 → 前+1／前が5（満タン）→ 後ろ+1（後ろが5未満のときだけ。前5・後5なら変化なし）。
-//  流れ: 0 → 前2 → 前3 → 前4 → 前5 → 前5・後1 → … → 前5・後5（合計10）
+//  1回の取得で合計2枚増える。配分は常に前から：前が上限（5）に達した分だけ後ろへ回す（後ろも上限5で打ち止め。余った分は捨てる）。
+//  流れ: 0 → 前2 → 前4 → 前5・後1 → 前5・後3 → 前5・後5（合計10）。前5・後4（合計9）からは後ろ+1だけ増えて前5・後5
 function gainShield() {
-  if (P.shieldF < SHIELD_BASE) P.shieldF = SHIELD_BASE;
-  else if (P.shieldF < SHIELD_SIDE_MAX) P.shieldF++;
-  else if (P.shieldB < SHIELD_SIDE_MAX) P.shieldB++;
+  let n = 2;
+  const f = Math.min(n, SHIELD_SIDE_MAX - P.shieldF);
+  P.shieldF += f; n -= f;
+  P.shieldB = Math.min(SHIELD_SIDE_MAX, P.shieldB + n);
 }
 // 攻撃側の位置 x が自機（基準 px）に対して前（px 以上＝自機中心を含む）か後ろ（px 未満）か
 const shieldSideFront = (x, px = P.x) => x >= px;
@@ -1371,26 +1378,38 @@ function onGaugeLap() {
     }
   }
 }
-// リザレクション（消費アイテム）：ポーズ画面から好きなときに使う。スピード〜シールドの各項目を「最低1段階」まで引き上げる。
-// ・スピード／ミサイル／ダブル／レーザー／オプション：0 なら 1 に。1段階以上ある項目は下げない（そのまま）
-// ・シールド：合計0枚（未所持）なら基準値（前2・後ろ0）を張る。合計1枚以上なら何もしない（上乗せしない）
-// ・ボムの個数・ゲージの位置は変えない。装備中の武器（weapon）も変えない。ただし通常弾だけ（weapon 0。通常のプレイでは
-//   ダブル・レーザーとも 0 のときだけこの状態になる）なら、両方 Lv1 になったうえでダブルを装備する
-// resGain：使えば何かが変わるか（すべて1段階以上でシールドも展開中なら、使ってもストックが減るだけなので使わせない）
+// リザレクション（消費アイテム）：ポーズ画面から好きなときに使う。最後に死んだ時の装備（P.deathSnap）に戻し、シールドを+2枚する。
+// ・スナップショットあり：スピード／ミサイル／ダブル／レーザー／オプションを「現在値とスナップショットの大きい方」にする（下げない）。
+//   装備中の武器は、スナップショットの weapon が 0 でなければそれに切り替える（0 なら今の装備のまま）
+// ・スナップショットなし（まだ死んでいない）：従来効果＝各項目を最低1段階まで引き上げる。通常弾だけ（weapon 0）ならダブルを装備
+// ・シールド：どちらの場合も gainShield() と同じ配分で+2枚（上限10）
+// ・ボムの個数・ゲージの位置は変えない
+// resGain：使えば何かが変わるか（今の装備が復元先以上でシールドも満タンなら、使ってもストックが減るだけなので使わせない）
 function resGain() {
-  return P.speedLv < 1 || P.missile < 1 || P.double < 1 || P.laser < 1 || P.options < 1 || shieldTotal() <= 0;
+  if (shieldTotal() < SHIELD_TOTAL_MAX) return true;
+  const d = P.deathSnap;
+  if (!d) return P.speedLv < 1 || P.missile < 1 || P.double < 1 || P.laser < 1 || P.options < 1;
+  return P.speedLv < d.speedLv || P.missile < d.missile || P.double < d.double || P.laser < d.laser || P.options < d.options ||
+         (d.weapon !== 0 && d.weapon !== P.weapon);
 }
-// ポーズ画面でリザレクションを使える状態か：プレイ中・生存中でストックがあり、使えば何かが上がるとき。
+// ポーズ画面でリザレクションを使える状態か：プレイ中・生存中でストックがあり、使えば何かが変わるとき。
 // 死亡演出中（やられている間）は使えない（復活後に使う。最後の1機でのミスは従来どおりゲームオーバー）
 function resReady() { return !!P && state === 'play' && P.alive && P.res > 0 && resGain(); }
 function useResurrection() {
   if (!resReady()) return false;
   P.res--; G.resUsed = true;   // 一度でも使うと、このプレイでは隠しボスが出ない
-  P.speedLv = Math.max(P.speedLv, 1); P.missile = Math.max(P.missile, 1);
-  P.double = Math.max(P.double, 1); P.laser = Math.max(P.laser, 1); P.options = Math.max(P.options, 1);
-  if (shieldTotal() <= 0) { P.shieldF = SHIELD_BASE; P.shieldB = 0; }
-  if (P.weapon === 0) P.weapon = 2;   // 通常弾だけだったときはダブルを装備（オプションはダブルのフォーメーションへ滑らかに移る）
-  addText(P.x + 30, P.y - 26, 'リザレクション！ 全パワーアップ Lv1以上', '#ff9cf0');
+  const d = P.deathSnap;
+  if (d) {
+    P.speedLv = Math.max(P.speedLv, d.speedLv); P.missile = Math.max(P.missile, d.missile);
+    P.double = Math.max(P.double, d.double); P.laser = Math.max(P.laser, d.laser); P.options = Math.max(P.options, d.options);
+    if (d.weapon !== 0) P.weapon = d.weapon;
+  } else {
+    P.speedLv = Math.max(P.speedLv, 1); P.missile = Math.max(P.missile, 1);
+    P.double = Math.max(P.double, 1); P.laser = Math.max(P.laser, 1); P.options = Math.max(P.options, 1);
+    if (P.weapon === 0) P.weapon = 2;   // 通常弾だけだったときはダブルを装備（オプションはダブルのフォーメーションへ滑らかに移る）
+  }
+  gainShield();
+  addText(P.x + 30, P.y - 26, d ? 'リザレクション！ 死んだ時の装備に戻った' : 'リザレクション！ 全パワーアップ Lv1以上', '#ff9cf0');
   rings.push({ x: P.x, y: P.y, r: 10, vr: 9, life: 34, max: 34, dead: false });
   sfx('res');
   return true;
@@ -1619,6 +1638,8 @@ function killPlayer() {
   // パワーアップはリセット。カプセルを1つ出す（死亡中は流さない。左端すぎると復帰後に回収できないので x>=150）
   const cx = Math.max(P.x, 150);
   dropCap(cx, clamp(P.y, ceilY(cx) + 16, groundY(cx) - 16), true);
+  // リセットの前に、この時点の装備を deathSnap に保存する（リザレクションの復元先。シールドは含まない。死ぬたびに上書き）
+  P.deathSnap = { speedLv: P.speedLv, missile: P.missile, double: P.double, laser: P.laser, options: P.options, weapon: P.weapon };
   // ミサイルLv・ダブルLv・レーザーLv・シールド（前・後ろとも0枚。次の取得で前2に戻る）も含めて全装備をリセット
   // （ボム・リザレクションのストックと周回の進み resLaps は持ち越し）
   P.speedLv = 0; P.missile = 0; P.double = 0; P.laser = 0; P.weapon = 0; P.options = 0; P.shieldF = 0; P.shieldB = 0; P.gauge = -1;
@@ -1739,7 +1760,7 @@ function updateEnemies() {
   const d = D(), sp = G.scrollSpeed;
   for (const e of enemies) {
     if (e.dead) continue;
-    const pcx = e.cx;   // 移動前の中心 x（体当たりの前後判定用。この更新で e.cx が動く前の値）
+    const pcx = e.cx, pcy = e.cy;   // 移動前の中心（pcx は体当たりの前後判定用、pcx・pcy はオプション接触の区間判定用。この更新で e.cx・e.cy が動く前の値）
     e.t++;
     if (e.flash > 0) e.flash--;
     switch (e.type) {
@@ -1792,6 +1813,16 @@ function updateEnemies() {
       }
     }
     if (e.x < -60) e.dead = true;
+    // オプション接触：雑魚（この enemies 配列の敵。ボス・中ボス・要塞は別構造物）がオプションに触れたら撃破扱い（スコアも通常どおり）。オプションは消費されず残る。
+    // 判定は敵弾防御（updateEBullets）と同じ考え方：敵（移動前→移動後の中心）とオプション（optPosAt(i,true)→optPos(i)）を同時に直線移動したとみなし、
+    // 相対移動の線分と原点の最短距離で判定（すり抜け防止）。要塞の搭載砲台（e.mount）は対象外。killEnemy で dead になるので多重ヒットは起きない
+    if (!e.dead && !e.mount && P.alive && P.options > 0) {
+      const rr = OPT_HIT_R + e.r;
+      for (let i = 0; i < P.options; i++) {
+        const o = optPos(i), q = optPosAt(i, true);
+        if (segPtD2(pcx - q.x, pcy - q.y, e.cx - o.x, e.cy - o.y, 0, 0) < rr * rr) { killEnemy(e); break; }
+      }
+    }
     // 体当たり
     if (!e.dead && P.alive && P.inv <= 0) {
       const dx = e.cx - P.x, dy = e.cy - P.y, rr = e.r + 6;
@@ -2038,7 +2069,7 @@ function tickStructFlash(s) {
 }
 // 弾幕の部品
 function fan(x, y, n, spread, ang, spd, noBlock) { for (let k = 0; k < n; k++) eShot(x, y, ang + (k - (n - 1) / 2) * spread, spd * D().bs, noBlock); }
-// 全方位弾はボス固有の特殊攻撃でだけ使うので、常にオプションで防げない（noBlock）
+// 全方位リングは「弾幕の壁」系の看板攻撃なので、常にオプションで防げない（noBlock）。螺旋・首振り・氷塊などは eShot/fan を noBlock なしで撃つ（防げる）
 function ring(x, y, n, spd, off) { const o = off === undefined ? Math.random() * TAU : off; for (let k = 0; k < n; k++) eShot(x, y, o + k * TAU / n, spd * D().bs, true); }
 function angTo(x, y) { return P.alive ? Math.atan2(P.y - y, P.x - x) : Math.PI; }
 // 攻撃タイマー：period（発射頻度で短縮）ごとに true。first は最初の待ち
@@ -2116,8 +2147,8 @@ function fortFire(f, kind) {
     case 'fan3': fan(f.x - 6, f.gy - 75, 3, 0.3, Math.PI, 2.8); break;
     case 'fan5': fan(f.x - 6, f.gy - 75, 5, 0.22, Math.PI, 2.7); break;
     case 'aim': if (P.alive) for (let k = -1; k <= 1; k++) aimShot(f.x + 180, f.gy - 214, 3.1, k * 0.14); break;
-    // 要塞固有の9方向攻撃（fan3/fan5 とは別に選ばれる特殊パターン）。各ボスの ring と揃えてオプションで防げない（noBlock）
-    case 'ring': for (let k = 0; k < 9; k++) eShot(f.x + 180, f.gy - 214, Math.PI * (0.82 + k * 0.08), 2.4 * D().bs, true); break;
+    // 要塞固有の9方向攻撃（実弾道は147.6°〜262.8°の扇状で全方位ではない）。通常弾なのでオプションで防げる
+    case 'ring': for (let k = 0; k < 9; k++) eShot(f.x + 180, f.gy - 214, Math.PI * (0.82 + k * 0.08), 2.4 * D().bs); break;
   }
 }
 function updateFort() {
@@ -2244,7 +2275,7 @@ const BOSSES = {
     update(b, d) {
       const c = b.core, rage = c.hp < c.max * 0.5;
       b.sweep += rage ? 0.05 : 0.035;
-      if (every(b, 'sweep', rage ? 9 : 12, 60)) eShot(b.x - 112, b.y, Math.PI + Math.sin(b.sweep) * 0.75, 2.6 * d.bs, true);   // 首振り連射（波状・noBlock）
+      if (every(b, 'sweep', rage ? 9 : 12, 60)) eShot(b.x - 112, b.y, Math.PI + Math.sin(b.sweep) * 0.75, 2.6 * d.bs);   // 首振り連射（波状。オプションで防げる）
       if (every(b, 'claw', 100, 80)) {                       // 左右のハサミから交互に狙い撃ち
         b.clawSide = -b.clawSide;
         const x = b.x - 165, y = b.y + b.clawSide * 57;
@@ -2281,7 +2312,7 @@ const BOSSES = {
         if (every(b, 'fan', 130, 120)) { fan(b.x - 120, b.y - 30, 5, 0.2, Math.PI - 0.1, 2.6); fan(b.x - 120, b.y + 30, 5, 0.2, Math.PI + 0.1, 2.6); sfx('eshot'); }
       } else if (b.phase === 2) {
         b.mvSp = 1.3; b.spin += 0.31;
-        if (every(b, 'spiral', 9, 30)) { eShot(cx, cy, b.spin, 2.3 * d.bs, true); eShot(cx, cy, b.spin + Math.PI, 2.3 * d.bs, true); }   // 螺旋弾（noBlock）
+        if (every(b, 'spiral', 9, 30)) { eShot(cx, cy, b.spin, 2.3 * d.bs); eShot(cx, cy, b.spin + Math.PI, 2.3 * d.bs); }   // 螺旋弾（オプションで防げる）
         if (every(b, 'aim2', 150, 90)) { b.burst = 2; b.burstT = 0; }
       } else {
         b.mvSp = 1.6;
@@ -2321,7 +2352,7 @@ const BOSSES = {
         if (rg && every(b, 'Rr', 150, 30)) ring(x, y, 12 + 2 * (G.loop - 1), 2.2);
       }
       if (rg) b.mvSp = 1.35;
-      if (every(b, 'ice', 200, 160)) fan(b.x - 70, b.y, 3, 0.5, Math.PI, 1.9, true);   // ゆっくり進む氷塊（noBlock）
+      if (every(b, 'ice', 200, 160)) fan(b.x - 70, b.y, 3, 0.5, Math.PI, 1.9);   // ゆっくり進む氷塊（オプションで防げる）
     },
     status(b) {
       return liveCores(b) === 2 ? ['コア 残り 2/2 ─ 片方を壊すと残りが暴走する', '#bfe8ff'] : ['コア 残り 1/2 ─ 暴走中！', '#ff8a9a'];
@@ -2361,7 +2392,7 @@ const BOSSES = {
       const cx = b.x + c.dx, cy = b.y + c.dy;
       if (c.guard) {
         b.spin += 0.23;
-        if (every(b, 'spiral', 10, 40)) { eShot(cx, cy, b.spin, 2.2 * d.bs, true); eShot(cx, cy, b.spin + Math.PI, 2.2 * d.bs, true); }   // 螺旋弾（noBlock）
+        if (every(b, 'spiral', 10, 40)) { eShot(cx, cy, b.spin, 2.2 * d.bs); eShot(cx, cy, b.spin + Math.PI, 2.2 * d.bs); }   // 螺旋弾（オプションで防げる）
         b.devices.forEach((v, i) => {
           if (!v.dead && every(b, 'dev' + i, 140, 60 + i * 70)) { aimShot(b.x + v.dx, b.y + v.dy, 3.2); sfx('eshot'); }
         });
@@ -2445,12 +2476,12 @@ const BOSSES = {
       } else if (b.phase === 2) {
         if (c.guard) {
           b.spin += 0.27;
-          if (every(b, 'spiral', 9, 10)) for (let a = 0; a < 3; a++) eShot(b.x - 110, b.y, b.spin + a * TAU / 3, 2.3 * d.bs, true);   // 3方向螺旋（noBlock）
+          if (every(b, 'spiral', 9, 10)) for (let a = 0; a < 3; a++) eShot(b.x - 110, b.y, b.spin + a * TAU / 3, 2.3 * d.bs);   // 3方向螺旋（オプションで防げる）
         } else if (every(b, 'aim2', 70, 20)) { b.burst = 3; b.burstT = 0; }
         if (every(b, 'ring', 220, 160)) ring(b.x + 40, b.y, 14 + 2 * (G.loop - 1), 2.0);
       } else {
         b.mvSp = 1.4; b.spin -= 0.22;
-        if (every(b, 'spiral3', 10, 10)) for (let a = 0; a < 3; a++) eShot(b.x - 110, b.y, b.spin + a * TAU / 3, 2.4 * d.bs, true);   // 逆回転3方向螺旋（noBlock）
+        if (every(b, 'spiral3', 10, 10)) for (let a = 0; a < 3; a++) eShot(b.x - 110, b.y, b.spin + a * TAU / 3, 2.4 * d.bs);   // 逆回転3方向螺旋（オプションで防げる）
         if (every(b, 'aim3', 80, 40)) { b.burst = 4; b.burstT = 0; }
         if (every(b, 'fan3', 150, 90)) for (const s of [-1, 1]) fan(b.x - 170, b.y + s * 26, 7, 0.15, Math.PI + s * 0.12, 3.0);
         if (!c.guard && every(b, 'coreShot', 40, 10)) aimShot(cx, cy, 3.4);
@@ -2571,7 +2602,7 @@ const BOSSES = {
       b.spin += 0.2 + 0.05 * ph;
       if (b.ft % 330 < 130 && every(b, 'spiral', ph === 3 ? 8 : 11, 20)) {
         const arms = ph === 3 ? 3 : 2;
-        for (let q = 0; q < arms; q++) rShot(ex, ey, b.spin + q * TAU / arms, 2.3 + 0.1 * ph, true);
+        for (let q = 0; q < arms; q++) rShot(ex, ey, b.spin + q * TAU / arms, 2.3 + 0.1 * ph, false);   // 螺旋弾（オプションで防げる）
       }
       // 全方位リング（一定間隔）
       if (every(b, 'ring', [150, 125, 100][ph - 1], 120)) {
@@ -2601,7 +2632,7 @@ const BOSSES = {
 const HID_HP = { butterfly: 140, malbarts: 200 };
 const HID_CALM_T = 50;    // 蝶の出現前の静かな間（フレーム）
 const HID_WARN_T = 90;    // マルバーツの WARNING 暗転（フレーム。約1.5秒）
-// 隠しボスの攻撃の部品。赤弾（rShot）：aim/fan は noBlock=false（オプションで防げる）、リング・螺旋・壁・カーテンは noBlock=true（既存ボスの特殊攻撃と同じ扱い）
+// 隠しボスの攻撃の部品。赤弾（rShot）：aim/fan/螺旋は noBlock=false（オプションで防げる）、全方位リング・壁・カーテンだけ noBlock=true（「弾幕の壁」系の看板攻撃）
 function rShot(x, y, ang, spd, noBlock) { eShot(x, y, ang, spd * D().bs, noBlock, true); }
 // プレイヤーの fr フレーム先の位置（今の移動量で進んだ先）への角度
 function leadAng(x, y, fr) {
@@ -2848,7 +2879,7 @@ function updateEBullets() {
     // 相対移動の線分と原点の最短距離で判定（sweptD2 と同じ考え方。すり抜け防止）。
     // オプションの前フレーム位置は optPosAt(i, true)：追随配置なら軌跡の1つ古い点（軌跡は自機が動いたフレームだけ進むので、
     // 動いていなければ現在位置のまま）、ダブルのフォーメーションなら移動前の自機位置からの位置。
-    // 当たった敵弾だけを消し、オプションは残る。noBlock の弾（ボスの特殊攻撃）はオプションをすり抜ける
+    // 当たった敵弾だけを消し、オプションは残る。noBlock の弾（全方位リング・壁・カーテン）はオプションをすり抜ける
     if (P.options > 0 && !b.noBlock) {
       const rr = OPT_HIT_R + b.r, ax = b.x - b.vx, ay = b.y - b.vy;
       let hit = false;
@@ -3703,19 +3734,52 @@ function drawEBullets() {
   if (!ebul.length) return;
   for (const red of [false, true]) {
     let any = false;
-    for (const b of ebul) if (!!b.red === red) { any = true; break; }
+    for (const b of ebul) if (!b.noBlock && !!b.red === red) { any = true; break; }
     if (!any) continue;
     ctx.globalCompositeOperation = 'lighter';
     ctx.fillStyle = red ? 'rgba(255,40,30,0.45)' : 'rgba(255,70,150,0.38)';
     ctx.beginPath();
-    for (const b of ebul) if (!!b.red === red) { ctx.moveTo(b.x + 7, b.y); ctx.arc(b.x, b.y, 7, 0, TAU); }
+    for (const b of ebul) if (!b.noBlock && !!b.red === red) { ctx.moveTo(b.x + 7, b.y); ctx.arc(b.x, b.y, 7, 0, TAU); }
     ctx.fill();
     ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = red ? '#ffb4a4' : '#ffe2f2';
     ctx.beginPath();
-    for (const b of ebul) if (!!b.red === red) { ctx.moveTo(b.x + 3, b.y); ctx.arc(b.x, b.y, 3, 0, TAU); }
+    for (const b of ebul) if (!b.noBlock && !!b.red === red) { ctx.moveTo(b.x + 3, b.y); ctx.arc(b.x, b.y, 3, 0, TAU); }
     ctx.fill();
   }
+  // noBlock の弾（オプションで消せない）だけ専用の見た目：紫のグロー＋トゲ玉（8本のトゲ）＋明滅する白い縁取り。通常弾の2パスとは別に描く
+  let nb = false;
+  for (const b of ebul) if (b.noBlock) { nb = true; break; }
+  if (!nb) return;
+  const fl = 0.65 + 0.35 * Math.sin(frameCount * 0.35);   // 明滅（0.3〜1）
+  ctx.save();   // 合成モード・アルファ・線の設定は最後の restore で元に戻す
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.fillStyle = 'rgba(170,80,255,0.42)';
+  ctx.beginPath();
+  for (const b of ebul) if (b.noBlock) { ctx.moveTo(b.x + 9, b.y); ctx.arc(b.x, b.y, 9, 0, TAU); }
+  ctx.fill();
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = '#9a3cf0';
+  ctx.beginPath();
+  for (const b of ebul) {
+    if (!b.noBlock) continue;
+    const a0 = frameCount * 0.08;
+    for (let k = 0; k < 16; k++) {   // 外半径9・内半径4.5を交互に結んだトゲ玉
+      const a = a0 + k * Math.PI / 8, r = k % 2 ? 4.5 : 9;
+      if (k === 0) ctx.moveTo(b.x + Math.cos(a) * r, b.y + Math.sin(a) * r); else ctx.lineTo(b.x + Math.cos(a) * r, b.y + Math.sin(a) * r);
+    }
+    ctx.closePath();
+  }
+  ctx.fill();
+  ctx.globalAlpha = fl;
+  ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = '#f2d4ff';
+  ctx.beginPath();
+  for (const b of ebul) if (b.noBlock) { ctx.moveTo(b.x + 2.5, b.y); ctx.arc(b.x, b.y, 2.5, 0, TAU); }
+  ctx.fill();
+  ctx.restore();
 }
 function drawParticles() {
   ctx.globalCompositeOperation = 'lighter';
@@ -4015,8 +4079,11 @@ function render() {
       ctx.strokeStyle = on ? '#ffd0f6' : 'rgba(190,170,210,0.6)'; ctx.lineWidth = 2.5; ctx.strokeRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2);
       ctx.font = '900 20px ' + FONT; outlinedText(`✚ リザレクションを使う（×${P.res}）`, W / 2, b.y + 20, on ? '#ffffff' : 'rgba(210,200,225,0.7)');
       ctx.font = 'bold 13px ' + FONT;
-      const sub = on ? (touchUIOn() ? 'タップ / Enter / A で全パワーアップを Lv1 以上に' : 'Enter / A で全パワーアップを Lv1 以上に')
-                     : !P.alive ? '復活してから使えます' : 'すべて1段階以上・シールド展開中（使う必要なし）';
+      // 有効時：死んだ時の装備（スナップショット）があればそれに戻る＋シールド+2。なければ従来の全パワーアップ Lv1 以上＋シールド+2
+      const eff = P.deathSnap ? '死んだ時の装備に戻る＋シールド+2' : '全パワーアップ Lv1以上＋シールド+2';
+      const sub = on ? (touchUIOn() ? 'タップ / Enter で' : 'Enter / A で') + eff   // タッチ時は文言が長くならないよう短縮
+                     : !P.alive ? '復活してから使えます'
+                     : P.deathSnap ? '装備は死んだ時以上・シールド満タン' : 'すべて1段階以上・シールド満タン';
       outlinedText(sub, W / 2, b.y + 42, on ? '#ffe9fb' : 'rgba(210,200,225,0.7)');
     }
     // リセット（タイトル画面へ戻る）。ストックの有無に関係なく常に出す
