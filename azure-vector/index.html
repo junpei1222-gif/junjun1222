@@ -1280,9 +1280,9 @@ function activatePower() {
     case 0: P.speedLv++; break;
     case 1: P.missile++; break;                        // P.missile はレベル（0=未装備／1／2=上限）
     // ダブル（0〜5）・レーザー（0〜5）はレベル。同時に有効なのは最後に選んだ方（P.weapon）だけだが、レベルは両方保持する。
-    // 有効でない武器を選んだときは、すでにレベルがあれば切り替えのみ（レベルは上げない）。未取得なら Lv1 で有効にする
-    case 2: if (P.weapon === 2 || P.double === 0) P.double++; P.weapon = 2; break;
-    case 3: if (P.weapon === 3 || P.laser === 0) P.laser++; P.weapon = 3; break;
+    // 持ち替え時も選んだ武器のレベルが1上がる（未取得なら Lv1 で有効にする）。最大レベルのときは上がらず切り替えのみ
+    case 2: if (P.double < DOUBLE_LV_MAX) P.double++; P.weapon = 2; break;
+    case 3: if (P.laser < LASER_LV_MAX) P.laser++; P.weapon = 3; break;
     case 4: P.options++; break;
     case 5:
       gainShield();
