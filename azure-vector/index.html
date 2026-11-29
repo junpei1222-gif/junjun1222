@@ -38,7 +38,9 @@ const BASE_SCROLL = 1.6;           // 強制スクロール速度(px/フレー�
 const FORT_WX = 4300;              // 要塞のワールドX
 const BOSS_AT = 8700;              // ボス出現スクロール位置
 const OPT_GAP = 12;                // オプションの追従間隔（移動履歴フレーム数）
-const SHIELD_HP = 3;
+const SHIELD_BASE = 2;             // シールドの基準値（前ガード2枚）。取得時の補充・追加は必ず前から行う
+const SHIELD_SIDE_MAX = 5;         // 前ガード・後ろガードそれぞれの上限枚数
+const SHIELD_TOTAL_MAX = 10;       // 合計の上限枚数
 const PW_LABELS = ['スピード', 'ミサイル', 'ダブル', 'レーザー', 'オプション', 'シールド'];
 const PW_NAMES  = ['スピードアップ！', 'ミサイル装備！', 'ダブル装備！', 'レーザー装備！', 'オプション追加！', 'シールド展開！'];
 const SPEED_LV_MAX = 3;            // スピードの最大段階
@@ -934,11 +936,11 @@ const bossK = () => 1 + 0.06 * (G.stage - 1);                 // 中ボス・ボ
 
 function makePlayer() {
   const p = { x: 110, y: H / 2, px: 110, py: H / 2, alive: true, inv: 120, respawnT: 0, speedLv: 0, missile: 0, double: 0,
-              laser: 0, options: 0, shield: 0, shieldMax: 0, shieldFlash: 0, gauge: -1, shotCd: 0, missileCd: 0, trail: [], tilt: 0,
+              laser: 0, options: 0, shieldF: 0, shieldB: 0, shieldFlashF: 0, shieldFlashB: 0, gauge: -1, shotCd: 0, missileCd: 0, trail: [], tilt: 0,
               bombs: 0, bombInv: 0, weapon: 0, res: 0, resLaps: 0 };
   // res：リザレクションのストック数（上限なし。ボムと同じく死亡・ステージ・周回をまたいで持ち越し、新しいゲームで0）。
   // ポーズ画面から好きなときに使う消費アイテム（useResurrection）。resLaps：ボム満タン後の周回数（0〜2）
-  // double/laser：レベル（0=未装備〜ダブル4／レーザー5。持ち替えても両方保持）。weapon：有効な武器（0=通常弾のみ／2=ダブル／3=レーザー。ゲージ番号と同じ）。shield：残り回数、shieldMax：防げる回数の上限（0=未取得）。bombs：ボム所持数（死亡しても持ち越す）。bombInv：ボム無敵の残り（表示の区別用）
+  // double/laser：レベル（0=未装備〜ダブル4／レーザー5。持ち替えても両方保持）。weapon：有効な武器（0=通常弾のみ／2=ダブル／3=レーザー。ゲージ番号と同じ）。shieldF／shieldB：前ガード・後ろガードの残り枚数（各0〜5・合計10まで。shieldFlashF／B はブロック時にその側だけ光らせる残りフレーム）。bombs：ボム所持数（死亡しても持ち越す）。bombInv：ボム無敵の残り（表示の区別用）
   resetTrail(p);
   return p;
 }
@@ -975,6 +977,8 @@ function startStage() {
   P.x = 110; P.y = H / 2; P.px = P.x; P.py = P.y; P.inv = Math.max(P.inv, 120);
   // 発射間隔の残りは持ち越さない（クリア画面中は減らないため、次面の初弾がずれる）。装備・ゲージは引き継ぐ
   P.shotCd = 0; P.missileCd = 0;
+  // ホーミングの発射時刻も持ち越さない（G.t が 0 に戻るので、前面の時刻が残ると次面・次周の初弾が最大で1000F近く遅れる）
+  G.hAt = [];
   // レーザーの発射時刻も持ち越さない（G.t が 0 に戻るため、前面の時刻が「いま撃っている」と判定され、砲口の光が残る）
   P.lzFireT = -999; P.lzHold0 = 0;
   resetTrail(P);
@@ -1218,9 +1222,29 @@ function canActivate(i) {
     case 2: return P.weapon !== 2 || P.double < DOUBLE_LV_MAX;   // 他の武器からの持ち替えは上限到達済みでも可（切り替えのみ）
     case 3: return P.weapon !== 3 || P.laser < LASER_LV_MAX;
     case 4: return P.options < OPTION_MAX;
-    case 5: return true;                  // シールドは上限なしで累積（取得のたびに上限+1）
+    case 5: return true;                  // シールドは上限（各側5・合計10）に達していても選べる（その場合は取得しても変化なし）
   }
   return false;
+}
+// ---- シールド（前ガード shieldF／後ろガード shieldB） ----
+// 基準は「前2枚」（SHIELD_BASE）。各側の上限 SHIELD_SIDE_MAX、合計の上限 SHIELD_TOTAL_MAX。自動では補充されない（回復は取得のみ）
+const shieldTotal = () => P.shieldF + P.shieldB;
+// 取得（ゲージのシールド枠の発動＝取得すべて）。増やすのはいつも前から：
+//  前が1以下 → 前を2枚（SHIELD_BASE）に補充（後ろはそのまま）／前が2〜4 → 前+1／前が5（満タン）→ 後ろ+1（後ろが5未満のときだけ。前5・後5なら変化なし）。
+//  流れ: 0 → 前2 → 前3 → 前4 → 前5 → 前5・後1 → … → 前5・後5（合計10）
+function gainShield() {
+  if (P.shieldF < SHIELD_BASE) P.shieldF = SHIELD_BASE;
+  else if (P.shieldF < SHIELD_SIDE_MAX) P.shieldF++;
+  else if (P.shieldB < SHIELD_SIDE_MAX) P.shieldB++;
+}
+// 攻撃側の位置 x が自機（基準 px）に対して前（px 以上＝自機中心を含む）か後ろ（px 未満）か
+const shieldSideFront = (x, px = P.x) => x >= px;
+// 当たった側の枚数を1消費してブロックを成立させる（フラッシュはその側だけ・効果音・無敵なし）。当たった側が0枚なら false（反対側から融通しない）
+function blockShield(front) {
+  if (front) { if (P.shieldF <= 0) return false; P.shieldF--; P.shieldFlashF = 8; }
+  else { if (P.shieldB <= 0) return false; P.shieldB--; P.shieldFlashB = 8; }
+  sfx('shield');
+  return true;
 }
 function activatePower() {
   if (P.gauge < 0 || !canActivate(P.gauge)) { sfx('deny'); return; }
@@ -1233,16 +1257,14 @@ function activatePower() {
     case 3: if (P.weapon === 3 || P.laser === 0) P.laser++; P.weapon = 3; break;
     case 4: P.options++; break;
     case 5:
-      // 上限は初回 SHIELD_HP（3）、以降取得のたびに+1（上限なし）。展開中なら残りも+1、壊れていれば新しい上限で張り直す
-      P.shieldMax = P.shieldMax > 0 ? P.shieldMax + 1 : SHIELD_HP;
-      P.shield = P.shield > 0 ? P.shield + 1 : P.shieldMax;
+      gainShield();
       break;
   }
   let msg = PW_NAMES[P.gauge];
   if (P.gauge === 1 && P.missile >= 2) msg = 'ミサイル Lv2！';
   else if (P.gauge === 2) msg = DOUBLE_NAMES[P.double];
   else if (P.gauge === 3) msg = LASER_LV[P.laser].name;
-  else if (P.gauge === 5 && P.shieldMax > SHIELD_HP) msg = `シールド強化！（${P.shieldMax}回）`;
+  else if (P.gauge === 5) msg = `${PW_NAMES[5]} 前${P.shieldF} 後${P.shieldB}`;
   addText(P.x, P.y - 26, msg, '#ffd27a');
   P.gauge = -1;
   sfx('power');
@@ -1323,13 +1345,12 @@ function onGaugeLap() {
 }
 // リザレクション（消費アイテム）：ポーズ画面から好きなときに使う。スピード〜シールドの各項目を「最低1段階」まで引き上げる。
 // ・スピード／ミサイル／ダブル／レーザー／オプション：0 なら 1 に。1段階以上ある項目は下げない（そのまま）
-// ・シールド：展開していなければ基本のシールド（残り SHIELD_HP=3）を張る。上限 shieldMax は下げない（未取得なら 3）。
-//   展開中なら何もしない（残りも上限も増やさない）
+// ・シールド：合計0枚（未所持）なら基準値（前2・後ろ0）を張る。合計1枚以上なら何もしない（上乗せしない）
 // ・ボムの個数・ゲージの位置は変えない。装備中の武器（weapon）も変えない。ただし通常弾だけ（weapon 0。通常のプレイでは
 //   ダブル・レーザーとも 0 のときだけこの状態になる）なら、両方 Lv1 になったうえでダブルを装備する
 // resGain：使えば何かが変わるか（すべて1段階以上でシールドも展開中なら、使ってもストックが減るだけなので使わせない）
 function resGain() {
-  return P.speedLv < 1 || P.missile < 1 || P.double < 1 || P.laser < 1 || P.options < 1 || P.shield <= 0;
+  return P.speedLv < 1 || P.missile < 1 || P.double < 1 || P.laser < 1 || P.options < 1 || shieldTotal() <= 0;
 }
 // ポーズ画面でリザレクションを使える状態か：プレイ中・生存中でストックがあり、使えば何かが上がるとき。
 // 死亡演出中（やられている間）は使えない（復活後に使う。最後の1機でのミスは従来どおりゲームオーバー）
@@ -1339,7 +1360,7 @@ function useResurrection() {
   P.res--; G.resUsed = true;   // 一度でも使うと、このプレイでは隠しボスが出ない
   P.speedLv = Math.max(P.speedLv, 1); P.missile = Math.max(P.missile, 1);
   P.double = Math.max(P.double, 1); P.laser = Math.max(P.laser, 1); P.options = Math.max(P.options, 1);
-  if (P.shield <= 0) { P.shieldMax = Math.max(P.shieldMax, SHIELD_HP); P.shield = SHIELD_HP; }
+  if (shieldTotal() <= 0) { P.shieldF = SHIELD_BASE; P.shieldB = 0; }
   if (P.weapon === 0) P.weapon = 2;   // 通常弾だけだったときはダブルを装備（オプションはダブルのフォーメーションへ滑らかに移る）
   addText(P.x + 30, P.y - 26, 'リザレクション！ 全パワーアップ Lv1以上', '#ff9cf0');
   rings.push({ x: P.x, y: P.y, r: 10, vr: 9, life: 34, max: 34, dead: false });
@@ -1418,7 +1439,8 @@ function updatePlayer() {
   P.optF = clamp((P.optF || 0) + (P.weapon === 2 ? 1 : -1) / OPT_FORM_T, 0, 1);
   if (P.inv > 0) P.inv--;
   if (P.bombInv > 0) P.bombInv--;
-  if (P.shieldFlash > 0) P.shieldFlash--;
+  if (P.shieldFlashF > 0) P.shieldFlashF--;
+  if (P.shieldFlashB > 0) P.shieldFlashB--;
   if (pressed.KeyX || pressed.GpPower || pressed.TouchPower) activatePower();
   if (pressed.KeyC || pressed.GpBomb || pressed.TouchBomb) useBomb();
   if (pressed.KeyV || pressed.GpSwap || pressed.TouchSwap) switchWeapon();
@@ -1435,10 +1457,15 @@ const SHOT_CD = 14;         // 通常弾（＋ダブルの斜め弾・ホーミ�
 // （旧ダブル Lv3 の連射短縮 SHOT_CD_FAST=9 は Round 5 で廃止）
 const DOUBLE_LV_MAX = 4;    // ダブル：正面弾は常時。Lv1=＋斜め上／Lv2=＋斜め下／Lv3=＋上ホーミング／Lv4=＋下ホーミング
 const DOUBLE_NAMES = ['', 'ダブル装備！', 'トリプル装備！', 'ホーミング（上）装備！', 'ホーミング（下）装備！'];
-// ホーミング弾（ダブル Lv3=上・Lv4=下）：真上／真下に打ち出し、HOMING_LAUNCH フレーム後から最寄りの敵へ旋回しながら追尾する。
+// ホーミング弾（ダブル Lv3=上・Lv4=下）：斜め後方（上＝左上／下＝左下、速さは HOMING_V のまま）に打ち出し、HOMING_LAUNCH フレームはその向きに直進、
+// その後は追尾先へ旋回しながら追尾する。追尾先は弾より後方（x が小さい側）の目標を優先し、後方に無いときだけ最寄りの目標（前方の敵・weakPoint）。
+// 前方にしか敵がいないときは、旋回上限 HOMING_TURN のため大きな弧を描いてゆっくり前方へ向き直る（急旋回しない）。
 // 発射元（自機・各オプション）ごと・方向ごとに同時に1発まで。着弾・画面外・地形・寿命（HOMING_LIFE ≒3秒）のどれかで消えたら次を撃てる。
+// さらに再発射クールダウン：同じ発射元・同じ方向は、発射から HOMING_CD フレーム（=SHOT_CD の2倍＝28F）は次弾を撃てない（弾が消えた直後でも）。
 // 速さはミサイル（≒4.2px/F）より少し速い 6px/F（左へ流れる雑魚 ≒3〜4px/F に追いつける）。旋回は最大 0.12rad/F（旋回半径 ≒50px）
-const HOMING_V = 6, HOMING_TURN = 0.12, HOMING_LAUNCH = 8, HOMING_LIFE = 180;
+const HOMING_V = 6, HOMING_TURN = 0.12, HOMING_LAUNCH = 8, HOMING_LIFE = 180, HOMING_CD = 28;
+const HOMING_DMG = 1.5;     // 自機発の威力（オプション発は srcDmg で ×OPT_DMG_K ＝ 0.75。どちらも2進で正確に表せる）
+const HOMING_ANG = 3 * Math.PI / 4;   // 打ち出しの向き：上＝-135°（左上）／下＝+135°（左下）
 // オプション発の攻撃のダメージ倍率（全武器共通。弾・ビームの生成時に掛ける。ボムは対象外）
 const OPT_DMG_K = 0.5;
 // 発射元 src（0=自機、1〜=オプション）に応じた1発のダメージ
@@ -1477,24 +1504,37 @@ function laserReady(b, t) {
 function countOf(kind, src) { let c = 0; for (const b of pbul) if (!b.dead && b.kind === kind && b.src === src) c++; return c; }
 // 発射元 src・方向 dir（-1=上／1=下）のホーミング弾がまだ飛んでいるか（飛んでいる間は同じ方向の次弾を撃たない）
 function homingOut(src, dir) { for (const b of pbul) if (!b.dead && b.kind === 'homing' && b.src === src && b.dir === dir) return true; return false; }
-function makeHoming(s, src, dir) {
-  return { kind: 'homing', x: s[0] - 4, y: s[1] + dir * 6, vx: 0, vy: dir * HOMING_V, ang: dir * Math.PI / 2, dir, t: 0,
-           src, dmg: srcDmg(2, src), dead: false };
+// 発射元 src・方向 dir のホーミングを今撃ってよいか：飛んでいる弾が無く、かつ前回の発射から HOMING_CD フレーム以上経っている。
+// 発射時刻（G.t）は G.hAt[src*2 + (下なら1)] に持つ（G は新しいゲームで作り直されるので空に戻る。ポーズ中は G.t が進まないのでクールダウンも止まる）
+function homingKey(src, dir) { return src * 2 + (dir > 0 ? 1 : 0); }
+function homingReady(src, dir) {
+  if (homingOut(src, dir)) return false;
+  const at = G.hAt && G.hAt[homingKey(src, dir)];
+  return at === undefined || G.t - at >= HOMING_CD;
 }
-// ホーミングの追尾先：弾から最も近い「画面内の通常敵」または「要塞・ボスの今狙うべき部位（weakPoint：装置 → 装甲板 → コア）」
+function markHoming(src, dir) { (G.hAt || (G.hAt = []))[homingKey(src, dir)] = G.t; }
+function makeHoming(s, src, dir) {
+  const ang = dir * HOMING_ANG;   // 上（dir=-1）：-135°＝左上（vx<0, vy<0）／下（dir=1）：+135°＝左下（vx<0, vy>0）
+  return { kind: 'homing', x: s[0] - 4, y: s[1] + dir * 6, vx: Math.cos(ang) * HOMING_V, vy: Math.sin(ang) * HOMING_V, ang, dir, t: 0,
+           src, dmg: srcDmg(HOMING_DMG, src), dead: false };
+}
+// ホーミングの追尾先：「画面内の通常敵」または「要塞・ボスの今狙うべき部位（weakPoint：装置 → 装甲板 → コア）」のうち、
+// 弾より後方（目標の x が弾の x より小さい側）にあるものを優先して最寄りを選ぶ。後方に1つも無いときに限り、従来どおり全体の最寄り。
+// 判定は弾基準（弾が敵を追い越せばその敵は後方扱いになり、引き返して当てに行く。自機基準だと前へ進んだ弾の狙いと食い違う）
 function homingTarget(b) {
-  let best = null, bd = Infinity;
+  let rear = null, rd = Infinity, any = null, ad = Infinity;
   const take = (x, y) => {
     if (x < 0 || x > W + 10 || y < 0 || y > H) return;
     const d = (x - b.x) * (x - b.x) + (y - b.y) * (y - b.y);
-    if (d < bd) { bd = d; best = { x, y }; }
+    if (d < ad) { ad = d; any = { x, y }; }
+    if (x < b.x && d < rd) { rd = d; rear = { x, y }; }
   };
   for (const e of enemies) if (!e.dead) take(e.cx, e.cy);
   const wp = weakPoint();          // 画面外（登場前の要塞・ボス）は take の範囲判定で除く
   if (wp) take(wp.x, wp.y);
-  return best;
+  return rear || any;
 }
-// ホーミング1発分の進行方向の更新（打ち出し直後は真上／真下にまっすぐ、その後は追尾先へ最大 HOMING_TURN ずつ向きを変える。
+// ホーミング1発分の進行方向の更新（打ち出し直後は斜め後方にまっすぐ、その後は追尾先へ最大 HOMING_TURN ずつ向きを変える。
 // 追尾先が無ければそのまま直進）。移動・寿命・画面外・地形・当たり判定は updatePBullets 側
 function steerHoming(b) {
   b.t++;
@@ -1519,14 +1559,14 @@ function fireWeapons() {
       sfx('laser');
     }
   } else if (P.shotCd <= 0) {
-    // 同時存在数の上限は設けない（以前は発射元ごとに通常弾3発・ダブル2発までで、画面端に消えるまで次が出ず途切れていた）。ホーミングだけは方向ごとに同時1発
+    // 同時存在数の上限は設けない（以前は発射元ごとに通常弾3発・ダブル2発までで、画面端に消えるまで次が出ず途切れていた）。ホーミングだけは方向ごとに同時1発＋発射から HOMING_CD（28F）のクールダウン
     const dbl = P.weapon === 2 ? P.double : 0;   // 保持しているだけ（レーザー有効中・未選択）のダブルLvは発射に使わない
     srcs.forEach((s, i) => {
       pbul.push({ kind: 'shot', x: s[0], y: s[1], vx: 13, vy: 0, src: i, dmg: srcDmg(1, i), dead: false });
       if (dbl >= 1) pbul.push({ kind: 'dbl', x: s[0] - 4, y: s[1] - 3, vx: 9.2, vy: -9.2, src: i, dmg: srcDmg(1, i), dead: false });
       if (dbl >= 2) pbul.push({ kind: 'dbl', x: s[0] - 4, y: s[1] + 3, vx: 9.2, vy: 9.2, src: i, dmg: srcDmg(1, i), dead: false });   // トリプル：斜め下
-      if (dbl >= 3 && !homingOut(i, -1)) pbul.push(makeHoming(s, i, -1));   // Lv3：上ホーミング
-      if (dbl >= 4 && !homingOut(i, 1)) pbul.push(makeHoming(s, i, 1));     // Lv4：下ホーミング
+      if (dbl >= 3 && homingReady(i, -1)) { pbul.push(makeHoming(s, i, -1)); markHoming(i, -1); }   // Lv3：上ホーミング（左上へ打ち出し）
+      if (dbl >= 4 && homingReady(i, 1)) { pbul.push(makeHoming(s, i, 1)); markHoming(i, 1); }      // Lv4：下ホーミング（左下へ打ち出し）
     });
     P.shotCd = SHOT_CD; sfx('shot');
   }
@@ -1550,9 +1590,9 @@ function killPlayer() {
   // パワーアップはリセット。カプセルを1つ出す（死亡中は流さない。左端すぎると復帰後に回収できないので x>=150）
   const cx = Math.max(P.x, 150);
   dropCap(cx, clamp(P.y, ceilY(cx) + 16, groundY(cx) - 16), true);
-  // ミサイルLv・ダブルLv・レーザーLv・シールド上限（次の取得で3回に戻る）も含めて全装備をリセット
+  // ミサイルLv・ダブルLv・レーザーLv・シールド（前・後ろとも0枚。次の取得で前2に戻る）も含めて全装備をリセット
   // （ボム・リザレクションのストックと周回の進み resLaps は持ち越し）
-  P.speedLv = 0; P.missile = 0; P.double = 0; P.laser = 0; P.weapon = 0; P.options = 0; P.shield = 0; P.shieldMax = 0; P.gauge = -1;
+  P.speedLv = 0; P.missile = 0; P.double = 0; P.laser = 0; P.weapon = 0; P.options = 0; P.shieldF = 0; P.shieldB = 0; P.gauge = -1;
   G.lives--;
 }
 function respawn() {
@@ -1670,6 +1710,7 @@ function updateEnemies() {
   const d = D(), sp = G.scrollSpeed;
   for (const e of enemies) {
     if (e.dead) continue;
+    const pcx = e.cx;   // 移動前の中心 x（体当たりの前後判定用。この更新で e.cx が動く前の値）
     e.t++;
     if (e.flash > 0) e.flash--;
     switch (e.type) {
@@ -1726,11 +1767,12 @@ function updateEnemies() {
     if (!e.dead && P.alive && P.inv <= 0) {
       const dx = e.cx - P.x, dy = e.cy - P.y, rr = e.r + 6;
       if (dx * dx + dy * dy < rr * rr) {
-        // 追加I：シールドが残っていれば、雑魚との接触（方向は問わない）は防げる。自機は死なず、シールド-1、その雑魚は撃破扱いで破壊。
-        // 無敵時間は付けない。フラッシュ・効果音は敵弾を防いだときと同じ。要塞の搭載砲台（e.mount＝中ボスの一部）は防げない
-        // （ボス・中ボス本体と地形への接触は、シールドがあっても従来どおり即死）。シールド0なら従来どおり即死
-        if (P.shield > 0 && !e.mount) {
-          P.shield--; P.shieldFlash = 8; spark((e.cx + P.x) / 2, (e.cy + P.y) / 2, '#7ff'); sfx('shield');
+        // 追加I：雑魚との接触は、当たった側のシールドが残っていれば防げる。当たった側は「移動前の位置」で決める：敵の移動前の中心 pcx が
+        // 自機の前フレーム位置 P.px 以上なら前、未満なら後ろ（上下から重なって同じ x のときは前側。移動後の位置で決めると高速移動で逆転する）。その側を1枚消費し（反対側から融通しない）、自機は死なず、その雑魚は撃破扱いで破壊。
+        // 無敵時間は付けない。フラッシュ（当たった側だけ）・効果音は敵弾を防いだときと同じ。要塞の搭載砲台（e.mount＝中ボスの一部）は防げない
+        // （ボス・中ボス本体と地形への接触は、シールドがあっても従来どおり即死）。当たった側が0枚なら従来どおり即死
+        if (!e.mount && blockShield(shieldSideFront(pcx, P.px))) {
+          spark((e.cx + P.x) / 2, (e.cy + P.y) / 2, '#7ff');
           killEnemy(e);
         } else { killPlayer(); damageEnemy(e, 3); }
       }
@@ -2578,7 +2620,10 @@ function stepBeam(b) {
   if (!m) return;
   m.t++;
   if (m.t > 36 && m.t <= 66 && !m.done && P.alive && P.inv <= 0 && P.x - 12 < b.x - 90 && Math.abs(P.y - m.y) < 13 + 6) {
-    if (P.shield > 0) { P.shield--; P.shieldFlash = 8; spark(P.x + 20, P.y, '#7ff'); sfx('shield'); m.done = true; }
+    // 当たった側は発射口（b.x - 90）と自機中心（P.x）の比較で決める：発射口が P.x 以上なら前、未満なら後ろ
+    // （命中条件 P.x - 12 < 発射口 は別。発射口が機体後部＝P.x - 12 以上 P.x 未満にあるときは後ろガードが受ける）
+    const front = shieldSideFront(b.x - 90, P.x);
+    if (blockShield(front)) { spark(P.x + (front ? 20 : -20), P.y, '#7ff'); m.done = true; }
     else killPlayer();
   }
   if (m.t > 66) b.beam = null;
@@ -2717,17 +2762,26 @@ function updateCaps() {
 }
 // 1更新の間の自機（基準点を ox だけ前にずらす）と弾の最接近距離の2乗。
 // 自機は P.px,py → P.x,y、弾は (x-vx,y-vy) → (x,y) を同時に直線移動したとみなす（速いドラッグのすり抜け防止）。
-// minRX を渡すと、相対移動の線分を「相対X > minRX」（前面）の区間に切り取ってから最短距離を測る。
-// 前面に入る区間が無ければ Infinity（シールドの前面判定用。終点だけで前後を決めるとすり抜けるため）
-function sweptD2(b, ox, minRX) {
+// minRX を渡すと、相対移動の線分を「相対X >= minRX」（前面）の区間に切り取ってから最短距離を測る。
+// 前面に入る区間が無ければ Infinity（シールドの前面判定用。終点だけで前後を決めるとすり抜けるため）。
+// maxRX を渡すと同様に「相対X < maxRX」（後面）の区間に切り取る（後ろガード用）
+function sweptD2(b, ox, minRX, maxRX) {
   const sx = (b.x - b.vx) - (P.px + ox), sy = (b.y - b.vy) - P.py;
   const mx = (b.x - (P.x + ox)) - sx, my = (b.y - P.y) - sy, L = mx * mx + my * my;
   let t0 = 0, t1 = 1;
   if (minRX !== undefined) {
-    if (mx === 0) { if (!(sx > minRX)) return Infinity; }
+    if (mx === 0) { if (!(sx >= minRX)) return Infinity; }
     else {
       const tc = (minRX - sx) / mx;            // 相対Xがちょうど minRX になる時刻
       if (mx > 0) t0 = Math.max(t0, tc); else t1 = Math.min(t1, tc);
+      if (t0 > t1) return Infinity;
+    }
+  }
+  if (maxRX !== undefined) {
+    if (mx === 0) { if (!(sx < maxRX)) return Infinity; }
+    else {
+      const tc = (maxRX - sx) / mx;            // 相対Xがちょうど maxRX になる時刻
+      if (mx > 0) t1 = Math.min(t1, tc); else t0 = Math.max(t0, tc);
       if (t0 > t1) return Infinity;
     }
   }
@@ -2741,12 +2795,22 @@ function updateEBullets() {
     if (b.x < -10 || b.x > W + 10 || b.y < -10 || b.y > H + 10) { b.dead = true; continue; }
     if (b.y > groundY(b.x) || b.y < ceilY(b.x)) { b.dead = true; continue; }
     if (!P.alive) continue;
-    if (P.shield > 0) {                      // 前面シールド（中心は自機の20px前。中心から相対X > -16 の前面区間に入った弾だけ）
-      const rr = 22 + b.r, d2 = sweptD2(b, 20, -16);
-      if (d2 < rr * rr) {
-        b.dead = true; P.shield--; P.shieldFlash = 8; spark(b.x, b.y, '#7ff'); sfx('shield');
-        continue;
+    // 前ガード／後ろガード。どちらが受けるかは、弾が「接触した時点」の自機に対する相対位置で決める（弾を固定しない）：
+    // 弾の x が自機中心以上なら前ガード（中心は自機の20px前・弾が自機 x 以上の区間だけ）、未満なら後ろガード（中心は20px後ろ・弾が自機 x 未満の区間だけ）。
+    // 区間の境界は自機 x ちょうど（前は以上・後ろは未満）で隙間も重なりも無いので、本体に届く弾は必ずどちらか一方のガードの範囲に入る。
+    // その側の枚数が0なら防げず、反対側の枚数も使わない（従来どおり被弾）。1更新で両側の区間をまたぐ弾は、出発点の側（前フレームの
+    // 自機位置 P.px 基準）を先に調べ、先に触れた側のガードに触れたらもう一方は調べない（空の側に触れた弾が反対側に吸われない）。
+    // 無敵中に機体をすり抜けた弾は、抜けた先で反対側のガードに触れれば、その側の枚数で受ける（接触した時点の側を優先）
+    if (P.shieldF > 0 || P.shieldB > 0) {
+      const startFront = shieldSideFront(b.x - b.vx, P.px), rr = 22 + b.r;
+      for (let i = 0; i < 2; i++) {
+        const front = (i === 0) === startFront;
+        const d2 = front ? sweptD2(b, 20, -20) : sweptD2(b, -20, undefined, 20);
+        if (d2 >= rr * rr) continue;
+        if (front ? P.shieldF > 0 : P.shieldB > 0) { b.dead = true; blockShield(front); spark(b.x, b.y, '#7ff'); }
+        break;
       }
+      if (b.dead) continue;
     }
     // オプションによる防御：弾（前位置→現位置）とオプション（前フレーム位置→現位置）を同時に直線移動したとみなし、
     // 相対移動の線分と原点の最短距離で判定（sweptD2 と同じ考え方。すり抜け防止）。
@@ -3009,12 +3073,19 @@ function drawPlayer() {
       ctx.restore();
     }
   }
-  if (P.shield > 0) {
-    const a = 0.35 + 0.5 * Math.min(1, P.shield / Math.max(SHIELD_HP, P.shieldMax));
-    ctx.strokeStyle = P.shieldFlash > 0 ? '#ffffff' : `rgba(120,240,255,${a})`;
+  // シールドの実体：自機の前と後ろに、その側の枚数ぶんの弧状プレートを内側から外へ並べる（1枚＝1本の弧。0枚の側は描かない）。
+  // 前ガードはシアン、後ろガードは青紫で区別。ブロックした側だけ短く白く光る
+  // 最後の1枚を使った直後（枚数0）でもフラッシュが残っている間は、光る弧を1本描く
+  const nF = P.shieldFlashF > 0 ? Math.max(P.shieldF, 1) : P.shieldF, nB = P.shieldFlashB > 0 ? Math.max(P.shieldB, 1) : P.shieldB;
+  if (nF > 0) {
     ctx.lineWidth = 3;
-    const layers = Math.min(6, P.shield);   // 残り回数そのまま（…→3→2→1と減っていく）。6層を超える分は HUD の数字で示す
-    for (let k = 0; k < layers; k++) { ctx.beginPath(); ctx.arc(P.x + 6, P.y, 20 + k * 5, -1.1, 1.1); ctx.stroke(); }
+    ctx.strokeStyle = P.shieldFlashF > 0 ? '#ffffff' : 'rgba(120,240,255,0.85)';
+    for (let k = 0; k < nF; k++) { ctx.beginPath(); ctx.arc(P.x + 6, P.y, 20 + k * 5, -1.1, 1.1); ctx.stroke(); }
+  }
+  if (nB > 0) {
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = P.shieldFlashB > 0 ? '#ffffff' : 'rgba(160,150,255,0.85)';
+    for (let k = 0; k < nB; k++) { ctx.beginPath(); ctx.arc(P.x - 6, P.y, 20 + k * 5, Math.PI - 1.1, Math.PI + 1.1); ctx.stroke(); }
   }
 }
 function drawEnemy(e) {
@@ -3503,6 +3574,23 @@ function drawCaps() {
     ctx.restore();
   }
 }
+// 自機レーザー（ビーム本体＋先端・砲口の光）。調整A：敵弾（drawEBullets）より必ず奥に描くため、他の自機弾とは別に先に描く（render() の順序を参照）
+function drawPLasers() {
+  for (const b of pbul) {
+    if (b.kind !== 'laser') continue;
+    ctx.globalCompositeOperation = 'lighter';
+    // 色・芯の太さはレベル別（青で統一。Lv1=薄い水色4px → Lv5=濃い青13px）。当たり判定は全レベル LASER_H（5px）のまま、太さは見た目だけ
+    // 外側の広いグロー → 内側のグロー → 芯 → 中心の明るい線、の順に重ねる（「重い一撃」に見えるようグローは芯より大きく広げる）
+    const L = LASER_LV[b.lv] || LASER_LV[1], hc = L.core, x0 = b.x - b.len;
+    ctx.fillStyle = L.glow; ctx.fillRect(x0, b.y - hc / 2 - 7, b.len, hc + 14);
+    ctx.fillStyle = L.glow; ctx.fillRect(x0, b.y - hc / 2 - 3, b.len, hc + 6);
+    ctx.fillStyle = L.col;  ctx.fillRect(x0, b.y - hc / 2, b.len, hc);
+    ctx.fillStyle = '#eef7ff'; ctx.fillRect(x0, b.y - Math.max(0.6, hc * 0.12), b.len, Math.max(1.2, hc * 0.24));
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  drawLaserTips();
+}
+// レーザー以外の自機弾（通常弾・斜め弾・ホーミング・ミサイル）
 function drawPBullets() {
   for (const b of pbul) {
     switch (b.kind) {
@@ -3516,18 +3604,6 @@ function drawPBullets() {
         ctx.fillStyle = '#d8f8ff'; ctx.fillRect(-8, -2, 14, 4);
         ctx.restore();
         break;
-      case 'laser': {
-        ctx.globalCompositeOperation = 'lighter';
-        // 色・芯の太さはレベル別（青で統一。Lv1=薄い水色4px → Lv5=濃い青13px）。当たり判定は全レベル LASER_H（5px）のまま、太さは見た目だけ
-        // 外側の広いグロー → 内側のグロー → 芯 → 中心の明るい線、の順に重ねる（「重い一撃」に見えるようグローは芯より大きく広げる）
-        const L = LASER_LV[b.lv] || LASER_LV[1], hc = L.core, x0 = b.x - b.len;
-        ctx.fillStyle = L.glow; ctx.fillRect(x0, b.y - hc / 2 - 7, b.len, hc + 14);
-        ctx.fillStyle = L.glow; ctx.fillRect(x0, b.y - hc / 2 - 3, b.len, hc + 6);
-        ctx.fillStyle = L.col;  ctx.fillRect(x0, b.y - hc / 2, b.len, hc);
-        ctx.fillStyle = '#eef7ff'; ctx.fillRect(x0, b.y - Math.max(0.6, hc * 0.12), b.len, Math.max(1.2, hc * 0.24));
-        ctx.globalCompositeOperation = 'source-over';
-        break;
-      }
       case 'homing': {   // ホーミング弾：進行方向に向けた細長い光弾＋尾
         ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(Math.atan2(b.vy, b.vx));
         ctx.globalCompositeOperation = 'lighter';
@@ -3551,7 +3627,6 @@ function drawPBullets() {
       }
     }
   }
-  drawLaserTips();
 }
 // 通常の敵弾は桃色、隠しボスの赤弾（b.red）は赤。判定は同じ（見た目だけ）
 function drawEBullets() {
@@ -3685,12 +3760,11 @@ function drawHUD() {
     }
     ctx.font = 'bold 12px ' + FONT;
   }
-  // 上限3回のうちは ■（残り）＋□（使用済み）、上限4回以上は「残り/上限」の数字（右端の余白が約60pxしかないため）
-  // 収まるときは従来どおり gr+62 から左揃え。右端（W-6）からはみ出す大きな値は右端に揃え、
+  // 盾：前ガード・後ろガードの枚数を「盾 前2 後1」の数値で表示（合計1枚以上のときだけ。どちらかが0枚なら「前0」のように出す）
+  // 収まるときは gr+62 から左揃え。右端（W-6）からはみ出すときは右端に揃え、
   // それでもボム表示に重なる長さなら、ボム表示の右〜右端の幅に横方向だけ縮めて描く（fillText の maxWidth）
-  if (P.shield > 0) {
-    const mx = Math.max(P.shieldMax, P.shield);
-    const t = '盾 ' + (mx <= SHIELD_HP ? '■'.repeat(P.shield) + '□'.repeat(mx - P.shield) : `${P.shield}/${mx}`);
+  if (shieldTotal() > 0) {
+    const t = `盾 前${P.shieldF} 後${P.shieldB}`;
     const sx = gr + 62, rx = W - 6, ty = gy + ch / 2 + 1;
     ctx.fillStyle = '#8ff4ff';
     if (sx + ctx.measureText(t).width <= rx) ctx.fillText(t, sx, ty);
@@ -3836,6 +3910,9 @@ function render() {
   drawCaps();
   for (const e of enemies) if (!e.dead) drawEnemy(e);   // 撃破済み（compact 前）の敵は爆発の上に描かない
   if (boss) drawBoss();
+  // 描画順（調整A）：自機レーザー → 他の自機弾 → 自機 → 敵弾 の順で、敵弾はレーザーより必ず手前（レーザー発射中も敵弾が見えるように）。
+  // マルバーツの極太ビーム（drawBossBeam）は drawBoss の中（ここより前）で描くので、自機レーザーのさらに奥のまま（変更なし）
+  drawPLasers();
   drawPBullets();
   drawPlayer();
   drawEBullets();
