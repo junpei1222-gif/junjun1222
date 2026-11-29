@@ -44,8 +44,7 @@ const PW_NAMES  = ['スピードアップ！', 'ミサイル装備！', 'ダブ�
 const SPEED_LV_MAX = 3;            // スピードの最大段階
 const OPTION_MAX = 2;              // オプションの最大数
 const BOMB_MAX = 3;                // ボムの最大所持数（ゲージが1周＝シールド→スピードへ移るたびに自動で+1）
-const RES_LAPS = 3;                // ボム満タン後、この回数ゲージが周回するとリザレクション+1
-const RES_MAX = 1;                 // リザレクションの最大所持数
+const RES_LAPS = 3;                // ボム満タン後、この回数ゲージが周回するとリザレクション+1（所持数の上限はなし）
 const BOMB_ENEMY_DMG = 999;        // ボム：画面内の通常敵へのダメージ（雑魚は一掃）
 const BOMB_CORE_DMG = 15;          // ボム：要塞・ボスの各コアへの固定ダメージ（ガード中・隠れ中のコアには通らない）
 const BOMB_INV = 180;              // ボム発動後の無敵時間（フレーム）
@@ -214,7 +213,7 @@ const STAGES = [
 const keys = {}, pressed = {};
 const GAME_CODES = new Set([
   'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
-  'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyZ', 'KeyX', 'KeyC', 'KeyP', 'KeyR', 'KeyM',
+  'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyP', 'KeyR', 'KeyM',
   'Space', 'Enter', 'NumpadEnter', 'Escape'
 ]);
 window.addEventListener('keydown', e => {
@@ -236,9 +235,10 @@ for (const ev of ['pointerdown', 'mousedown', 'click']) window.addEventListener(
 // ポーズを切り替える入力（全入力元）。自動ポーズの瞬間に届いていたものはここで捨てる
 const PAUSE_TOGGLES = ['KeyP', 'Escape', 'GpStart', 'GpSelect', 'TouchPause'];
 function discardTouchMove() { touch.accX = touch.accY = touch.adjY = 0; }
-// リザレクション発動に使う決定入力。ポーズに入る瞬間に届いていたものは捨て、ポーズ画面が開いた後の新しい押下だけを受け付ける
-// （パッドの発動判定は GpRes。GpShot は通常のショット・画面送り用で、念のため一緒に捨てる）
-const RES_DECIDE = ['Enter', 'NumpadEnter', 'GpShot', 'GpRes', 'TouchRes'];
+// ポーズ画面のボタン操作に使う入力（リザレクションを使う：Enter / パッドA・X / ボタン、リセット：パッドLB・RB＝GpReset / ボタン）。
+// ポーズに入る瞬間に届いていたものは捨て、ポーズ画面が開いた後の新しい押下だけを受け付ける
+// （パッドのリザレクション判定は GpRes。GpShot は通常のショット・画面送り用で、念のため一緒に捨てる。R キーのリセットは従来の「R で最初から」と同じく対象外）
+const RES_DECIDE = ['Enter', 'NumpadEnter', 'GpShot', 'GpRes', 'TouchRes', 'GpReset', 'TouchReset'];
 function discardResDecide() { for (const k of RES_DECIDE) delete pressed[k]; }
 // resArmed：ポーズ画面が描画されて決定入力を受け付けられる状態か。ポーズに入るたび（手動・自動・既にポーズ中の自動ポーズの再入も）
 // false に戻し、render() がポーズ画面を描いた時点で true にする（その時点までに届いていた決定入力はそこで捨てる）。
@@ -284,7 +284,7 @@ window.addEventListener('load', () => cv.focus());
 //  タッチ操作（スマートフォン）
 //  ・ボタン以外をドラッグ → 自機が指の移動量だけ相対移動。タッチ中は自動連射
 //  ・指が自機に重なる位置で触れたら、自機を指の少し上へ寄せて隠れないようにする
-//  ・右下：パワーアップ発動（その左にボム）、右上：ポーズ（プレイ中、タッチ操作時のみ表示）
+//  ・右下：パワーアップ発動（その左にボム、ボムの上に武器切替）、右上：ポーズ（プレイ中、タッチ操作時のみ表示）
 //  レターボックスの黒帯も含め画面全体で受け付け、スクロール／ズームは止める。
 // ============================================================
 const isTouchDev = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
@@ -305,11 +305,15 @@ function tbtnLayout() {
   const r = clamp(34 * k, 40, 84), s = clamp(44 * k, 44, 90);
   // ボムボタン：発動ボタンの左。両者の判定余白（各12）が重ならないよう縁どうしを28空ける
   const br = Math.round(r * 0.72), px = W - r - 16, py = H - r - 44;
-  return { pwr: { x: px, y: py, r }, bomb: { x: px - r - 28 - br, y: py + r - br, r: br }, pause: { x: W - s - 10, y: 8, s } };
+  const bomb = { x: px - r - 28 - br, y: py + r - br, r: br };
+  // 武器切替ボタン：ボムボタンの真上（ボムと同じ大きさ）。ボム・発動ボタンとも判定余白（各12）が重ならないよう縁どうしを28空ける
+  const swap = { x: bomb.x, y: bomb.y - br - 28 - br, r: br };
+  return { pwr: { x: px, y: py, r }, bomb, swap, pause: { x: W - s - 10, y: 8, s } };
 }
 function hitPause(p, L) { const b = L.pause, m = 12; return p.x >= b.x - m && p.x <= b.x + b.s + m && p.y >= b.y - m && p.y <= b.y + b.s + m; }
 function hitPower(p, L) { const b = L.pwr; return Math.hypot(p.x - b.x, p.y - b.y) <= b.r + 12; }
 function hitBomb(p, L) { const b = L.bomb; return Math.hypot(p.x - b.x, p.y - b.y) <= b.r + 12; }
+function hitSwap(p, L) { const b = L.swap; return Math.hypot(p.x - b.x, p.y - b.y) <= b.r + 12; }
 function onTouchStart(e) {
   e.preventDefault();
   initAudio();
@@ -321,9 +325,11 @@ function onTouchStart(e) {
     if (state === 'play') {
       const L = tbtnLayout();
       if (hitPause(p, L)) { pressed.TouchPause = true; continue; }
-      if (paused && resReady() && hitResBtn(p)) { pressed.TouchRes = true; continue; }   // ポーズ画面のリザレクションボタン
+      if (paused && P.res > 0 && hitResBtn(p)) { pressed.TouchRes = true; continue; }   // ポーズ画面のリザレクションボタン（使えない状態なら update 側で却下）
+      if (paused && hitResetBtn(p)) { pressed.TouchReset = true; continue; }          // ポーズ画面のリセットボタン
       if (!paused && hitPower(p, L)) { pressed.TouchPower = true; continue; }
       if (!paused && hitBomb(p, L)) { pressed.TouchBomb = true; continue; }
+      if (!paused && hitSwap(p, L)) { pressed.TouchSwap = true; continue; }
     } else {
       pressed.TouchTap = true;     // タイトルでスタート／ゲームオーバー・クリア後に進む
     }
@@ -364,9 +370,12 @@ function onTouchCancel(e) {
   for (const t of e.changedTouches) if (t.identifier === touch.dragId) touchReset();
 }
 document.addEventListener('touchstart', onTouchStart, { passive: false });
-// マウス：ポーズ画面のリザレクションボタンのクリックだけ受け付ける（他のマウス操作はゲームに使わない）
+// マウス：ポーズ画面のリザレクション／リセットボタンのクリックだけ受け付ける（他のマウス操作はゲームに使わない）
 window.addEventListener('mousedown', e => {
-  if (state === 'play' && paused && resReady() && hitResBtn(toGame(e))) pressed.TouchRes = true;
+  if (state !== 'play' || !paused) return;
+  const p = toGame(e);
+  if (P.res > 0 && hitResBtn(p)) pressed.TouchRes = true;
+  else if (hitResetBtn(p)) pressed.TouchReset = true;
 });
 document.addEventListener('touchmove', onTouchMove, { passive: false });
 document.addEventListener('touchend', onTouchEnd, { passive: false });
@@ -436,8 +445,11 @@ function pollGamepads() {
     // リザレクションの決定用（ポーズ画面のA・X）。接続時点で既に押されていたA・Xは、一度離して押し直すまで数えない
     // （押しっぱなしのまま抜き差ししただけで発動しないように）。通常のショット・画面送りは GpShot のまま変えない
     if (known && (edge(GP_BTN.A) || edge(GP_BTN.X))) pressed.GpRes = true;
-    if (edge(GP_BTN.B) || edge(GP_BTN.Y)) pressed.GpPower = true;
+    if (edge(GP_BTN.B)) pressed.GpPower = true;
+    if (edge(GP_BTN.Y)) pressed.GpSwap = true;   // 武器切替（ダブル⇔レーザー）。Y は以前は発動にも使っていたが、発動は B だけにした
     if (edge(GP_BTN.LB) || edge(GP_BTN.RB)) pressed.GpBomb = true;
+    // ポーズ画面のリセット用（LB・RB）。GpRes と同じく、接続時点で既に押されていたものは押し直すまで数えない
+    if (known && (edge(GP_BTN.LB) || edge(GP_BTN.RB))) pressed.GpReset = true;
     if (edge(GP_BTN.START)) pressed.GpStart = true;
     if (edge(GP_BTN.SELECT)) pressed.GpSelect = true;
     if (now[GP_BTN.A] || now[GP_BTN.X]) gpad.shot = true;
@@ -545,6 +557,7 @@ function sfx(n) {
       case 'cap': tone('square', 660, 1320, 0.12, 0.05); break;
       case 'power': tone('square', 523, 523, 0.07, 0.05); tone('square', 784, 784, 0.07, 0.05, 0.07); tone('square', 1046, 1046, 0.12, 0.05, 0.14); break;
       case 'deny': tone('square', 170, 120, 0.1, 0.04); break;
+      case 'swap': tone('square', 700, 700, 0.05, 0.04); tone('square', 1050, 1050, 0.07, 0.04, 0.05); break;
       case 'shield': tone('triangle', 900, 300, 0.1, 0.05); break;
       case 'warn': tone('sawtooth', 440, 440, 0.35, 0.05); tone('sawtooth', 330, 330, 0.35, 0.05, 0.4); break;
       case 'extend': tone('square', 880, 1760, 0.3, 0.05); break;
@@ -682,6 +695,12 @@ STAGES.forEach((S, i) => {
     }));
   }
 });
+// 隠しボス用のBGM（ボス曲のバリエーション。新しい音源は作らず、既存の素材・ベース・ドラムを組み替えただけ）
+//   hidden1（蝶）：C 素材を +5 移調・ハーフテンポのドラムで穏やかに ／ hidden2（マルバーツ）：B 素材を -5 移調・速いブレイクビーツで重く
+TRACKS.hidden1 = buildTrack(Object.assign({}, MELS.C, { bpm: 148, bars: 8, tr: 5, arp: 'wide', swap: false,
+                                                       bass: BASS.pulse, bassLen: BASS_LEN.pulse, drum: DRUMS.half }));
+TRACKS.hidden2 = buildTrack(Object.assign({}, MELS.B, { bpm: 184, bars: 8, tr: -5, arp: 'wide', swap: true,
+                                                       bass: BASS.run16, bassLen: BASS_LEN.run16, drum: DRUMS.break }));
 const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
 function mOsc(dests, kind, midi, t, dur, vol) {
   const o = AC.createOscillator(), g = AC.createGain();
@@ -778,14 +797,16 @@ function musicUpdate() {
   let want = null;
   if (musicArmed && !muted && state === 'play' && G) {
     const st = clamp(G.stage || 1, 1, STAGES.length);
-    want = boss ? (boss.state === 'dying' ? null : 'boss' + st) : 'main' + st;
+    // 隠しボス（蝶・マルバーツ）は専用のボス曲バリエーション。出現演出の間（boss が null の間）も同じ曲にしておく（曲が途切れ直さない）
+    want = G.hid ? BOSSES[G.hid.kind].bgm
+         : boss ? (boss.state === 'dying' ? null : (boss.hidden ? BOSSES[boss.kind].bgm : 'boss' + st)) : 'main' + st;
   }
   if (musicRestart) { musicRestart = false; if (want) musicStart(want); }
   if (want !== music.cur) {
     if (want) musicStart(want);
     else musicStop(muted ? 0.05 : 0.8);
   }
-  const duck = state === 'play' && (paused || !!(P && P.resWait));   // リザレクションの選択待ちも通常ポーズと同じ音量に下げる
+  const duck = state === 'play' && paused;
   if (duck !== music.duck) {
     music.duck = duck;
     const t = AC.currentTime;
@@ -914,21 +935,26 @@ const bossK = () => 1 + 0.06 * (G.stage - 1);                 // 中ボス・ボ
 function makePlayer() {
   const p = { x: 110, y: H / 2, px: 110, py: H / 2, alive: true, inv: 120, respawnT: 0, speedLv: 0, missile: 0, double: 0,
               laser: 0, options: 0, shield: 0, shieldMax: 0, shieldFlash: 0, gauge: -1, shotCd: 0, missileCd: 0, trail: [], tilt: 0,
-              bombs: 0, bombInv: 0, weapon: 0, res: 0, resLaps: 0, resWait: false, resWeapon: 0 };
-  // res：リザレクション所持数（0/1。ボムと同じく死亡・ステージ・周回をまたいで持ち越し、新しいゲームで0）。resLaps：ボム満タン後の周回数（0〜2）。
-  // resWait：リザレクション所持中に死亡し、ポーズ画面での選択待ち（この間ゲームは止まる）。resWeapon：死亡時点の有効武器（復活時に戻す）
-  // double/laser：レベル（0=未装備〜3。持ち替えても両方保持）。weapon：有効な武器（0=通常弾のみ／2=ダブル／3=レーザー。ゲージ番号と同じ）。shield：残り回数、shieldMax：防げる回数の上限（0=未取得）。bombs：ボム所持数（死亡しても持ち越す）。bombInv：ボム無敵の残り（表示の区別用）
+              bombs: 0, bombInv: 0, weapon: 0, res: 0, resLaps: 0 };
+  // res：リザレクションのストック数（上限なし。ボムと同じく死亡・ステージ・周回をまたいで持ち越し、新しいゲームで0）。
+  // ポーズ画面から好きなときに使う消費アイテム（useResurrection）。resLaps：ボム満タン後の周回数（0〜2）
+  // double/laser：レベル（0=未装備〜ダブル4／レーザー5。持ち替えても両方保持）。weapon：有効な武器（0=通常弾のみ／2=ダブル／3=レーザー。ゲージ番号と同じ）。shield：残り回数、shieldMax：防げる回数の上限（0=未取得）。bombs：ボム所持数（死亡しても持ち越す）。bombInv：ボム無敵の残り（表示の区別用）
   resetTrail(p);
   return p;
 }
-function resetTrail(p) { p.trail.length = 0; for (let i = 0; i < OPT_GAP * 2 + 2; i++) p.trail.push({ x: p.x, y: p.y }); }
+// （オプションの配置 optF も、そのときの武器に合わせて移り変わりなしで決め直す。ダブル装備中ならフォーメーション）
+function resetTrail(p) { p.trail.length = 0; for (let i = 0; i < OPT_GAP * 2 + 2; i++) p.trail.push({ x: p.x, y: p.y }); p.optF = p.weapon === 2 ? 1 : 0; p.optFPrev = p.optF; }
 
 function newGame() {
-  // ポーズ中の R などで G を置き換える前に、今回のスコアをハイスコアとして保存しておく
+  // ゲームオーバー後の R などで G を置き換える前に、今回のスコアをハイスコアとして保存しておく
   if (G) saveHi();
   // hiAtStart：このプレイ開始時点のハイスコア（「ハイスコア更新！」はこれを超えた時だけ出す）
   G = { score: 0, lives: 3, loop: 1, stage: 1, nextExtend: 30000, scrollX: 0, scrollSpeed: BASE_SCROLL,
-        events: [], evIdx: 0, t: 0, d: makeDiff(1, 1), bonus: 0, allBonus: 0, final: false, lastBoss: '', hiAtStart: hiScore };
+        events: [], evIdx: 0, t: 0, d: makeDiff(1, 1), bonus: 0, allBonus: 0, final: false, lastBoss: '', hiAtStart: hiScore,
+        // resUsed：このプレイでリザレクションを一度でも使ったか（新しいゲームでリセット。周回をまたいで持ち越す）。
+        //   使っていなければ、最終決戦艦ネメシス撃破後に隠しボス（蝶 → マルバーツ）が現れる
+        // hid：隠しボスの出現演出中の状態 { kind, t }（演出中以外は null）／hidClear：隠しボス（マルバーツ）まで倒したクリアか
+        resUsed: false, hid: null, hidClear: false };
   P = makePlayer();
   parts.length = 0; rings.length = 0; texts.length = 0; fireworks.length = 0; bombFlash = 0;
   startStage();
@@ -942,13 +968,15 @@ function startStage() {
   G.d = makeDiff(G.loop, G.stage);
   applyTheme(G.stage);
   G.scrollX = 0; G.scrollSpeed = BASE_SCROLL; G.events = buildStage(G.stage); G.evIdx = 0; G.t = 0;
-  G.final = false; G.bonus = 0; G.allBonus = 0;
+  G.final = false; G.bonus = 0; G.allBonus = 0; G.hid = null; G.hidClear = false;
   enemies.length = 0; ebul.length = 0; pbul.length = 0; caps.length = 0; fireworks.length = 0;
   groups = {}; fort = null; boss = null;
-  P.alive = true; P.respawnT = 0; P.resWait = false;
+  P.alive = true; P.respawnT = 0;
   P.x = 110; P.y = H / 2; P.px = P.x; P.py = P.y; P.inv = Math.max(P.inv, 120);
   // 発射間隔の残りは持ち越さない（クリア画面中は減らないため、次面の初弾がずれる）。装備・ゲージは引き継ぐ
   P.shotCd = 0; P.missileCd = 0;
+  // レーザーの発射時刻も持ち越さない（G.t が 0 に戻るため、前面の時刻が「いま撃っている」と判定され、砲口の光が残る）
+  P.lzFireT = -999; P.lzHold0 = 0;
   resetTrail(P);
   const S = stageDef();
   banner = { text: `STAGE ${G.stage}　${S.name}`, sub: G.loop > 1 ? `第${G.loop}周 ─ 敵の攻撃が激しくなった！` : S.en, t: 190 };
@@ -958,15 +986,26 @@ function nextStage() { G.stage++; startStage(); resumePlay(); }
 // 8ステージ目クリア後：2周目以降はステージ1から（周回の難易度上昇を適用）
 function nextLoop() { G.loop++; G.stage = 1; startStage(); resumePlay(); }
 function toGameOver() { state = 'gameover'; stateT = 0; banner = null; saveHi(); }   // 古いバナーはゲームオーバー画面に残さない
-function toClear(bossName) {
+// ポーズ画面の「リセット」：今のゲームを終えてタイトル画面へ戻る（スコアはハイスコアとして保存。次のスタートで newGame が全部作り直す）
+function resetToTitle() {
+  saveHi();
+  state = 'title'; titleT = 0; stateT = 0; paused = false; banner = null;
+  touchReset();
+  sfx('pause');
+}
+// hidden=true：隠しボス（マルバーツ）まで倒したクリア（エンディングに一言添える）
+function toClear(bossName, hidden) {
   // 最後の自機と相打ちでもボス撃破が先ならクリア優先（updatePlayer がゲームオーバーを保留している）
   G.lastBoss = bossName || '';
+  G.hidClear = !!hidden;
   G.final = G.stage >= STAGES.length;
   G.bonus = (G.stage * 2000 + Math.max(0, G.lives) * 1500) * G.loop;
   G.allBonus = G.final ? 50000 * G.loop : 0;
   addScore(G.bonus + G.allBonus);
   if (G.lives <= 0) G.lives = 1;   // 失った機体を補充し、次のステージは最後の1機から始める
   state = 'clear'; stateT = 0; saveHi();
+  endImgA = 0;
+  if (G.final && endingImg.st === 'fail') loadEndingImage();   // 起動時に読めなかった場合はエンディング開始時に1回だけ読み直す（待たない）
   sfx('fanfare');
 }
 function addScore(n) {
@@ -1115,9 +1154,10 @@ function spawnEvent(e) {
 //  弾・エフェクト
 // ============================================================
 // noBlock=true の弾（ボス固有の特殊攻撃）はオプションで防げず、すり抜ける（シールドでは従来どおり防げる）
-function eShot(x, y, ang, spd, noBlock) {
+// red=true は隠しボス（蝶・マルバーツ）の赤弾（見た目だけ赤くする。判定は同じ）
+function eShot(x, y, ang, spd, noBlock, red) {
   if (ebul.length > 360) return;
-  ebul.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, r: 4, dead: false, noBlock: !!noBlock });
+  ebul.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, r: 4, dead: false, noBlock: !!noBlock, red: !!red });
 }
 function aimShot(x, y, spd, off = 0) {
   const a = Math.atan2(P.y - y, P.x - x) + off;
@@ -1150,7 +1190,27 @@ function dropCap(x, y, death) { caps.push({ x, y, t: 0, death: !!death, dead: fa
 //  自機
 // ============================================================
 const TERRAIN_PTS = [[16, 0], [-12, -7], [-12, 7], [0, -5], [0, 5]];
-function optPos(i) { return P.trail[Math.min(P.trail.length - 1, (i + 1) * OPT_GAP)]; }
+function optPos(i) { return optPosAt(i, false); }
+// ダブル装備中（P.weapon === 2）のオプションのフォーメーション：自機の斜め前・上（1個目）と斜め前・下（2個目）に固定。
+// 1個だけのときは斜め前・上のみ。レーザー・通常弾のときは従来どおり移動履歴（trail）を追随する。
+// 切替時は P.optF（0=追随配置〜1=フォーメーション）を OPT_FORM_T フレームかけて動かし、その間は両位置の間を滑らかに移る
+const OPT_FORM = [{ dx: 26, dy: -40 }, { dx: 26, dy: 40 }];
+const OPT_FORM_T = 10;
+// prev=true：この更新の移動前の位置（敵弾防御の区間判定用。追随配置は軌跡の1つ古い点＝自機が動いたフレームのみ、
+// フォーメーションは移動前の自機位置 P.px,py からの位置）
+function optPosAt(i, prev) {
+  const moved = prev && (P.x !== P.px || P.y !== P.py);
+  const tr = P.trail[Math.min(P.trail.length - 1, (i + 1) * OPT_GAP + (moved ? 1 : 0))];
+  // prev のときは、この更新の前の補間係数 P.optFPrev で計算する（移行中、始点と終点が一致して軌跡の区間を取り逃がさないように）
+  const f = (prev && P.optFPrev !== undefined ? P.optFPrev : P.optF) || 0;
+  if (f <= 0) return tr;
+  const s = OPT_FORM[Math.min(i, OPT_FORM.length - 1)];
+  // 画面の上下端からはみ出さないよう、フォーメーション位置だけ縦を少し内側に収める（自機の可動範囲は y=44〜H-44）
+  const fx = (prev ? P.px : P.x) + s.dx, fy = clamp((prev ? P.py : P.y) + s.dy, 14, H - 14);
+  if (f >= 1) return { x: fx, y: fy };
+  const e = f * f * (3 - 2 * f);   // smoothstep（移り始めと終わりをなめらかに）
+  return { x: tr.x + (fx - tr.x) * e, y: tr.y + (fy - tr.y) * e };
+}
 function canActivate(i) {
   switch (i) {
     case 0: return P.speedLv < SPEED_LV_MAX;
@@ -1167,7 +1227,7 @@ function activatePower() {
   switch (P.gauge) {
     case 0: P.speedLv++; break;
     case 1: P.missile++; break;                        // P.missile はレベル（0=未装備／1／2=上限）
-    // ダブル・レーザーはレベル（0〜3）。同時に有効なのは最後に選んだ方（P.weapon）だけだが、レベルは両方保持する。
+    // ダブル（0〜4）・レーザー（0〜5）はレベル。同時に有効なのは最後に選んだ方（P.weapon）だけだが、レベルは両方保持する。
     // 有効でない武器を選んだときは、すでにレベルがあれば切り替えのみ（レベルは上げない）。未取得なら Lv1 で有効にする
     case 2: if (P.weapon === 2 || P.double === 0) P.double++; P.weapon = 2; break;
     case 3: if (P.weapon === 3 || P.laser === 0) P.laser++; P.weapon = 3; break;
@@ -1186,6 +1246,22 @@ function activatePower() {
   addText(P.x, P.y - 26, msg, '#ffd27a');
   P.gauge = -1;
   sfx('power');
+}
+// 武器切替（V キー／パッド Y／タッチの切替ボタン）の切替先。0=切り替えられない（どちらも未所持）。
+// 両方所持（Lv1以上）ならもう一方へ（通常弾だけの状態＝weapon 0 で両方所持している場合はダブルへ）。
+// 片方だけ所持ならその武器（すでに装備中なら同じ番号が返る＝何もしない）
+function switchTarget() {
+  const hasD = P.double > 0, hasL = P.laser > 0;
+  if (hasD && hasL) return P.weapon === 2 ? 3 : 2;
+  return hasD ? 2 : hasL ? 3 : 0;
+}
+// 武器切替（updatePlayer から呼ぶ＝プレイ中・非ポーズ・生存中のときだけ届く）。レベルはそのまま、他の状態にも触らない
+function switchWeapon() {
+  const to = switchTarget();
+  if (!to || to === P.weapon) return;   // 切り替える先がない／すでに装備中なら何もしない
+  P.weapon = to;
+  addText(P.x, P.y - 26, to === 2 ? `ダブルに切替（Lv${P.double}）` : `レーザーに切替（Lv${P.laser}）`, '#bfe8ff');
+  sfx('swap');
 }
 // ボム発動（updatePlayer から呼ぶ＝プレイ中・非ポーズ・生存中のときだけ届く）
 function useBomb() {
@@ -1226,14 +1302,14 @@ function useBomb() {
   sfx('bomb');
 }
 // カプセル取得でゲージが1周した（シールド→スピード）ときの自動ストック。
-// ボムが上限未満なら+1。上限なら周回を数え、RES_LAPS 回でリザレクション+1（所持中は数えない＝増えない）。
+// ボムが上限未満なら+1。上限なら周回を数え、RES_LAPS 回でリザレクション+1（ストックに上限はなく、所持中も数え続ける）。
 // 周回数はボムを使って上限未満になっても保持する（次に満タンの状態で周回したら続きから数える）
 function onGaugeLap() {
   if (P.bombs < BOMB_MAX) {
     P.bombs++;
     addText(P.x, P.y - 26, 'ボムストック+1！', '#ffd27a');
     sfx('power');
-  } else if (P.res < RES_MAX) {
+  } else {
     P.resLaps++;
     if (P.resLaps >= RES_LAPS) {
       P.res++; P.resLaps = 0;
@@ -1245,29 +1321,36 @@ function onGaugeLap() {
     }
   }
 }
-// リザレクション所持中の死亡後の待機（P.resWait）を終えて復活させる。
-// useRes=true：ポーズ画面のリザレクションボタン＝マックス状態で復活（ストック消費）。シールドとボム数は変えない。
-// useRes=false：ポーズ解除＝従来どおりの通常復活（装備は killPlayer でリセット済み。ストックは残る）
-// 死亡演出中（respawnT 消化中・残機とストックあり）にポーズ画面から選んだ場合は、演出の残りを打ち切ってそのまま復活する。
-function reviveFromWait(useRes) {
-  if (!P.resWait && !(useRes && resReady())) return;
-  P.resWait = false; P.respawnT = 0;
-  respawn();
-  if (useRes && P.res > 0) {
-    P.res--;
-    P.speedLv = SPEED_LV_MAX; P.missile = MISSILE_LV_MAX; P.double = DOUBLE_LV_MAX; P.laser = LASER_LV_MAX;
-    P.options = OPTION_MAX; P.weapon = P.resWeapon;   // 有効な武器は死亡時点のもの（0=通常弾のままでも両方 Lv 最大を保持）
-    addText(P.x + 30, P.y - 26, 'リザレクション！ フルパワー復活', '#ff9cf0');
-    rings.push({ x: P.x, y: P.y, r: 10, vr: 9, life: 34, max: 34, dead: false });
-    sfx('res');
-  }
+// リザレクション（消費アイテム）：ポーズ画面から好きなときに使う。スピード〜シールドの各項目を「最低1段階」まで引き上げる。
+// ・スピード／ミサイル／ダブル／レーザー／オプション：0 なら 1 に。1段階以上ある項目は下げない（そのまま）
+// ・シールド：展開していなければ基本のシールド（残り SHIELD_HP=3）を張る。上限 shieldMax は下げない（未取得なら 3）。
+//   展開中なら何もしない（残りも上限も増やさない）
+// ・ボムの個数・ゲージの位置は変えない。装備中の武器（weapon）も変えない。ただし通常弾だけ（weapon 0。通常のプレイでは
+//   ダブル・レーザーとも 0 のときだけこの状態になる）なら、両方 Lv1 になったうえでダブルを装備する
+// resGain：使えば何かが変わるか（すべて1段階以上でシールドも展開中なら、使ってもストックが減るだけなので使わせない）
+function resGain() {
+  return P.speedLv < 1 || P.missile < 1 || P.double < 1 || P.laser < 1 || P.options < 1 || P.shield <= 0;
 }
-// ポーズ画面でリザレクションを選べる状態か：死亡後の選択待ち（resWait）、または残機とストックがある死亡演出中（respawnT 消化中）。
-// 死亡演出中のポーズでは respawnT が進まないので、待たずにその場で選べるようにする。生存中は false（ボタンは灰色）
-function resReady() { return !!P && P.res > 0 && (P.resWait || (!P.alive && P.respawnT > 0 && G.lives > 0)); }
-// ポーズ画面のリザレクションボタン（タッチ用の配置。ゲーム座標）
-function resBtnRect() { const w = 300, h = 56; return { x: (W - w) / 2, y: H / 2 + 70, w, h }; }
+// ポーズ画面でリザレクションを使える状態か：プレイ中・生存中でストックがあり、使えば何かが上がるとき。
+// 死亡演出中（やられている間）は使えない（復活後に使う。最後の1機でのミスは従来どおりゲームオーバー）
+function resReady() { return !!P && state === 'play' && P.alive && P.res > 0 && resGain(); }
+function useResurrection() {
+  if (!resReady()) return false;
+  P.res--; G.resUsed = true;   // 一度でも使うと、このプレイでは隠しボスが出ない
+  P.speedLv = Math.max(P.speedLv, 1); P.missile = Math.max(P.missile, 1);
+  P.double = Math.max(P.double, 1); P.laser = Math.max(P.laser, 1); P.options = Math.max(P.options, 1);
+  if (P.shield <= 0) { P.shieldMax = Math.max(P.shieldMax, SHIELD_HP); P.shield = SHIELD_HP; }
+  if (P.weapon === 0) P.weapon = 2;   // 通常弾だけだったときはダブルを装備（オプションはダブルのフォーメーションへ滑らかに移る）
+  addText(P.x + 30, P.y - 26, 'リザレクション！ 全パワーアップ Lv1以上', '#ff9cf0');
+  rings.push({ x: P.x, y: P.y, r: 10, vr: 9, life: 34, max: 34, dead: false });
+  sfx('res');
+  return true;
+}
+// ポーズ画面のリザレクションボタン／リセットボタン（タッチ・マウス用の配置。ゲーム座標）
+function resBtnRect() { const w = 300, h = 56; return { x: (W - w) / 2, y: H / 2 + 64, w, h }; }
 function hitResBtn(p) { const b = resBtnRect(), m = 10; return p.x >= b.x - m && p.x <= b.x + b.w + m && p.y >= b.y - m && p.y <= b.y + b.h + m; }
+function resetBtnRect() { const w = 220, h = 46; return { x: (W - w) / 2, y: H / 2 + 150, w, h }; }
+function hitResetBtn(p) { const b = resetBtnRect(), m = 10; return p.x >= b.x - m && p.x <= b.x + b.w + m && p.y >= b.y - m && p.y <= b.y + b.h + m; }
 function touchesTerrain(cx, cy) {
   for (const [px, py] of TERRAIN_PTS) {
     const x = cx + px, y = cy + py;
@@ -1287,9 +1370,8 @@ function updatePlayer() {
   if (!P.alive) {
     if (P.respawnT > 0) P.respawnT--;
     if (P.respawnT <= 0) {
-      // リザレクション所持中は自動で復活せず、ポーズ画面での選択を待つ（ゲームは stepGame 側で止める）
-      if (G.lives > 0 && P.res > 0) { if (!P.resWait) { P.resWait = true; discardTouchMove(); } }
-      else if (G.lives > 0) respawn();
+      // リザレクションの有無に関係なく従来どおり自動で復活（装備は killPlayer でリセット済み・ストックは持ち越し）
+      if (G.lives > 0) respawn();
       // ボス撃破演出中ならゲームオーバーを保留し、toClear() でクリアを優先する
       else if (!(boss && boss.state === 'dying')) toGameOver();
     }
@@ -1331,11 +1413,15 @@ function updatePlayer() {
   P.x = nx; P.y = ny;
   P.tilt += (clamp(dy + tdy / 5, -1, 1) - P.tilt) * 0.2;
   if (P.x !== ox || P.y !== oy) { P.trail.unshift({ x: P.x, y: P.y }); P.trail.pop(); }
+  // オプションの配置：ダブル装備中はフォーメーションへ、それ以外は追随配置へ（OPT_FORM_T フレームかけて移る）
+  P.optFPrev = P.optF || 0;   // 更新前の係数（敵弾防御の「前フレーム位置」用）
+  P.optF = clamp((P.optF || 0) + (P.weapon === 2 ? 1 : -1) / OPT_FORM_T, 0, 1);
   if (P.inv > 0) P.inv--;
   if (P.bombInv > 0) P.bombInv--;
   if (P.shieldFlash > 0) P.shieldFlash--;
   if (pressed.KeyX || pressed.GpPower || pressed.TouchPower) activatePower();
   if (pressed.KeyC || pressed.GpBomb || pressed.TouchBomb) useBomb();
+  if (pressed.KeyV || pressed.GpSwap || pressed.TouchSwap) switchWeapon();
   if (P.shotCd > 0) P.shotCd--;
   if (P.missileCd > 0) P.missileCd--;
   // 固定更新の間に押して離した短押しも拾う（コントローラーは GpShot、短いタップは TouchShot）。タッチ中は自動連射
@@ -1345,28 +1431,41 @@ function updatePlayer() {
   if (touchesTerrain(P.x, P.y)) { killPlayer(); return; }
 }
 // ---- 武器バランス ----
-const SHOT_CD = 14;         // 通常弾（＋ダブル／トリプル）の発射間隔（フレーム）。押し続けている限り、この間隔で撃ち続ける
-const SHOT_CD_FAST = 9;     // ダブル Lv3：ショット系の発射間隔を短縮（14/9 ≒ 1.56倍の連射）。ミサイル・レーザーの周期は対象外
-const DOUBLE_LV_MAX = 3;    // ダブル：Lv1=前＋斜め上／Lv2=トリプル（＋斜め下）／Lv3=トリプル＋連射アップ
-const DOUBLE_NAMES = ['', 'ダブル装備！', 'トリプル装備！', 'ショット連射アップ！'];
+const SHOT_CD = 14;         // 通常弾（＋ダブルの斜め弾・ホーミング）の発射間隔（フレーム。全レベル共通）。押し続けている限り、この間隔で撃ち続ける
+// （旧ダブル Lv3 の連射短縮 SHOT_CD_FAST=9 は Round 5 で廃止）
+const DOUBLE_LV_MAX = 4;    // ダブル：正面弾は常時。Lv1=＋斜め上／Lv2=＋斜め下／Lv3=＋上ホーミング／Lv4=＋下ホーミング
+const DOUBLE_NAMES = ['', 'ダブル装備！', 'トリプル装備！', 'ホーミング（上）装備！', 'ホーミング（下）装備！'];
+// ホーミング弾（ダブル Lv3=上・Lv4=下）：真上／真下に打ち出し、HOMING_LAUNCH フレーム後から最寄りの敵へ旋回しながら追尾する。
+// 発射元（自機・各オプション）ごと・方向ごとに同時に1発まで。着弾・画面外・地形・寿命（HOMING_LIFE ≒3秒）のどれかで消えたら次を撃てる。
+// 速さはミサイル（≒4.2px/F）より少し速い 6px/F（左へ流れる雑魚 ≒3〜4px/F に追いつける）。旋回は最大 0.12rad/F（旋回半径 ≒50px）
+const HOMING_V = 6, HOMING_TURN = 0.12, HOMING_LAUNCH = 8, HOMING_LIFE = 180;
+// オプション発の攻撃のダメージ倍率（全武器共通。弾・ビームの生成時に掛ける。ボムは対象外）
+const OPT_DMG_K = 0.5;
+// 発射元 src（0=自機、1〜=オプション）に応じた1発のダメージ
+function srcDmg(base, src) { return src === 0 ? base : base * OPT_DMG_K; }
 const LASER_CD = 4, LASER_V = 17, LASER_LEN = 70;   // 4F毎×17px=68px間隔 < 長さ70px なので途切れない一本のビームに見える
 const LASER_H = 5;          // レーザーの当たり判定の高さ（全レベル共通。太さの違いは見た目だけ）
-// レーザーのレベル表。iv＝同じ対象への再ヒット間隔（フレーム。発射元＝自機／オプションごと）、dmg＝1ヒットのダメージ。
-// 通常弾の DPS は 1×60/14 ≒ 4.29/秒。対象別の倍率は付けない（全対象共通）。
-//   Lv1 通常     ：1.5 × 60/14 ≒ 6.43/秒（1.5倍）
-//   Lv2 ハイパー ：1   × 60/7  ≒ 8.57/秒（2倍）
-//   Lv3 ウルトラ ：1.5 × 60/7  ≒ 12.86/秒（3倍）
+// レーザーのレベル表。iv＝同じ対象への再ヒット間隔（フレーム。発射元＝自機／オプションごと）、dmg＝1ヒットのダメージ（自機発。オプション発は OPT_DMG_K 倍）。
+// 全レベル iv=20（1秒に3ヒット）で、1ヒットを重くした「長く伸びる重い一撃」。通常弾の DPS は 1×60/14 ≒ 4.29/秒。対象別の倍率は付けない（全対象共通）。
+//   Lv1 レーザー        ：1.5 × 3 = 4.5/秒
+//   Lv2 パワーレーザー  ：2   × 3 = 6.0/秒
+//   Lv3 ハイパーレーザー：2.5 × 3 = 7.5/秒
+//   Lv4 メガレーザー    ：3   × 3 = 9.0/秒
+//   Lv5 ウルトラレーザー：4   × 3 = 12.0/秒
 // 区間は4F毎に届くので、ボス部位ではクールダウン中の区間を部位の表面で待たせ（laserWait）、明けたフレームで当てて iv 間隔を保つ。
 // 撃ち続けている間、最新の区間（発射から LASER_CD 未満）の当たり判定は砲口までつながっている（laserBackX）。
 // これで砲口直前の部位を飛び越さず、砲口直近の通常敵にも毎フレーム重なるので、距離によらず iv 間隔で当たる。
-// 1.5 は2進で正確に表せるので、HPの端数に誤差はたまらない
+// ダメージ（×0.5 を含む）はどれも2進で正確に表せるので、HPの端数に誤差はたまらない
+// 見た目：色相は 210（青）で固定し、レベルは彩度・明度（Lv1=薄い水色 → Lv5=濃く鮮やかな青）と芯の太さ core（px）で表す
 const LASER_LV = [
   null,
-  { iv: 14, dmg: 1.5, core: 5,  name: 'レーザー装備！',     glow: 'rgba(60,160,255,0.32)', col: '#9fe0ff' },
-  { iv: 7,  dmg: 1,   core: 7,  name: 'ハイパーレーザー！', glow: 'rgba(255,210,40,0.34)', col: '#ffe45a' },
-  { iv: 7,  dmg: 1.5, core: 11, name: 'ウルトラレーザー！', glow: 'rgba(255,50,40,0.36)',  col: '#ff4a3a' },
+  { iv: 20, dmg: 1.5, core: 4,  name: 'レーザー装備！',       glow: 'hsla(210,80%,80%,0.30)',  col: 'hsl(210,75%,84%)' },
+  { iv: 20, dmg: 2,   core: 6,  name: 'パワーレーザー！',     glow: 'hsla(210,85%,70%,0.34)',  col: 'hsl(210,82%,72%)' },
+  { iv: 20, dmg: 2.5, core: 8,  name: 'ハイパーレーザー！',   glow: 'hsla(210,90%,60%,0.38)',  col: 'hsl(210,90%,62%)' },
+  { iv: 20, dmg: 3,   core: 10, name: 'メガレーザー！',       glow: 'hsla(210,95%,52%,0.42)',  col: 'hsl(210,96%,53%)' },
+  { iv: 20, dmg: 4,   core: 13, name: 'ウルトラレーザー！',   glow: 'hsla(210,100%,46%,0.48)', col: 'hsl(210,100%,45%)' },
 ];
-const LASER_LV_MAX = 3;
+const LASER_LV_MAX = 5;
 const MISSILE_LV_MAX = 2;   // ミサイルの最大レベル（Lv1=前下方へ地を這う弾、Lv2=加えて真上にも1発）
 // レーザーがこの対象にダメージを入れてよいか。入れてよければ最終ヒット時刻（G.t）を記録する
 function laserReady(b, t) {
@@ -1376,6 +1475,35 @@ function laserReady(b, t) {
   return true;
 }
 function countOf(kind, src) { let c = 0; for (const b of pbul) if (!b.dead && b.kind === kind && b.src === src) c++; return c; }
+// 発射元 src・方向 dir（-1=上／1=下）のホーミング弾がまだ飛んでいるか（飛んでいる間は同じ方向の次弾を撃たない）
+function homingOut(src, dir) { for (const b of pbul) if (!b.dead && b.kind === 'homing' && b.src === src && b.dir === dir) return true; return false; }
+function makeHoming(s, src, dir) {
+  return { kind: 'homing', x: s[0] - 4, y: s[1] + dir * 6, vx: 0, vy: dir * HOMING_V, ang: dir * Math.PI / 2, dir, t: 0,
+           src, dmg: srcDmg(2, src), dead: false };
+}
+// ホーミングの追尾先：弾から最も近い「画面内の通常敵」または「要塞・ボスの今狙うべき部位（weakPoint：装置 → 装甲板 → コア）」
+function homingTarget(b) {
+  let best = null, bd = Infinity;
+  const take = (x, y) => {
+    if (x < 0 || x > W + 10 || y < 0 || y > H) return;
+    const d = (x - b.x) * (x - b.x) + (y - b.y) * (y - b.y);
+    if (d < bd) { bd = d; best = { x, y }; }
+  };
+  for (const e of enemies) if (!e.dead) take(e.cx, e.cy);
+  const wp = weakPoint();          // 画面外（登場前の要塞・ボス）は take の範囲判定で除く
+  if (wp) take(wp.x, wp.y);
+  return best;
+}
+// ホーミング1発分の進行方向の更新（打ち出し直後は真上／真下にまっすぐ、その後は追尾先へ最大 HOMING_TURN ずつ向きを変える。
+// 追尾先が無ければそのまま直進）。移動・寿命・画面外・地形・当たり判定は updatePBullets 側
+function steerHoming(b) {
+  b.t++;
+  if (b.t > HOMING_LAUNCH) {
+    const tg = homingTarget(b);
+    if (tg) b.ang += clamp(angDiff(Math.atan2(tg.y - b.y, tg.x - b.x), b.ang), -HOMING_TURN, HOMING_TURN);
+  }
+  b.vx = Math.cos(b.ang) * HOMING_V; b.vy = Math.sin(b.ang) * HOMING_V;
+}
 function fireWeapons() {
   const srcs = [[P.x + 18, P.y]];
   for (let i = 0; i < P.options; i++) { const o = optPos(i); srcs.push([o.x + 8, o.y]); }
@@ -1387,27 +1515,29 @@ function fireWeapons() {
       P.shotCd = LASER_CD;
       const L = LASER_LV[P.laser];
       srcs.forEach((s, i) => pbul.push({ kind: 'laser', x: s[0] + LASER_LEN, y: s[1], vx: LASER_V, vy: 0, len: LASER_LEN, src: i,
-                                         lv: P.laser, iv: L.iv, dmg: L.dmg, born: G.t, dead: false }));
+                                         lv: P.laser, iv: L.iv, dmg: srcDmg(L.dmg, i), born: G.t, dead: false }));
       sfx('laser');
     }
   } else if (P.shotCd <= 0) {
-    // 同時存在数の上限は設けない（以前は発射元ごとに通常弾3発・ダブル2発までで、画面端に消えるまで次が出ず途切れていた）
+    // 同時存在数の上限は設けない（以前は発射元ごとに通常弾3発・ダブル2発までで、画面端に消えるまで次が出ず途切れていた）。ホーミングだけは方向ごとに同時1発
     const dbl = P.weapon === 2 ? P.double : 0;   // 保持しているだけ（レーザー有効中・未選択）のダブルLvは発射に使わない
     srcs.forEach((s, i) => {
-      pbul.push({ kind: 'shot', x: s[0], y: s[1], vx: 13, vy: 0, src: i, dmg: 1, dead: false });
-      if (dbl >= 1) pbul.push({ kind: 'dbl', x: s[0] - 4, y: s[1] - 3, vx: 9.2, vy: -9.2, src: i, dmg: 1, dead: false });
-      if (dbl >= 2) pbul.push({ kind: 'dbl', x: s[0] - 4, y: s[1] + 3, vx: 9.2, vy: 9.2, src: i, dmg: 1, dead: false });   // トリプル：斜め下
+      pbul.push({ kind: 'shot', x: s[0], y: s[1], vx: 13, vy: 0, src: i, dmg: srcDmg(1, i), dead: false });
+      if (dbl >= 1) pbul.push({ kind: 'dbl', x: s[0] - 4, y: s[1] - 3, vx: 9.2, vy: -9.2, src: i, dmg: srcDmg(1, i), dead: false });
+      if (dbl >= 2) pbul.push({ kind: 'dbl', x: s[0] - 4, y: s[1] + 3, vx: 9.2, vy: 9.2, src: i, dmg: srcDmg(1, i), dead: false });   // トリプル：斜め下
+      if (dbl >= 3 && !homingOut(i, -1)) pbul.push(makeHoming(s, i, -1));   // Lv3：上ホーミング
+      if (dbl >= 4 && !homingOut(i, 1)) pbul.push(makeHoming(s, i, 1));     // Lv4：下ホーミング
     });
-    P.shotCd = dbl >= 3 ? SHOT_CD_FAST : SHOT_CD; sfx('shot');
+    P.shotCd = SHOT_CD; sfx('shot');
   }
   if (P.missile && P.missileCd <= 0) {
     let f = false;
     srcs.forEach((s, i) => {
       if (countOf('missile', i) >= 1) return;
-      pbul.push({ kind: 'missile', x: s[0] - 8, y: s[1] + 6, vx: 2.2, vy: 3.6, src: i, dmg: 2, crawl: false, dead: false }); f = true;
+      pbul.push({ kind: 'missile', x: s[0] - 8, y: s[1] + 6, vx: 2.2, vy: 3.6, src: i, dmg: srcDmg(2, i), crawl: false, dead: false }); f = true;
       // Lv2：前下方ミサイルが出るフレームにだけ、同じ発射元から真上にも1発（速さは前下方と同じ ≒4.2px/F、威力2、発射元ごとに同時1発まで）。
       // 発射周期（P.missileCd）は前下方ミサイルだけで決まる。上側が出せなくても周期は Lv1 と同じ
-      if (P.missile >= 2 && countOf('umis', i) < 1) pbul.push({ kind: 'umis', x: s[0] - 8, y: s[1] - 6, vx: 0, vy: -Math.hypot(2.2, 3.6), src: i, dmg: 2, crawl: false, dead: false });
+      if (P.missile >= 2 && countOf('umis', i) < 1) pbul.push({ kind: 'umis', x: s[0] - 8, y: s[1] - 6, vx: 0, vy: -Math.hypot(2.2, 3.6), src: i, dmg: srcDmg(2, i), crawl: false, dead: false });
     });
     if (f) P.missileCd = 24;
   }
@@ -1421,8 +1551,7 @@ function killPlayer() {
   const cx = Math.max(P.x, 150);
   dropCap(cx, clamp(P.y, ceilY(cx) + 16, groundY(cx) - 16), true);
   // ミサイルLv・ダブルLv・レーザーLv・シールド上限（次の取得で3回に戻る）も含めて全装備をリセット
-  // （リザレクションで復活したときに戻せるよう、有効な武器だけ覚えておく。ボム・リザレクションのストックは持ち越し）
-  P.resWeapon = P.weapon;
+  // （ボム・リザレクションのストックと周回の進み resLaps は持ち越し）
   P.speedLv = 0; P.missile = 0; P.double = 0; P.laser = 0; P.weapon = 0; P.options = 0; P.shield = 0; P.shieldMax = 0; P.gauge = -1;
   G.lives--;
 }
@@ -1473,6 +1602,11 @@ function updatePBullets() {
       if (b.y > groundY(b.x)) { b.dead = true; continue; }
     } else if (b.kind === 'laser') {
       if (!b.wait) b.x += b.vx;   // 部位のクールダウン明けを待っている区間は、部位の表面で止まったまま
+    } else if (b.kind === 'homing') {
+      steerHoming(b);
+      b.x += b.vx; b.y += b.vy;
+      // 寿命切れ（追尾先の周りを回り続けるなど）でも消えて、次のホーミングを撃てるようにする（詰み防止）
+      if (b.t >= HOMING_LIFE) { b.dead = true; spark(b.x, b.y, '#b8ffd8'); continue; }
     } else {
       b.x += b.vx; b.y += b.vy;
     }
@@ -1490,7 +1624,7 @@ function updatePBullets() {
 function bossHittable() { return (boss.state === 'fight' || boss.state === 'enter') && boss.x < W + 120; }
 // lim：レーザー区間の先端をこのXで打ち切る（その先にあるボス・中ボスの部位より奥へは届かない）
 function hitEnemies(b, lim = Infinity) {
-  const isL = b.kind === 'laser', br = (b.kind === 'missile' || b.kind === 'umis') ? 6 : 5;
+  const isL = b.kind === 'laser', br = (b.kind === 'missile' || b.kind === 'umis' || b.kind === 'homing') ? 6 : 5;
   const lx0 = isL ? laserBackX(b) : 0, lw = isL ? Math.min(b.x, lim) - lx0 : 0;
   if (isL && lw <= 0) return;
   for (const e of enemies) {
@@ -1591,7 +1725,15 @@ function updateEnemies() {
     // 体当たり
     if (!e.dead && P.alive && P.inv <= 0) {
       const dx = e.cx - P.x, dy = e.cy - P.y, rr = e.r + 6;
-      if (dx * dx + dy * dy < rr * rr) { killPlayer(); damageEnemy(e, 3); }
+      if (dx * dx + dy * dy < rr * rr) {
+        // 追加I：シールドが残っていれば、雑魚との接触（方向は問わない）は防げる。自機は死なず、シールド-1、その雑魚は撃破扱いで破壊。
+        // 無敵時間は付けない。フラッシュ・効果音は敵弾を防いだときと同じ。要塞の搭載砲台（e.mount＝中ボスの一部）は防げない
+        // （ボス・中ボス本体と地形への接触は、シールドがあっても従来どおり即死）。シールド0なら従来どおり即死
+        if (P.shield > 0 && !e.mount) {
+          P.shield--; P.shieldFlash = 8; spark((e.cx + P.x) / 2, (e.cy + P.y) / 2, '#7ff'); sfx('shield');
+          killEnemy(e);
+        } else { killPlayer(); damageEnemy(e, 3); }
+      }
     }
   }
   compact(enemies);
@@ -1640,7 +1782,7 @@ function damageCore(s, c, dmg, quiet) {
 function hitDevice(s, v, dmg) {
   v.hp -= dmg; v.flash = 3;
   if (v.hp <= 0) {
-    v.hp = 0; v.dead = true; v.respT = 0;
+    v.hp = 0; v.dead = true; v.respT = 0; v.prog = 0;   // 復活ゲージは0から（前回の復活時の満タン表示を残さない）
     // 加点は装置ごとに初回の破壊だけ（復活した装置の再破壊は0点。撃破演出とバリア解除は毎回）
     explode(s.x + v.dx, s.oy + v.dy, 2);
     if (!v.scored) { v.scored = true; addScore(500); }
@@ -2115,6 +2257,7 @@ const BOSSES = {
     }
   },
   // 6. バリア発生装置：上下2基の装置がバリアを張る。装置を全部壊すとバリア消失（8秒で復活）
+  //    片方だけ壊れている間は復活ゲージを進めない（壊れたまま待つ）。両方壊れて初めて8秒の復活カウントが始まり、終わると2基とも復活する
   tesla: {
     name: '電磁要塞テスラ', hint: '上下のバリア装置を先に壊せ', amp: 100,
     pal: ['#3a2a6a', '#a68aff', '#1a1030', '#c8a0ff'],
@@ -2131,7 +2274,7 @@ const BOSSES = {
     // 防御状態の再計算（毎更新に加え、装置が壊れた瞬間にも hitStruct から呼ばれる）
     guard(b) { const c = b.core; c.guard = liveDevices(b) > 0; c.gk = 'barrier'; },
     update(b, d) {
-      const c = b.core, DOWN = 480, RESP = 600;
+      const c = b.core, DOWN = 480;
       if (!liveDevices(b)) {
         b.downT++;
         for (const v of b.devices) v.prog = b.downT / DOWN;
@@ -2140,11 +2283,8 @@ const BOSSES = {
           banner = { text: 'バリア再展開', sub: '装置が復活した', t: 100, warn: true }; sfx('warn');
         }
       } else {
-        for (const v of b.devices) {
-          if (!v.dead) continue;
-          v.prog = ++v.respT / RESP;
-          if (v.respT >= RESP) { v.dead = false; v.hp = v.max; v.respT = 0; v.flash = 6; }
-        }
+        // 片方だけ壊れている間：復活ゲージは0のまま進めない（以前はこの状態でも10秒で1基ずつ復活していた）
+        for (const v of b.devices) if (v.dead) v.prog = 0;
       }
       BOSSES.tesla.guard(b);
       const cx = b.x + c.dx, cy = b.y + c.dy;
@@ -2158,7 +2298,10 @@ const BOSSES = {
     },
     status(b) {
       const n = liveDevices(b);
-      return n ? [`バリア展開中：装置 残り ${n}/2`, '#9ff6ff'] : [`バリア消失！ 復活まで ${Math.max(0, Math.ceil((480 - b.downT) / 60))}秒`, '#7fffd0'];
+      if (n === b.devices.length) return [`バリア展開中：装置 残り ${n}/${b.devices.length}`, '#9ff6ff'];
+      // 片方破壊：復活カウントは止まっている（両方壊すまで装置は復活しない）ことを示す
+      if (n) return [`バリア展開中：装置 残り ${n}/${b.devices.length} ─ 復活カウント停止中（もう1基を壊すとバリア消失）`, '#bfe8ff'];
+      return [`バリア消失！ 復活まで ${Math.max(0, Math.ceil((480 - b.downT) / 60))}秒`, '#7fffd0'];
     }
   },
   // 7. 公転コア：コアが本体の周りを回り続ける。右側（奥）に回ると本体に引っ込んで当たらない
@@ -2250,12 +2393,221 @@ const BOSSES = {
       if (c.gk === 'move') return [head + 'コア移動中', '#aab4d0'];
       return c.guard ? [head + 'コア閉鎖中', '#aab4d0'] : [head + 'コア開放中！', '#7fffd0'];
     }
+  },
+  // ---------- 隠しボス（2段チェーン）----------
+  //  リザレクションを一度も使わずに最終決戦艦ネメシスを倒すと 蝶（第一段階）→ マルバーツ（第二段階）→ エンディング。
+  //  原作「パパシューティング」のステージ6ボス（蝶 HP95）と隠しボス（紫 HP200）を、横スクロール用に左向きへ読み替えたもの。
+  //  hidden:true のボスは、登場がゆっくり（右から漂って来る）で、弱点（コア）は常にダメージが通る（装甲・開閉・移動の仕掛けなし）。
+  //  HP は HID_HP（基本値）× 周回・ステージの耐久倍率（他のボスと同じ d.hp × k）。bgm：専用のボス曲バリエーション（TRACKS.hidden1/2）
+  // 9. 第一段階「蝶」：弱点は頭の宝玉（コア）1つ。翅（上下に大きく広がる）は弾を弾く壁。狙い撃ち・扇状弾・ダッシュ・HP割合でのフェーズ加速・
+  //    HP55%以下でパニック技を一度だけ（原作の蝶ボスの横向き読み替え）
+  butterfly: {
+    hidden: true, name: '蝶', label: 'HIDDEN BOSS 第一段階 ─ 蝶', hint: '', amp: 0, tx: 700, bgm: 'hidden1',
+    pal: ['#ff9a1a', '#ffd21a', '#3a1a00', '#e04060'], aura: ['rgba(255,190,60,0.55)', 14],
+    init(b, d, k) {
+      // 翅は描画の外形（全開時）に沿った矩形群：前翅（x -66〜10）3枚・後翅（x 10〜62、上端 y -70）2枚を上下対称に置く。羽ばたきで縮む分は含めない。胴は最後
+      b.body = [[-62, -84, 26, 44], [-36, -98, 32, 84], [-4, -58, 13, 44], [12, -50, 44, 32], [32, -62, 18, 14],
+                [-62, 40, 26, 44], [-36, 14, 32, 84], [-4, 14, 13, 44], [12, 18, 44, 32], [32, 48, 18, 14],
+                [-34, -14, 104, 28]];
+      b.cores = [mkCore(-54, 0, 17, HID_HP.butterfly * d.hp * k, { col: '#ff5a7a', glow: '255,150,170' })];
+      // zz の初期位相：到着位置 x=tx で sin(zz*1.3+1)=0 になるようにして、登場→戦闘の切り替わりで x が跳ばないようにする
+      b.phase = 1; b.lastPh = 1; b.zz = -1 / 1.3; b.dashT = 0; b.dashY = 0; b.spin = 0; b.panicUsed = false; b.panicCharge = 0; b.pw = null;
+    },
+    onSpawn() { banner = { text: 'BOSS APPROACH', sub: '黄色い蝶が静かに現れた…', t: 200 }; sfx('cap'); },
+    // ふわふわと上下に大きく舞い、左右にもゆっくり漂う。HP が減るほど速くなる。ダッシュ中はプレイヤーの高さへ素早く寄る
+    move(b) {
+      const k = [1, 1.35, 1.8][b.phase - 1];
+      b.zz += 0.03 * k;
+      b.x = b.tx + 75 * Math.sin(b.zz * 1.3 + 1);
+      const wave = H / 2 - 6 + 120 * Math.sin(b.zz), dash = b.dashT > 0;
+      const vmax = dash ? 8 + 2 * b.phase : 3.4 * k + 1;
+      if (dash) b.dashT--;
+      b.y = clamp(b.y + clamp((dash ? b.dashY : wave) - b.y, -vmax, vmax), 104, H - 104);
+    },
+    update(b) {
+      const c = b.core, r = c.hp / c.max;
+      c.guard = false; c.gk = '';
+      const ph = b.phase = r > 0.6 ? 1 : r > 0.3 ? 2 : 3;   // 原作と同じく HP 60% / 30% でフェーズが上がる
+      if (ph !== b.lastPh) { b.lastPh = ph; hidPhaseUp(b); }
+      const hx = b.x - 62, hy = b.y;
+      // 狙い撃ち（少し先を読んだ扇状の連射。フェーズ数だけ並ぶ）
+      if (every(b, 'aim', [78, 58, 42][ph - 1], 70)) {
+        for (let i = 0; i < ph; i++) rShot(hx, hy, leadAng(hx, hy, 16) + (i - (ph - 1) / 2) * 0.17, 3.0 + 0.45 * ph, false);
+        sfx('eshot');
+      }
+      // 拡散弾（左方向への扇状バースト）
+      if (every(b, 'fan', [112, 86, 66][ph - 1], 100)) {
+        const n = 3 + 2 * ph;
+        for (let q = 0; q < n; q++) rShot(hx, hy, Math.PI + (q - (n - 1) / 2) * 0.2 + rand(-0.03, 0.03), 2.6 + 0.3 * ph, false);
+        sfx('eshot');
+      }
+      // ダッシュ（フェーズ2から）：プレイヤーの高さへ素早く寄る
+      if (ph >= 2 && every(b, 'dash', ph === 3 ? 120 : 160, 140)) { b.dashT = 34; b.dashY = clamp(P.y, 110, H - 110); spark(b.x, b.y, '#ffd27a'); sfx('swap'); }
+      // 全方位リング（フェーズ3）
+      if (ph >= 3 && every(b, 'ring', 130, 100)) { b.spin += 0.35; for (let q = 0; q < 16; q++) rShot(b.x, b.y, b.spin + q * TAU / 16, 2.0, true); }
+      // パニック技（HP55%以下で一度だけ。予兆 70F → 35F 目に発動）：隙間つきの赤弾の壁を4列＋全方位リング
+      if (!b.panicUsed && !b.panicCharge && c.hp <= c.max * 0.55) { b.panicCharge = 70; banner = { text: '危険！', sub: '大技の気配…', t: 90, warn: true }; sfx('warn'); }
+      if (b.panicCharge > 0 && --b.panicCharge === 35) { b.panicUsed = true; hidPanic(b, 4, 22); }
+      stepWall(b);
+    },
+    status(b) { return [`隠しボス第一段階「蝶」 ─ フェーズ${b.phase}` + (b.panicCharge > 35 ? '　大技の気配！' : ''), '#ffd27a']; }
+  },
+  // 10. 第二段階「マルバーツ」（紫）：弱点は中央の赤い目玉（コア）1つ。2枚の大きな翅（左へ掃き出した V 字）は弾を弾く壁で、
+  //    目玉はその V 字の切れ込みの奥にある。上下に揺れながらジグザグに動き（残像つき）、HP が減るほど速く・激しくなる。
+  //    狙い撃ち／拡散弾／螺旋弾／全方位リング／ダッシュ／波状の弾幕カーテン／（終盤）極太ビーム／HP25%以下でパニック技を一度だけ
+  malbarts: {
+    hidden: true, name: 'マルバーツ', label: 'HIDDEN BOSS 第二段階 ─ マルバーツ', hint: '', amp: 0, tx: 690, bgm: 'hidden2', final: true,
+    pal: ['#2a1238', '#7a3a8a', '#12061c', '#ff2a3a'], aura: ['rgba(255,20,30,0.7)', 24], score: 200000,
+    init(b, d, k) {
+      b.body = [[-100, -120, 44, 28], [-62, -100, 52, 34], [-16, -76, 70, 36],     // 上の翅（先端・中ほど・付け根）
+                [-100, 92, 44, 28], [-62, 66, 52, 34], [-16, 40, 70, 36],          // 下の翅（上の鏡像）
+                [8, -48, 58, 96]];                                                 // 胴
+      b.cores = [mkCore(-16, 0, 22, HID_HP.malbarts * d.hp * k, { col: '#ff2030', glow: '255,40,60' })];
+      b.phase = 1; b.lastPh = 1; b.zz = 0; b.dashT = 0; b.dashY = 0; b.spin = 0; b.ringOff = 0; b.trail = [];
+      b.panicUsed = false; b.panicCharge = 0; b.pw = null; b.cur = null; b.beam = null;
+    },
+    onSpawn() { sfx('boom'); },
+    // ジグザグ（鋭めの合成波）＋上下のうねり。フェーズが進むほど振れ幅・速さが増す。ダッシュ中はプレイヤーの高さへ素早く寄る
+    move(b) {
+      const ph = b.phase, k = [1, 1.3, 1.65][ph - 1];
+      if (b.ft % 3 === 0) { b.trail.unshift({ x: b.x, y: b.y }); if (b.trail.length > 5) b.trail.pop(); }   // 残像
+      b.zz += 0.06 * k;
+      b.x = b.tx + (60 + 28 * ph) * (Math.sin(b.zz) + 0.35 * Math.sin(b.zz * 2.3)) / 1.35;
+      const wave = H / 2 - 6 + (62 + 16 * ph) * Math.sin(b.ft * 0.021 * k) + 10 * Math.sin(b.ft * 0.21), dash = b.dashT > 0;
+      const vmax = dash ? 8 + 2 * ph : 4.5 * k + 2;
+      if (dash) b.dashT--;
+      b.y = clamp(b.y + clamp((dash ? b.dashY : wave) - b.y, -vmax, vmax), 128, H - 128);
+    },
+    update(b) {
+      const c = b.core, r = c.hp / c.max;
+      c.guard = false; c.gk = '';
+      const ph = b.phase = r > 0.66 ? 1 : r > 0.33 ? 2 : 3;   // 原作（HP 70% / 35%）に準じてフェーズ加速
+      if (ph !== b.lastPh) { b.lastPh = ph; hidPhaseUp(b); }
+      const ex = b.x - 40, ey = b.y;   // 目玉の前
+      // 狙い撃ち：プレイヤーの少し先を狙う扇状の連射
+      if (every(b, 'aim', [46, 36, 26][ph - 1], 60)) {
+        const n = ph === 3 ? 3 : 2;
+        for (let i = 0; i < n; i++) rShot(ex, ey, leadAng(ex, ey, 20) + (i - (n - 1) / 2) * 0.16, 3.2 + 0.5 * ph, false);
+        sfx('eshot');
+      }
+      // 拡散弾：左方向への扇状バースト
+      if (every(b, 'burst', [96, 76, 58][ph - 1], 90)) {
+        const n = 5 + 2 * ph;
+        for (let q = 0; q < n; q++) rShot(ex, ey, Math.PI + (q - (n - 1) / 2) * 0.17, 2.8 + 0.35 * ph + rand(0, 0.5), false);
+        sfx('eshot');
+      }
+      // 螺旋弾：330F の周期のうち前半 130F だけ、回転しながら連続で撃つ（腕2本、フェーズ3で3本）
+      b.spin += 0.2 + 0.05 * ph;
+      if (b.ft % 330 < 130 && every(b, 'spiral', ph === 3 ? 8 : 11, 20)) {
+        const arms = ph === 3 ? 3 : 2;
+        for (let q = 0; q < arms; q++) rShot(ex, ey, b.spin + q * TAU / arms, 2.3 + 0.1 * ph, true);
+      }
+      // 全方位リング（一定間隔）
+      if (every(b, 'ring', [150, 125, 100][ph - 1], 120)) {
+        for (let q = 0; q < 18; q++) rShot(b.x - 16, b.y, b.ringOff + q * TAU / 18, 2.1, true);
+        b.ringOff += 0.17;
+      }
+      // 波状カーテン：翅先の位置から、1列ずつずらして重なる赤弾の列を左へ（原作の「何重もの列・波」の読み替え）。1か所だけ抜け道がある
+      if (!b.cur && every(b, 'curtain', [150, 125, 100][ph - 1], 150)) b.cur = { n: 0, t: 0, gapY: clamp(P.y + rand(-70, 70), 90, H - 90) };
+      stepCurtain(b);
+      // ダッシュ：プレイヤーのいる高さへ素早く移動
+      if (every(b, 'dash', ph === 3 ? 70 : ph === 2 ? 100 : 140, 110)) {
+        b.dashT = ph === 3 ? 26 : 34; b.dashY = clamp(P.y, 128, H - 128); spark(b.x, b.y, '#ff6a6a'); sfx('swap');
+      }
+      // 終盤（フェーズ3）：極太ビーム。予告線（36F）→ 発射（30F）。シールドがあれば1枚で受けられる
+      if (ph === 3 && !b.beam && every(b, 'beam', 170, 90)) { b.beam = { t: 0, y: clamp(P.y, 40, H - 40), done: false }; sfx('warn'); }
+      stepBeam(b);
+      // パニック技（HP25%以下で一度だけ。予兆 85F → 35F 目に発動）：隙間つきの赤弾の壁を5列＋全方位リング
+      if (!b.panicUsed && !b.panicCharge && c.hp <= c.max * 0.25) { b.panicCharge = 85; banner = { text: '危険！', sub: '闇が溢れ出す…', t: 100, warn: true }; sfx('warn'); }
+      if (b.panicCharge > 0 && --b.panicCharge === 35) { b.panicUsed = true; hidPanic(b, 5, 24); }
+      stepWall(b);
+    },
+    status(b) { return [`隠しボス第二段階「マルバーツ」 ─ フェーズ${b.phase}` + (b.panicCharge > 35 ? '　大技の気配！' : ''), '#ff9aa8']; }
   }
 };
-function spawnBoss() {
-  const d = D(), k = bossK(), key = stageDef().boss, def = BOSSES[key];
+// 隠しボスの基本HP（コア。実際は × 難易度の耐久倍率 d.hp × ボスの追加倍率 k）。ネメシスの「装甲3枚30＋コア72＝102」に対し、
+// 原作の蝶95：紫200 の関係で、蝶は中間の 140、マルバーツは約2倍の 200
+const HID_HP = { butterfly: 140, malbarts: 200 };
+const HID_CALM_T = 50;    // 蝶の出現前の静かな間（フレーム）
+const HID_WARN_T = 90;    // マルバーツの WARNING 暗転（フレーム。約1.5秒）
+// 隠しボスの攻撃の部品。赤弾（rShot）：aim/fan は noBlock=false（オプションで防げる）、リング・螺旋・壁・カーテンは noBlock=true（既存ボスの特殊攻撃と同じ扱い）
+function rShot(x, y, ang, spd, noBlock) { eShot(x, y, ang, spd * D().bs, noBlock, true); }
+// プレイヤーの fr フレーム先の位置（今の移動量で進んだ先）への角度
+function leadAng(x, y, fr) {
+  if (!P.alive) return Math.PI;
+  return Math.atan2(clamp(P.y + (P.y - P.py) * fr, 40, H - 40) - y, P.x + (P.x - P.px) * fr - x);
+}
+function hidPhaseUp(b) {
+  shake = Math.max(shake, 8); sfx('warn');
+  for (let i = 0; i < 4; i++) spark(b.x + rand(-80, 40), b.y + rand(-90, 90), '#ffb0a0');
+}
+// パニック技：隙間つきの赤弾の壁を rows 列（20F 間隔）＋全方位リング n 発。壁は stepWall が進める
+function hidPanic(b, rows, n) {
+  b.pw = { row: 0, t: 0, rows };
+  for (let q = 0; q < n; q++) rShot(b.x, b.y, q * TAU / n, 3.0, true);
+  shake = Math.max(shake, 18); sfx('boom');
+  addText(b.x, b.y - 130, '大技！', '#ff8a9a');
+  for (let i = 0; i < 3; i++) spark(b.x + rand(-60, 30), b.y + rand(-60, 60), '#ff6a6a');
+}
+// 右端から左へ進む赤弾の壁（毎列に約108pxの抜け道。抜け道はプレイヤーの近く）
+function stepWall(b) {
+  const w = b.pw;
+  if (!w) return;
+  if (w.t++ % 20 === 0) {
+    const gapY = clamp(P.y + rand(-90, 90), 80, H - 80), spd = 2.2 + 0.2 * w.row;
+    for (let y = 28; y < H - 20; y += 24) { if (Math.abs(y - gapY) < 54) continue; rShot(W - 8, y, Math.PI, spd, true); }
+    sfx('eshot');
+    if (++w.row >= w.rows) b.pw = null;
+  }
+}
+// 波状カーテン：9F ごとに1列（計4列）。列ごとに縦位置を半ピッチずらす
+function stepCurtain(b) {
+  const u = b.cur;
+  if (!u) return;
+  if (u.t++ % 9 === 0) {
+    const x = b.x - 96, off = (u.n % 2) * 17;
+    for (let y = 34 + off; y < H - 24; y += 34) { if (Math.abs(y - u.gapY) < 50) continue; rShot(x, y, Math.PI, 2.5, true); }
+    sfx('eshot');
+    if (++u.n >= 4) b.cur = null;
+  }
+}
+// 極太ビーム（マルバーツ・フェーズ3）：発射口 x = b.x - 90 から左端まで。0〜36F は予告線、37〜66F が攻撃（太さ ±13px）。
+// ビームは敵弾ではないので、シールドで1回だけ受けられる（受けたらそのビームは終わり）。無敵中は当たらない
+function stepBeam(b) {
+  const m = b.beam;
+  if (!m) return;
+  m.t++;
+  if (m.t > 36 && m.t <= 66 && !m.done && P.alive && P.inv <= 0 && P.x - 12 < b.x - 90 && Math.abs(P.y - m.y) < 13 + 6) {
+    if (P.shield > 0) { P.shield--; P.shieldFlash = 8; spark(P.x + 20, P.y, '#7ff'); sfx('shield'); m.done = true; }
+    else killPlayer();
+  }
+  if (m.t > 66) b.beam = null;
+}
+// 隠しボスの出現演出。蝶：ネメシスの爆発のあと静かな間をおいて穏やかに登場。マルバーツ：弾を全消去して暗転し WARNING（約1.5秒）→ 右からゆっくり登場。
+// 演出中は敵弾を出さない（毎フレーム全消去）。自機は動かせる
+function startHidden(kind) {
+  G.hid = { kind, t: 0 };
+  ebul.length = 0; banner = null;
+  if (G.lives <= 0) G.lives = 1;   // 直前のボスと相打ちで最後の機体を失っていても、撃破を優先して1機補充する（toClear と同じ扱い）
+  if (kind === 'malbarts') { sfx('warn'); shake = 0; spark(W / 2, 190, '#b46bff'); spark(W / 2, 190, '#6ff'); }
+}
+function updateHidden() {
+  const h = G.hid;
+  h.t++; ebul.length = 0;
+  if (h.kind === 'malbarts' && h.t === 30) { shake = Math.max(shake, 6); for (let i = 0; i < 3; i++) spark(W / 2 + rand(-120, 120), 190 + rand(-20, 60), '#b46bff'); }
+  if (h.t >= (h.kind === 'malbarts' ? HID_WARN_T : HID_CALM_T)) { G.hid = null; spawnBoss(h.kind); }
+}
+// 次に出す隠しボス（なければ null）：ネメシス（リザレクション未使用のとき）→ 蝶 → マルバーツ → なし
+// elig：ネメシス撃破の瞬間に確定した出現資格（destroyBoss が boss.hidElig に記録）。省略時は現在の G.resUsed で判定する
+function hiddenNext(kind, elig) {
+  if (kind === 'nemesis') return (elig === undefined ? !G.resUsed : elig) ? 'butterfly' : null;
+  if (kind === 'butterfly') return 'malbarts';
+  return null;
+}
+function spawnBoss(keyOverride) {
+  const d = D(), k = bossK(), key = keyOverride || stageDef().boss, def = BOSSES[key];
   const b = {
-    kind: key, name: def.name, final: !!def.final, pal: def.pal,
+    kind: key, name: def.name, final: !!def.final, hidden: !!def.hidden, score: def.score || 0, pal: def.pal,
     x: W + 260, y: H / 2 - 6, oy: H / 2 - 6, state: 'enter', t: 0, ft: 0, mt: 0, mvSp: 1, dieT: 0,
     tx: def.tx || 700, amp: def.amp || 120, yOff: def.yOff || 0,
     body: [], plates: [], cores: [], devices: [], hullDmg: 0, hullFlash: 0, burst: 0, burstT: 0, moveT: 0, T: {},
@@ -2271,8 +2623,11 @@ function spawnBoss() {
   b.ext = { x0, x1, y0, y1 };
   b.y = b.oy = H / 2 - 6 + b.yOff;
   boss = b;
-  banner = { text: '警告', sub: `${def.name} 接近中 ─ ${def.hint}`, t: 200, warn: true };
-  sfx('warn');
+  if (def.hidden) def.onSpawn(b);   // 隠しボスは「警告」バナーを使わず、それぞれの登場演出（蝶：BOSS APPROACH／マルバーツ：SECRET BOSS の文字）
+  else {
+    banner = { text: '警告', sub: `${def.name} 接近中 ─ ${def.hint}`, t: 200, warn: true };
+    sfx('warn');
+  }
 }
 function updateBoss() {
   const b = boss, d = D();
@@ -2281,8 +2636,13 @@ function updateBoss() {
   if (b.state === 'enter') {
     // 登場中は全部位が無敵（hitStruct 側で弾く）。到着した更新ではそのまま下の 'fight' 処理まで進め、
     // def.update で弱点の状態（開閉・移動・公転・封印など）を計算し終えてから、この更新の自機弾の判定に入る
-    b.x += (b.tx - b.x) * 0.018 - 0.3;
-    if (b.x <= b.tx + 2) { b.x = b.tx; b.state = 'fight'; b.ft = 0; }
+    // 隠しボスは右からゆっくり漂って来る（約2.2px/F → 手前で減速、最低 1px/F）
+    if (b.hidden) b.x -= clamp((b.x - b.tx) * 0.02, 1, 2.2);
+    else b.x += (b.tx - b.x) * 0.018 - 0.3;
+    if (b.x <= b.tx + 2) {
+      b.x = b.tx; b.state = 'fight'; b.ft = 0;
+      if (b.hidden) banner = { text: 'HIDDEN BOSS', sub: b.kind === 'butterfly' ? '第一段階「蝶」' : '第二段階「マルバーツ」', t: 130, warn: b.kind === 'malbarts' };
+    }
     else {
       b.oy = b.y;   // 体当たり判定の前に同期
       if (P.alive && structHitsPlayer(b)) killPlayer();
@@ -2291,8 +2651,11 @@ function updateBoss() {
   if (b.state === 'fight') {
     b.ft++;
     b.mt += b.mvSp;                // 揺れの速さ（フェーズで変わる）。位相を積算して速度変更時に飛ばないようにする
-    b.y = H / 2 - 6 + b.yOff + b.amp * Math.sin(b.mt * 0.011);
-    b.x = b.tx + 45 * Math.sin(b.ft * 0.0047);
+    if (BOSSES[b.kind].move) BOSSES[b.kind].move(b);   // 隠しボスは自前の動き（ジグザグ・ダッシュなど）
+    else {
+      b.y = H / 2 - 6 + b.yOff + b.amp * Math.sin(b.mt * 0.011);
+      b.x = b.tx + 45 * Math.sin(b.ft * 0.0047);
+    }
     b.oy = b.y;   // 体当たり判定の前に同期（1更新遅れを防ぐ）
     BOSSES[b.kind].update(b, d);
     if (P.alive && structHitsPlayer(b)) killPlayer();
@@ -2301,15 +2664,23 @@ function updateBoss() {
     const e = b.ext;
     if (b.dieT % 5 === 0) explode(b.x + rand(e.x0, e.x1), b.y + rand(e.y0, e.y1), 2);
     if (b.final && b.dieT % 3 === 0) explode(b.x + rand(e.x0, e.x1), b.y + rand(e.y0, e.y1), 1);
-    if (b.dieT <= 0) { explode(b.x, b.y, 4); const name = b.name; boss = null; shake = 20; toClear(name); return; }
+    if (b.dieT <= 0) {
+      explode(b.x, b.y, 4); const name = b.name, kind = b.kind, hid = b.hidden; boss = null; shake = 20;
+      // 隠しボスのチェーン：ネメシス（リザレクション未使用）→ 蝶 → マルバーツ → エンディング。それ以外は従来どおりクリア
+      const nx = hiddenNext(kind, b.hidElig);
+      if (nx) startHidden(nx); else toClear(name, hid);
+      return;
+    }
   }
   b.oy = b.y;
 }
 function destroyBoss() {
   const b = boss, c = b.lastCore || b.core;
   b.state = 'dying'; b.dieT = b.final ? 220 : 150;
+  b.hidElig = !G.resUsed;   // 隠しボスの出現資格は撃破の瞬間に確定する（撃破演出中に初めてリザレクションを使っても取り消さない）
   for (const k of b.cores) k.guard = false;
-  addScore(b.final ? 100000 : 20000 + 5000 * G.stage);
+  addScore(b.score || (b.final ? 100000 : 20000 + 5000 * G.stage));
+  b.beam = null; b.pw = null; b.cur = null;   // 隠しボスの攻撃の途中だった分（ビーム・壁・カーテン）は撃破で止める
   for (const e of enemies) if (!e.dead && e.minion) killEnemy(e, true);   // 艦載機も道連れ（撃ち返しは出さない）
   ebul.length = 0;                                                          // 道連れの後で敵弾を全消去（撃破演出中に被弾しないように）
   explode(b.x + c.dx, b.y + c.dy, 3);
@@ -2379,15 +2750,15 @@ function updateEBullets() {
     }
     // オプションによる防御：弾（前位置→現位置）とオプション（前フレーム位置→現位置）を同時に直線移動したとみなし、
     // 相対移動の線分と原点の最短距離で判定（sweptD2 と同じ考え方。すり抜け防止）。
-    // オプションの前フレーム位置は軌跡の1つ古い点。軌跡は自機が動いたフレームだけ進むので、動いていなければ現在位置のまま。
+    // オプションの前フレーム位置は optPosAt(i, true)：追随配置なら軌跡の1つ古い点（軌跡は自機が動いたフレームだけ進むので、
+    // 動いていなければ現在位置のまま）、ダブルのフォーメーションなら移動前の自機位置からの位置。
     // 当たった敵弾だけを消し、オプションは残る。noBlock の弾（ボスの特殊攻撃）はオプションをすり抜ける
     if (P.options > 0 && !b.noBlock) {
       const rr = OPT_HIT_R + b.r, ax = b.x - b.vx, ay = b.y - b.vy;
-      const moved = P.x !== P.px || P.y !== P.py;
       let hit = false;
       for (let i = 0; i < P.options; i++) {
         const o = optPos(i);
-        const q = moved ? P.trail[Math.min(P.trail.length - 1, (i + 1) * OPT_GAP + 1)] : o;
+        const q = optPosAt(i, true);
         if (segPtD2(ax - q.x, ay - q.y, b.x - o.x, b.y - o.y, 0, 0) < rr * rr) { hit = true; break; }
       }
       if (hit) { b.dead = true; continue; }
@@ -2420,6 +2791,24 @@ function updateFireworks() {
   for (const p of fireworks) { p.x += p.vx; p.y += p.vy; p.vx *= 0.97; p.vy = p.vy * 0.97 + 0.03; if (--p.life <= 0) p.dead = true; }
   compact(fireworks);
 }
+// エンディングのキービジュアル（外部ファイル ending.jpg。index.html と同じ場所に置く）
+// 起動時に非同期で読み込み始めるだけで、読み込みを待って進行を止めることはしない。
+// 読み込めていない間・失敗したとき（ファイルが無い等）は従来の花火エンディングを表示する。
+const ENDING_IMG_SRC = 'ending.jpg';
+const endingImg = { el: null, st: 'idle' };   // st: idle / loading / ok / fail
+let endImgA = 0;                              // エンディング中の画像の不透明度（読み込めた時点から約1秒でフェードイン）
+function loadEndingImage() {
+  if (endingImg.st === 'loading' || endingImg.st === 'ok') return;
+  try {
+    if (typeof Image === 'undefined') { endingImg.st = 'fail'; return; }   // 画像を扱えない環境（ヘッドレス検証など）
+    const im = new Image();
+    endingImg.el = im; endingImg.st = 'loading';
+    im.onload = () => { endingImg.st = im.naturalWidth > 0 && im.naturalHeight > 0 ? 'ok' : 'fail'; };
+    im.onerror = () => { endingImg.st = 'fail'; };
+    im.src = ENDING_IMG_SRC;
+  } catch (e) { endingImg.st = 'fail'; }
+}
+loadEndingImage();
 function updateParticles() {
   for (const p of parts) { p.x += p.vx; p.y += p.vy; p.vx *= 0.96; p.vy *= 0.96; if (--p.life <= 0) p.dead = true; }
   compact(parts);
@@ -2433,8 +2822,6 @@ function updateParticles() {
 //  更新
 // ============================================================
 function stepGame() {
-  // リザレクションの選択待ち：ポーズ画面を開くまでゲーム全体を止める（敵・弾・スクロール・粒子・バナーも進めない。星空と星雲は update() 側で止める）
-  if (P.resWait) return;
   G.t++;
   const lock = fort && (fort.state === 'dying' || (fort.state === 'alive' && fort.x <= 600 && !fort.released));
   G.scrollSpeed = lock ? 0 : BASE_SCROLL;
@@ -2446,6 +2833,7 @@ function stepGame() {
   if (fort) updateFort();
   if (boss) updateBoss();
   if (state !== 'play') return;
+  if (G.hid) updateHidden();   // 隠しボスの出現演出（boss が null の間）。終わると spawnBoss で本体が登場する
   updatePBullets();
   updateEBullets();
   updateCaps();
@@ -2455,13 +2843,13 @@ function stepGame() {
 function update() {
   frameCount++;
   if (gpNotice && --gpNotice.t <= 0) gpNotice = null;
-  // ポーズ中とリザレクションの選択待ち中は背景・演出のタイマーを止める
-  const frozen = state === 'play' && (paused || P.resWait);
+  // ポーズ中は背景・演出のタイマーを止める
+  const frozen = state === 'play' && paused;
   if (!frozen) { updateStars(); nebX += 0.12; }
   if (shake > 0) { shake *= 0.88; if (shake < 0.3) shake = 0; }
   if (bombFlash > 0 && !frozen) bombFlash--;
-  // 警告バナーの色の切り替え用。選択待ち中（その上のポーズ画面を含む）は進めない（通常のポーズ中は従来どおり点滅）
-  if (!(state === 'play' && P.resWait)) bannerClock++;
+  // 警告バナーの色の切り替え用（ポーズ中も従来どおり点滅）
+  bannerClock++;
   if (pressed.KeyM) { muted = !muted; applyMute(); }
   const start = pressed.KeyZ || pressed.Space || pressed.Enter || pressed.NumpadEnter;
   const gpOk = pressed.GpShot || pressed.GpStart;   // コントローラーの決定（A / X / START）
@@ -2477,15 +2865,17 @@ function update() {
         // 手動ポーズでも未消費のドラッグ量・指よけ補正は捨てる。同じ更新に入っていた決定入力も捨てる
         // （P＋Enter や START＋A の同時押しで、ポーズ画面を見ないままリザレクションを消費しないように）
         if (paused) { discardTouchMove(); enterPause(); }
-        else if (P.resWait) reviveFromWait(false);   // 選択待ちでのポーズ解除＝従来どおりの通常復活（装備リセット）
         sfx('pause');
       }
       if (paused) {
-        if (pressed.KeyR) newGame();
-        // リザレクションはポーズ画面からだけ発動できる（Enter / パッドA・X / 画面のボタン）。使えるのは死亡後（演出中または選択待ち）だけ
+        // リセット（タイトルへ）：R キー（従来の「ポーズ中に R」と同じ扱い）／パッド LB・RB／画面のリセットボタン
+        if (pressed.KeyR) resetToTitle();
         // resArmed：ポーズ画面が描画された後の新しい押下だけを数える（ポーズに入った更新・画面表示前の入力は数えない）
-        else if (resArmed && resReady() && (pressed.Enter || pressed.NumpadEnter || pressed.GpRes || pressed.TouchRes)) {
-          reviveFromWait(true); paused = false;
+        else if (resArmed && (pressed.GpReset || pressed.TouchReset)) resetToTitle();
+        // リザレクションはポーズ画面からだけ使える（Enter / パッドA・X / 画面のボタン）。使ったらポーズを閉じてプレイに戻る
+        else if (resArmed && (pressed.Enter || pressed.NumpadEnter || pressed.GpRes || pressed.TouchRes)) {
+          if (useResurrection()) paused = false;
+          else if (P.res > 0) sfx('deny');   // ストックはあるが今は使えない（やられている間／すべて1段階以上でシールドも展開中）
         }
       }
       else stepGame();
@@ -2501,8 +2891,10 @@ function update() {
       updateParticles();
       if (G.final) {
         // エンディング：花火を上げつつ、Enter 等（または20秒後）で次の周回へ
-        if (!away && stateT % 16 === 0 && stateT < 1100) launchFirework();   // タイマー停止中に同じ stateT で連発しないよう away 中は上げない
+        // キービジュアル表示中（画像が読めている間）は花火を上げない（絵の邪魔になるため）。読めていなければ従来どおり
+        if (!away && stateT % 16 === 0 && stateT < 1100 && endingImg.st !== 'ok') launchFirework();   // タイマー停止中に同じ stateT で連発しないよう away 中は上げない
         updateFireworks();
+        if (!away && endingImg.st === 'ok') endImgA = Math.min(1, endImgA + 1 / 60);   // キービジュアルのフェードイン（見た目だけ）
         if ((stateT > 150 && (start || gpOk || tap)) || stateT > 1200) nextLoop();
       } else if ((stateT > 90 && (start || gpOk || tap)) || stateT > 300) nextStage();   // 5秒で自動的に次のステージへ
       break;
@@ -2752,8 +3144,13 @@ function drawDevice(v, ox, oy) {
   const x = ox + v.dx, y = oy + v.dy;
   if (v.dead) {                      // 壊れた装置：復活までの進み具合を輪で示す
     ctx.fillStyle = '#1a1030'; circle(x, y, v.r);
-    ctx.strokeStyle = 'rgba(170,150,255,0.85)'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(x, y, v.r + 4, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(v.prog || 0, 0, 1)); ctx.stroke();
+    // 輪の下地（暗い全周）。片方だけ壊れて復活カウントが止まっている間（prog=0）は下地だけが見える
+    ctx.strokeStyle = 'rgba(110,100,160,0.45)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(x, y, v.r + 4, 0, TAU); ctx.stroke();
+    if (v.prog > 0) {
+      ctx.strokeStyle = 'rgba(170,150,255,0.85)';
+      ctx.beginPath(); ctx.arc(x, y, v.r + 4, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(v.prog, 0, 1)); ctx.stroke();
+    }
     return;
   }
   const p = 0.6 + 0.4 * Math.sin(frameCount * 0.3);
@@ -2973,16 +3370,118 @@ const BOSS_DRAW = {
     // 最終形態のコア移動先
     if (b.phase >= 2) { socketRing(-58, -84, 22, p[1]); socketRing(-58, 84, 22, p[1]); }
     socketRing(-182, 0, 22, p[1]);
+  },
+  // ---- 隠しボス（左向き）。ghost=true は残像用（光・点滅の演出を省いた簡易版。コアは drawStructParts が描かないので目玉を丸で補う）----
+  // 蝶：オレンジの縁＋黄色の面の翅（上下に大きく広がる。前翅＝頭側が大きく、黒い目玉模様。後翅＝後ろ側が小さい）、赤とピンクの縞の胴、
+  //     触角。翅は羽ばたき（見た目だけ。当たり判定は固定）。頭の宝玉（コア）は drawStructParts が上から描く
+  butterfly(b, ghost) {
+    const flap = 0.8 + 0.2 * Math.sin(frameCount * 0.3);
+    if (!ghost) {
+      ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,190,70,0.10)'; circle(10, 0, 120);
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    const fore = [[-34, -10], [-62, -40], [-66, -82], [-40, -104], [-4, -98], [8, -60], [10, -14]];
+    const hind = [[10, -12], [14, -52], [40, -70], [62, -52], [60, -22], [46, -8]];
+    for (const s of [-1, 1]) {          // 上の翅と下の翅（下は上下反転）
+      ctx.save(); ctx.scale(1, s * flap);
+      wingShape(fore); wingShape(hind);
+      ctx.fillStyle = '#140800'; circle(-40, -80, 12);          // 前翅の大きな黒い目玉模様
+      ctx.fillStyle = '#ffffff'; circle(-44, -85, 3);
+      ctx.fillStyle = '#140800'; circle(-24, -44, 3.4); circle(-52, -28, 2.8); circle(34, -44, 3); circle(30, -26, 2.6);   // 小さな黒い点
+      ctx.restore();
+    }
+    // 胴：赤い体にピンクの縞
+    ctx.fillStyle = '#c23a58'; ctx.beginPath(); ctx.ellipse(18, 0, 54, 12, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#ff8aa0'; for (let i = 0; i < 5; i++) ctx.fillRect(-20 + i * 18, -9, 7, 18);
+    ctx.strokeStyle = '#5a0a20'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(18, 0, 54, 12, 0, 0, TAU); ctx.stroke();
+    // 触角
+    ctx.strokeStyle = '#3a1a00'; ctx.lineWidth = 2.5;
+    for (const s of [-1, 1]) {
+      ctx.beginPath(); ctx.moveTo(-64, s * 10); ctx.quadraticCurveTo(-84, s * 14, -92, s * 30); ctx.stroke();
+      ctx.fillStyle = '#3a1a00'; circle(-92, s * 30, 3);
+    }
+    if (ghost) { ctx.fillStyle = '#ff5a7a'; circle(-54, 0, 15); }
+  },
+  // マルバーツ：濃い紫の大きな2枚の翅を、左へ掃き出した V 字（原作の「翅を広げた蛾」を横向きにしたもの）にし、中央の胴に赤い目玉
+  //     （金の縁の瞳孔つきの枠）。翅先に赤い光玉、翅には赤い発光の筋。全体は drawBoss で赤いオーラをまとわせる
+  malbarts(b, ghost) {
+    const p = b.pal, pulse = 0.5 + 0.5 * Math.sin(frameCount * 0.16);
+    if (!ghost) { thrust(66, -22, 9, '255,40,70'); thrust(66, 22, 9, '255,40,70'); }
+    const wing = [[64, -34], [56, -60], [10, -84], [-50, -104], [-100, -120], [-88, -92], [-62, -70], [-20, -50], [8, -40]];
+    const face = [[50, -38], [44, -56], [6, -74], [-48, -92], [-84, -104], [-70, -86], [-44, -68], [-14, -48]];
+    for (const fl of [false, true]) { poly(wing, p[0], fl); poly(face, '#3c1a4c', fl); }
+    // 翅の縁取りと赤い発光の筋
+    for (const sg of [-1, 1]) {
+      ctx.strokeStyle = p[1]; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(64, sg * 34); ctx.lineTo(56, sg * 60); ctx.lineTo(10, sg * 84); ctx.lineTo(-50, sg * 104); ctx.lineTo(-100, sg * 120); ctx.stroke();
+      ctx.strokeStyle = `rgba(255,50,70,${0.55 + 0.35 * pulse})`; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(40, sg * 38); ctx.lineTo(-92, sg * 112); ctx.stroke();
+      ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(34, sg * 52); ctx.lineTo(-60, sg * 100); ctx.stroke();
+    }
+    // 中央の胴（暗い紫に金の縁）と赤い発光の帯
+    const torso = [[-34, 0], [-12, -44], [40, -52], [68, -30], [68, 30], [40, 52], [-12, 44]];
+    poly(torso, '#1c0a28');
+    ctx.strokeStyle = '#a0703a'; ctx.lineWidth = 2; ctx.beginPath();
+    torso.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.stroke();
+    ctx.fillStyle = `rgba(255,40,60,${0.4 + 0.5 * pulse})`; ctx.fillRect(30, -3, 38, 6); ctx.fillRect(24, -26, 40, 3); ctx.fillRect(24, 23, 40, 3);
+    // 目玉の枠（尖った楕円。金の縁）。赤い目玉そのもの（コア）は drawStructParts が上から描く
+    const sock = [[-16, -42], [2, -22], [6, 0], [2, 22], [-16, 42], [-34, 22], [-38, 0], [-34, -22]];
+    poly(sock, '#5a1a1a');
+    ctx.strokeStyle = '#d0a050'; ctx.lineWidth = 2; ctx.beginPath();
+    sock.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.stroke();
+    // 翅先と翅の下の赤い光玉
+    for (const sg of [-1, 1]) {
+      for (const [ox, oy, r] of [[-94, 113, 8], [-46, 82, 5], [30, 58, 5]]) {
+        if (!ghost) { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(255,40,50,${0.3 + 0.3 * pulse})`; circle(ox, sg * oy, r + 7); ctx.globalCompositeOperation = 'source-over'; }
+        ctx.fillStyle = '#ff2030'; circle(ox, sg * oy, r);
+        if (!ghost) { ctx.fillStyle = '#ffd0c8'; circle(ox - 1, sg * oy - 1, r * 0.4); }
+      }
+    }
+    if (ghost) { ctx.fillStyle = '#ff2030'; circle(-16, 0, 20); }
   }
 };
+// 蝶の翅の1枚：オレンジの外形の中に、少し小さくした黄色の面を重ねる
+function wingShape(pts) {
+  let cx = 0, cy = 0;
+  for (const q of pts) { cx += q[0]; cy += q[1]; }
+  cx /= pts.length; cy /= pts.length;
+  poly(pts, '#ff8a1a');
+  poly(pts.map(q => [cx + (q[0] - cx) * 0.8, cy + (q[1] - cy) * 0.8]), '#ffd21a');
+}
+// マルバーツの極太ビーム（b.beam。ワールド座標）：予告線 → 発射
+function drawBossBeam(b) {
+  const m = b.beam, x1 = b.x - 90;
+  if (m.t <= 36) {
+    ctx.strokeStyle = `rgba(255,60,60,${0.25 + 0.5 * ((m.t >> 2) & 1)})`; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(0, m.y); ctx.lineTo(x1, m.y); ctx.stroke();
+  } else if (!m.done) {   // シールドで受け切ったビーム（m.done）は無効なので描かない（攻撃中と見分けがつくように）
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = 'rgba(255,30,40,0.30)'; ctx.fillRect(0, m.y - 24, x1, 48);
+    ctx.fillStyle = 'rgba(255,80,70,0.7)'; ctx.fillRect(0, m.y - 13, x1, 26);
+    ctx.fillStyle = '#fff0e8'; ctx.fillRect(0, m.y - 4, x1, 8);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+}
 function drawBoss() {
-  const b = boss;
+  const b = boss, def = BOSSES[b.kind];
   ctx.save();
   if (b.state === 'dying') ctx.globalAlpha = 0.55 + 0.45 * Math.random();
+  else if (b.hidden && b.state === 'enter') ctx.globalAlpha = clamp(1 - (b.x - b.tx) / 340, 0.05, 1);   // 隠しボスは出現時にフェードイン
   for (const c of b.cores) if (c.hidden && c.hp > 0) drawCore(b, c, b.x, b.y);   // 本体の奥に隠れたコア
+  // 残像（マルバーツ。数フレーム前の位置に薄く）
+  if (b.hidden && b.trail && b.state === 'fight') {
+    const a0 = ctx.globalAlpha;
+    for (let i = b.trail.length - 1; i >= 0; i--) {
+      ctx.save(); ctx.globalAlpha = a0 * 0.3 * (1 - i / (b.trail.length + 1)); ctx.translate(b.trail[i].x, b.trail[i].y);
+      BOSS_DRAW[b.kind](b, true);
+      ctx.restore();
+    }
+  }
   ctx.translate(b.x, b.y);
+  if (b.hidden) { ctx.shadowColor = def.aura[0]; ctx.shadowBlur = def.aura[1] * (0.8 + 0.2 * Math.sin(frameCount * 0.2)); }   // 光のオーラ（蝶は金、マルバーツは赤）
   BOSS_DRAW[b.kind](b);
   ctx.restore();
+  if (b.beam && b.state === 'fight') drawBossBeam(b);
   ctx.save();
   if (b.state === 'dying') ctx.globalAlpha = 0.7;
   drawStructParts(b, b.x, b.y);
@@ -3019,13 +3518,25 @@ function drawPBullets() {
         break;
       case 'laser': {
         ctx.globalCompositeOperation = 'lighter';
-        // 色・芯の太さはレベル別（Lv1=青5px／Lv2=黄7px／Lv3=赤11px）。当たり判定は全レベル LASER_H（5px）のまま、太さは見た目だけ
+        // 色・芯の太さはレベル別（青で統一。Lv1=薄い水色4px → Lv5=濃い青13px）。当たり判定は全レベル LASER_H（5px）のまま、太さは見た目だけ
+        // 外側の広いグロー → 内側のグロー → 芯 → 中心の明るい線、の順に重ねる（「重い一撃」に見えるようグローは芯より大きく広げる）
         const L = LASER_LV[b.lv] || LASER_LV[1], hc = L.core, x0 = b.x - b.len;
-        ctx.fillStyle = L.glow; ctx.fillRect(x0, b.y - hc / 2 - 2, b.len, hc + 4);
+        ctx.fillStyle = L.glow; ctx.fillRect(x0, b.y - hc / 2 - 7, b.len, hc + 14);
+        ctx.fillStyle = L.glow; ctx.fillRect(x0, b.y - hc / 2 - 3, b.len, hc + 6);
         ctx.fillStyle = L.col;  ctx.fillRect(x0, b.y - hc / 2, b.len, hc);
-        ctx.fillStyle = '#ffffff'; ctx.fillRect(x0, b.y - Math.max(0.8, hc * 0.16), b.len, Math.max(1.6, hc * 0.32));
-        if (b.lv >= 3) drawLaserArcs(x0, b.y, b.len, hc);
+        ctx.fillStyle = '#eef7ff'; ctx.fillRect(x0, b.y - Math.max(0.6, hc * 0.12), b.len, Math.max(1.2, hc * 0.24));
         ctx.globalCompositeOperation = 'source-over';
+        break;
+      }
+      case 'homing': {   // ホーミング弾：進行方向に向けた細長い光弾＋尾
+        ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(Math.atan2(b.vy, b.vx));
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = 'rgba(90,255,170,0.30)'; ctx.fillRect(-16, -4, 22, 8);
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = '#7dffbe';
+        ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(-3, -3.5); ctx.lineTo(-6, 0); ctx.lineTo(-3, 3.5); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#eafff4'; ctx.fillRect(-2, -1.2, 7, 2.4);
+        ctx.restore();
         break;
       }
       case 'missile':
@@ -3040,19 +3551,26 @@ function drawPBullets() {
       }
     }
   }
+  drawLaserTips();
 }
+// 通常の敵弾は桃色、隠しボスの赤弾（b.red）は赤。判定は同じ（見た目だけ）
 function drawEBullets() {
   if (!ebul.length) return;
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.fillStyle = 'rgba(255,70,150,0.38)';
-  ctx.beginPath();
-  for (const b of ebul) { ctx.moveTo(b.x + 7, b.y); ctx.arc(b.x, b.y, 7, 0, TAU); }
-  ctx.fill();
-  ctx.globalCompositeOperation = 'source-over';
-  ctx.fillStyle = '#ffe2f2';
-  ctx.beginPath();
-  for (const b of ebul) { ctx.moveTo(b.x + 3, b.y); ctx.arc(b.x, b.y, 3, 0, TAU); }
-  ctx.fill();
+  for (const red of [false, true]) {
+    let any = false;
+    for (const b of ebul) if (!!b.red === red) { any = true; break; }
+    if (!any) continue;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = red ? 'rgba(255,40,30,0.45)' : 'rgba(255,70,150,0.38)';
+    ctx.beginPath();
+    for (const b of ebul) if (!!b.red === red) { ctx.moveTo(b.x + 7, b.y); ctx.arc(b.x, b.y, 7, 0, TAU); }
+    ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = red ? '#ffb4a4' : '#ffe2f2';
+    ctx.beginPath();
+    for (const b of ebul) if (!!b.red === red) { ctx.moveTo(b.x + 3, b.y); ctx.arc(b.x, b.y, 3, 0, TAU); }
+    ctx.fill();
+  }
 }
 function drawParticles() {
   ctx.globalCompositeOperation = 'lighter';
@@ -3084,32 +3602,32 @@ function outlinedText(str, x, y, color) {
   ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.strokeText(str, x, y);
   ctx.fillStyle = color; ctx.fillText(str, x, y);
 }
-// ウルトラレーザーの電気エフェクト：ビームの上下の縁から外へ伸びる稲妻状の火花（毎フレーム形が変わる。見た目だけで判定なし）
-function drawLaserArcs(x0, y, len, hc) {
-  ctx.lineWidth = 1.4; ctx.lineCap = 'round';
-  const n = 1 + (Math.random() * 2 | 0);
-  for (let k = 0; k < n; k++) {
-    const side = Math.random() < 0.5 ? -1 : 1;
-    let x = x0 + Math.random() * len, yy = y + side * hc / 2;
-    ctx.strokeStyle = Math.random() < 0.5 ? 'rgba(255,240,200,0.9)' : 'rgba(255,120,90,0.85)';
-    ctx.beginPath(); ctx.moveTo(x, yy);
-    const steps = 3 + (Math.random() * 3 | 0);
-    for (let j = 0; j < steps; j++) { x += rand(-6, 6); yy += side * rand(2, 5); ctx.lineTo(x, yy); }
-    ctx.stroke();
-    ctx.fillStyle = '#fff6e0'; ctx.fillRect(x - 1, yy - 1, 2, 2);   // 先端の火花
+// レーザーの先端の光（発射元ごとに最も先を進む区間の先端）と、撃っている間の砲口の光。見た目だけで判定なし。
+// 押し始めはビームが砲口から画面の奥へ伸びていく様子が先端の光で分かり、部位で止まっている間はそこが着弾点として光る。
+// （旧ウルトラレーザーの周囲の稲妻エフェクトは Round 5 で全レベルとも廃止）
+function drawLaserTips() {
+  const tip = [];
+  for (const b of pbul) if (b.kind === 'laser' && !b.dead && (!tip[b.src] || b.x > tip[b.src].x)) tip[b.src] = b;
+  ctx.globalCompositeOperation = 'lighter';
+  for (const b of tip) {
+    if (!b) continue;
+    const L = LASER_LV[b.lv] || LASER_LV[1], hc = L.core, x = b.x, y = b.y;
+    ctx.fillStyle = L.glow; circle(x, y, hc + 9);
+    ctx.fillStyle = L.col;   // 先へ尖った穂先
+    ctx.beginPath(); ctx.moveTo(x - 26, y - hc / 2); ctx.lineTo(x + 6 + hc * 0.8, y); ctx.lineTo(x - 26, y + hc / 2); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#eef7ff'; circle(x, y, Math.max(1.5, hc * 0.3));
   }
-  // ビームに沿って走る細い放電（芯のすぐ外側をジグザグに）
-  if (Math.random() < 0.6) {
-    const side = Math.random() < 0.5 ? -1 : 1;
-    ctx.strokeStyle = 'rgba(255,220,220,0.7)'; ctx.lineWidth = 1;
-    ctx.beginPath();
-    for (let x = x0, j = 0; x <= x0 + len; x += 10, j++) {
-      const yy = y + side * (hc / 2 + 1 + Math.random() * 4);
-      if (j === 0) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
+  if (P.alive && P.weapon === 3 && P.laser && P.lzFireT >= G.t - 1) {
+    const L = LASER_LV[P.laser], hc = L.core, f = 0.8 + 0.2 * Math.sin(G.t * 0.6);   // G.t：ポーズ中は揺らさない
+    for (let i = 0; i <= P.options; i++) {
+      const mx = laserMuzzleX(i);
+      if (mx === null) continue;
+      const my = i === 0 ? P.y : optPos(i - 1).y;
+      ctx.fillStyle = L.glow; circle(mx, my, (hc + 6) * f);
+      ctx.fillStyle = '#eef7ff'; circle(mx, my, Math.max(1.5, hc * 0.35) * f);
     }
-    ctx.stroke();
   }
-  ctx.lineCap = 'butt';   // 他の描画に持ち越さない
+  ctx.globalCompositeOperation = 'source-over';
 }
 function drawHUD() {
   ctx.textBaseline = 'top';
@@ -3144,20 +3662,26 @@ function drawHUD() {
     if (!avail) { ctx.fillStyle = active ? '#5a3a20' : 'rgba(140,155,190,0.38)'; ctx.fillRect(x + 14, gy + ch / 2, cw - 28, 1.5); }
   }
   ctx.textAlign = 'right'; ctx.font = 'bold 12px ' + FONT;
-  ctx.fillStyle = '#9fb6e8'; ctx.fillText('X:発動 C:ボム', gx - 10, gy + ch / 2 + 1);
+  ctx.fillStyle = '#9fb6e8'; ctx.fillText('X:発動 C:ボム V:切替', gx - 10, gy + ch / 2 + 1);
   // ゲージ右側：ボム所持数（常時）→ その右に盾の残り回数（展開中のみ）
   ctx.textAlign = 'left';
   const bombTxt = 'ボム ×' + P.bombs;
   ctx.fillStyle = P.bombs > 0 ? '#ffd27a' : 'rgba(160,150,120,0.6)'; ctx.fillText(bombTxt, gr + 10, gy + ch / 2 + 1);
-  // ボム表示の1段上：リザレクション（所持中は ✚、ボム満タン後は周回の進み ●○○。ボム満タン前で進みも無ければ出さない）
+  // ボム表示の1段上：リザレクション（所持中は「✚ リザレクション ×N」、ボム満タン後や進みがあるときは周回の進み ●○○ も並べる。
+  // ストックが無く、ボム満タン前で進みも無ければ出さない）。ストックは上限なしなので所持中も進みを出し続ける
   if (P.res > 0 || P.bombs >= BOMB_MAX || P.resLaps > 0) {
     ctx.font = 'bold 11px ' + FONT;
+    const prog = (P.bombs >= BOMB_MAX || P.resLaps > 0) ? '●'.repeat(P.resLaps) + '○'.repeat(RES_LAPS - P.resLaps) : '';
+    const rx = W - 6;
     if (P.res > 0) {
-      const a = 0.75 + 0.25 * Math.sin(frameCount * 0.12);
-      ctx.fillStyle = `rgba(255,156,240,${a})`; ctx.fillText('✚ リザレクション', gr + 10, gy - 9);
+      const a = 0.75 + 0.25 * Math.sin(frameCount * 0.12), s = '✚ リザレクション ×' + P.res;
+      ctx.fillStyle = `rgba(255,156,240,${a})`;
+      // 右端に収まらない長さ（個数が大きい・進みも並ぶ）は横方向だけ縮めて描く
+      ctx.fillText(s, gr + 10, gy - 9, Math.max(40, rx - (gr + 10) - (prog ? 44 : 0)));
+      if (prog) { ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(230,184,255,0.8)'; ctx.fillText(prog, rx, gy - 9); ctx.textAlign = 'left'; }
     } else {
       ctx.fillStyle = 'rgba(230,184,255,0.8)';
-      ctx.fillText('リザレクション ' + '●'.repeat(P.resLaps) + '○'.repeat(RES_LAPS - P.resLaps), gr + 10, gy - 9);
+      ctx.fillText('リザレクション ' + prog, gr + 10, gy - 9);
     }
     ctx.font = 'bold 12px ' + FONT;
   }
@@ -3185,7 +3709,10 @@ function drawHUD() {
     ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(bx - 2, by - 2, bw + 4, 10);
     ctx.fillStyle = guarded ? '#8a90a8' : '#ff5a6e'; ctx.fillRect(bx, by, bw * Math.max(0, hp / (mx || 1)), 6);   // 無敵中は灰色
     ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.font = 'bold 12px ' + FONT;
-    outlinedText(`${s.name} コア` + (s.cores.length > 1 ? `（残り ${liveCores(s)}/${s.cores.length}）` : ''), W / 2, by + 10, '#ffc4cc');
+    // 隠しボスは「HIDDEN BOSS 第N段階 ─ 名前」＋残りHP（原作の「HIDDEN BOSS 162 / 200」表示に倣う）。蝶には固有名が無いので「蝶」と表示する
+    const lbl = s === boss && s.hidden ? `${BOSSES[s.kind].label}　${Math.ceil(hp)} / ${mx}`
+                                       : `${s.name} コア` + (s.cores.length > 1 ? `（残り ${liveCores(s)}/${s.cores.length}）` : '');
+    outlinedText(lbl, W / 2, by + 10, s === boss && s.hidden ? '#ffd0d6' : '#ffc4cc');
     const st = structStatus(s);
     if (st) outlinedText(st[0], W / 2, by + 26, st[1]);
   }
@@ -3215,6 +3742,34 @@ function structStatus(s) {
   return n ? [`封印解除 ─ ${pl}：壊してコアを狙え`, '#ffe08a'] : ['封印解除・プレート全壊 ─ コアを撃て！', '#7fffd0'];
 }
 function dim(a) { ctx.fillStyle = `rgba(0,0,8,${a})`; ctx.fillRect(0, 0, W, H); }
+// 隠しボスの出現演出の文字（原作準拠）。マルバーツ：暗転して紫に光る「WARNING」「UNKNOWN SIGNAL DETECTED」「闇の気配が近づいている…」
+// （HID_WARN_T≒1.5秒）→ ボスが右から現れる間「SECRET BOSS」「静かに現れる影…」。蝶は文字の演出なし（出現時に穏やかなバナー）
+function drawHiddenOverlay() {
+  const h = G.hid, b = boss;
+  const warn = h && h.kind === 'malbarts', secret = !h && b && b.hidden && b.kind === 'malbarts' && b.state === 'enter';
+  if (!warn && !secret) return;
+  ctx.save();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const pulse = 0.45 + Math.sin(frameCount * 0.18) * 0.2;
+  if (warn) {
+    const a = Math.min(1, h.t / 16) * Math.min(1, (HID_WARN_T - h.t) / 10 + 0.3);
+    dim(0.62 * Math.min(1, h.t / 14));                       // 暗転
+    ctx.globalAlpha = clamp(a, 0, 1);
+    ctx.shadowBlur = 22; ctx.shadowColor = 'rgba(180,80,255,0.95)';
+    ctx.fillStyle = `rgba(240,180,255,${0.9 + pulse * 0.1})`;
+    ctx.font = '900 64px ' + FONT; ctx.fillText('WARNING', W / 2, 190);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(200,230,255,0.92)'; ctx.font = 'bold 22px ' + FONT; ctx.fillText('UNKNOWN SIGNAL DETECTED', W / 2, 244);
+    ctx.fillStyle = 'rgba(190,170,255,0.96)'; ctx.font = 'bold 20px ' + FONT; ctx.fillText('闇の気配が近づいている…', W / 2, 282);
+  } else {
+    ctx.globalAlpha = clamp(1 - (b.x - b.tx) / 360, 0, 1);   // ボスの出現（フェードイン）に合わせて文字も浮かぶ
+    ctx.shadowBlur = 18; ctx.shadowColor = 'rgba(0,255,255,0.8)';
+    ctx.fillStyle = 'rgba(210,255,255,0.94)'; ctx.font = '900 34px ' + FONT; ctx.fillText('SECRET BOSS', W / 2, 172);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(190,220,255,0.88)'; ctx.font = 'bold 20px ' + FONT; ctx.fillText('静かに現れる影…', W / 2, 212);
+  }
+  ctx.restore();
+}
 function drawTitle() {
   drawShip(220 + Math.sin(titleT * 0.02) * 30, 380 + Math.sin(titleT * 0.035) * 14, Math.cos(titleT * 0.035) * 0.5);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -3226,11 +3781,11 @@ function drawTitle() {
   ctx.font = 'bold 20px ' + FONT; ctx.fillStyle = '#9fc3ff'; ctx.fillText('A Z U R E   V E C T O R', W / 2, 190);
   ctx.font = '16px ' + FONT; ctx.fillStyle = '#d8e4ff';
   const lines = ['移動：矢印キー / WASD　　ショット：Z / スペース（長押しで連射）',
-                 'パワーアップ発動：X　ボム：C　ポーズ：P（ポーズ中にRでリスタート）　音のON/OFF：M',
+                 'パワーアップ発動：X　ボム：C　武器切替：V　ポーズ：P（ポーズ中にRでリセット）　音のON/OFF：M',
                  'オレンジのカプセルを取るとゲージが進む。光っている項目をXで発動！（ゲージ1周ごとにボム+1）',
-                 'コントローラー：スティック/十字キーで移動　A・Xショット　B・Y発動　LB・RBボム　START/SELECTポーズ'];
+                 'コントローラー：スティック/十字キーで移動　A・Xショット　B発動　Y武器切替　LB・RBボム　START/SELECTポーズ'];
   const showTouch = isTouchDev || touch.mode;
-  if (showTouch) lines.push('スマホ：画面をドラッグで移動（触れている間は自動連射）　右下ボタンで発動・その左でボム　右上でポーズ');
+  if (showTouch) lines.push('スマホ：ドラッグで移動（触れている間は自動連射）　右下で発動・その左でボム・ボムの上で武器切替　右上でポーズ');
   const ly0 = showTouch ? 250 : 262, lsp = showTouch ? 27 : 28;
   lines.forEach((l, i) => ctx.fillText(l, W / 2, ly0 + i * lsp));
   if (showTouch && window.innerHeight > window.innerWidth) {
@@ -3286,6 +3841,7 @@ function render() {
   drawEBullets();
   drawParticles();
   ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
+  if (G.hid || boss) drawHiddenOverlay();
   if (bombFlash > 0) {   // ボムの画面フラッシュ（白→金に退色）
     const k = bombFlash / 26;
     ctx.fillStyle = `rgba(255,${235 - 40 * (1 - k) | 0},${200 - 120 * (1 - k) | 0},${0.75 * k})`;
@@ -3299,39 +3855,37 @@ function render() {
     dim(0.55);
     ctx.font = '900 48px ' + FONT; outlinedText('ポーズ中', W / 2, H / 2 - 20, '#ffffff');
     ctx.font = 'bold 18px ' + FONT;
-    outlinedText(touchUIOn() ? '右上の ▶ ボタン / P / START で再開　／　R で最初から' : 'P / START で再開　／　R で最初から', W / 2, H / 2 + 34, '#cfe0ff');
-    // リザレクション所持中はボタンを出す。押せるのは死亡後（死亡演出中または選択待ち）だけ（生存中は灰色で案内のみ）
+    outlinedText(touchUIOn() ? '右上の ▶ ボタン / P / START で再開' : 'P / START で再開', W / 2, H / 2 + 30, '#cfe0ff');
+    // ストックがあるときは「リザレクションを使う」ボタンを出す。使えるのは生存中で、使えば何かが上がるときだけ（それ以外は灰色＋理由）
     if (P.res > 0) {
       const b = resBtnRect(), on = resReady(), pl = 0.7 + 0.3 * Math.sin(frameCount * 0.15);
       ctx.fillStyle = on ? `rgba(200,60,180,${0.45 + 0.25 * pl})` : 'rgba(60,50,80,0.6)'; ctx.fillRect(b.x, b.y, b.w, b.h);
       ctx.strokeStyle = on ? '#ffd0f6' : 'rgba(190,170,210,0.6)'; ctx.lineWidth = 2.5; ctx.strokeRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2);
-      ctx.font = '900 22px ' + FONT; outlinedText('✚ リザレクション', W / 2, b.y + 20, on ? '#ffffff' : 'rgba(210,200,225,0.7)');
+      ctx.font = '900 20px ' + FONT; outlinedText(`✚ リザレクションを使う（×${P.res}）`, W / 2, b.y + 20, on ? '#ffffff' : 'rgba(210,200,225,0.7)');
       ctx.font = 'bold 13px ' + FONT;
-      outlinedText(on ? (touchUIOn() ? 'タップ / Enter / A でフルパワー復活' : 'Enter / A でフルパワー復活') : 'ミスしたときに使えます',
-                   W / 2, b.y + 42, on ? '#ffe9fb' : 'rgba(210,200,225,0.7)');
-      // 再開したときの動き：選択待ちなら通常復活、死亡演出中なら演出の続きへ（その後の選択待ちでもう一度選べる）
-      if (on) {
-        ctx.font = 'bold 14px ' + FONT;
-        outlinedText(P.resWait ? '再開を選ぶと通常どおり復活（装備はリセット・リザレクションは残る）'
-                               : '再開するとミスの続きへ（このあともポーズ画面で選べます）', W / 2, b.y + b.h + 22, '#cfe0ff');
-      }
+      const sub = on ? (touchUIOn() ? 'タップ / Enter / A で全パワーアップを Lv1 以上に' : 'Enter / A で全パワーアップを Lv1 以上に')
+                     : !P.alive ? '復活してから使えます' : 'すべて1段階以上・シールド展開中（使う必要なし）';
+      outlinedText(sub, W / 2, b.y + 42, on ? '#ffe9fb' : 'rgba(210,200,225,0.7)');
     }
-  } else if (state === 'play' && P.resWait) {
-    // リザレクション所持中のミス：ゲームを止めてポーズ画面を開くよう案内する
-    dim(0.35);
-    ctx.font = '900 36px ' + FONT; outlinedText('ミス！', W / 2, H / 2 - 30, '#ff9cf0');
-    ctx.font = 'bold 18px ' + FONT;
-    outlinedText(touchUIOn() ? '右上のポーズボタン / P / START でポーズ画面へ' : 'P / START でポーズ画面へ', W / 2, H / 2 + 14, '#ffffff');
-    ctx.font = 'bold 15px ' + FONT;
-    outlinedText('ポーズ画面で「リザレクション」を選ぶとフルパワーで復活できます', W / 2, H / 2 + 42, '#ffd0f6');
+    // リセット（タイトル画面へ戻る）。ストックの有無に関係なく常に出す
+    {
+      const b = resetBtnRect();
+      ctx.fillStyle = 'rgba(70,24,36,0.72)'; ctx.fillRect(b.x, b.y, b.w, b.h);
+      ctx.strokeStyle = '#ff9aa8'; ctx.lineWidth = 2; ctx.strokeRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2);
+      ctx.font = '900 18px ' + FONT; outlinedText('リセット', W / 2, b.y + 17, '#ffffff');
+      ctx.font = 'bold 12px ' + FONT;
+      outlinedText(touchUIOn() ? 'タップ / R / LB・RB でタイトルへ' : 'R / LB・RB でタイトルへ', W / 2, b.y + 35, '#ffd6dc');
+    }
   } else if (state === 'gameover') {
     dim(Math.min(0.6, stateT / 60));
     ctx.font = '900 60px ' + FONT; outlinedText('ゲームオーバー', W / 2, H / 2 - 50, '#ff5a6e');
     ctx.font = 'bold 22px ' + FONT; outlinedText(`スコア ${pad(G.score, 8)}　STAGE ${G.stage}　第${G.loop}周`, W / 2, H / 2 + 14, '#ffffff');
     if (G.score > G.hiAtStart) outlinedText('ハイスコア更新！', W / 2, H / 2 + 46, '#ffd27a');   // 開始時のハイスコアを超えた時だけ（同点は出さない）
     if ((stateT >> 5) & 1) { ctx.font = 'bold 20px ' + FONT; outlinedText(touch.mode || isTouchDev ? 'タップ / R キー / A ボタンでリスタート' : 'R キー / A ボタンでリスタート', W / 2, H / 2 + 92, '#cfe0ff'); }
+  } else if (state === 'clear' && G.final && endingImg.st === 'ok' && endingImg.el) {
+    drawEndingWithImage();   // キービジュアル（ending.jpg）が読めているとき
   } else if (state === 'clear' && G.final) {
-    // エンディング（8ステージ制覇）
+    // エンディング（8ステージ制覇）。画像が無い／読み込み失敗のときは従来の花火エンディング
     dim(Math.min(0.62, stateT / 60));
     drawFireworks();
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -3350,8 +3904,9 @@ function render() {
     outlinedText(`最終スコア ${pad(G.score, 8)}`, W / 2, H / 2 + 62, '#ffffff');
     ctx.font = 'bold 18px ' + FONT;
     outlinedText(`ハイスコア ${pad(Math.max(hiScore, G.score), 8)}　残機 ${Math.max(0, G.lives)}`, W / 2, H / 2 + 96, '#ffd27a');
+    if (G.hidClear) outlinedText('隠しボス「蝶」と「マルバーツ」も撃破！', W / 2, H / 2 + 120, '#ff9aa8');
     if (stateT > 150 && ((stateT >> 5) & 1)) {
-      outlinedText(`${touch.mode || isTouchDev ? 'タップ / ' : ''}Z / Enter / A ボタンで第${G.loop + 1}周へ（ステージ1から・難易度アップ）`, W / 2, H / 2 + 140, '#cfe0ff');
+      outlinedText(`${touch.mode || isTouchDev ? 'タップ / ' : ''}Z / Enter / A ボタンで第${G.loop + 1}周へ（ステージ1から・難易度アップ）`, W / 2, H / 2 + 148, '#cfe0ff');
     }
   } else if (state === 'clear') {
     dim(Math.min(0.55, stateT / 60));
@@ -3368,6 +3923,46 @@ function render() {
     }
   }
   drawTouchUI();
+}
+// エンディング（キービジュアル版）：ending.jpg を全体が収まる大きさで中央に出し（読み込めた時点から約1秒でフェードイン）、
+// 上に「クリアおめでとう！」、下にスコアなどを重ねる（文字が読めるよう上下に暗い帯を敷く）。画像表示中は花火は止める（絵の邪魔になるため）。
+// Enter / A / タップで次の周回へ進む操作（update の clear 処理）は花火版と同じ
+function drawEndingWithImage() {
+  const im = endingImg.el, iw = im.naturalWidth, ih = im.naturalHeight;
+  dim(Math.min(0.92, stateT / 40));
+  if (iw > 0 && ih > 0) {
+    const s = Math.min(W / iw, H / ih), dw = iw * s, dh = ih * s;
+    ctx.globalAlpha = clamp(endImgA, 0, 1);
+    ctx.drawImage(im, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    ctx.globalAlpha = 1;
+  }
+  const sc = ctx.createLinearGradient(0, 0, 0, 160);          // 上の帯（見出し用）
+  sc.addColorStop(0, 'rgba(0,0,10,0.78)'); sc.addColorStop(1, 'rgba(0,0,10,0)');
+  ctx.fillStyle = sc; ctx.fillRect(0, 0, W, 160);
+  const sb = ctx.createLinearGradient(0, H - 215, 0, H);       // 下の帯（スコア用）
+  sb.addColorStop(0, 'rgba(0,0,10,0)'); sb.addColorStop(0.45, 'rgba(0,0,10,0.72)'); sb.addColorStop(1, 'rgba(0,0,10,0.85)');
+  ctx.fillStyle = sb; ctx.fillRect(0, H - 215, W, 215);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const g = ctx.createLinearGradient(0, 36, 0, 92);
+  g.addColorStop(0, '#fff6d8'); g.addColorStop(0.5, '#ffd27a'); g.addColorStop(1, '#ff9a5a');
+  ctx.font = '900 58px ' + FONT;
+  ctx.lineWidth = 7; ctx.strokeStyle = 'rgba(0,0,0,0.75)'; ctx.strokeText('クリアおめでとう！', W / 2, 62);
+  ctx.fillStyle = g; ctx.fillText('クリアおめでとう！', W / 2, 62);
+  ctx.font = 'bold 19px ' + FONT;
+  outlinedText(`全8ステージ制覇 ─ 蒼穹ベクター隊、第${G.loop}周 任務完了 ─ CONGRATULATIONS`, W / 2, 112, '#cfe0ff');
+  if (G.hidClear) outlinedText('隠しボス「蝶」と「マルバーツ」も撃破！', W / 2, 138, '#ff9aa8');
+  ctx.font = 'bold 18px ' + FONT;
+  outlinedText(`${G.lastBoss}は沈黙し、銀河に静けさが戻った。`, W / 2, H - 176, '#ffffff');
+  ctx.font = 'bold 16px ' + FONT;
+  outlinedText(`ステージ・残機ボーナス +${G.bonus}　全ステージ制覇ボーナス +${G.allBonus}`, W / 2, H - 148, '#ffe3a8');
+  ctx.font = '900 30px ' + FONT;
+  outlinedText(`最終スコア ${pad(G.score, 8)}`, W / 2, H - 112, '#ffffff');
+  ctx.font = 'bold 17px ' + FONT;
+  outlinedText(`ハイスコア ${pad(Math.max(hiScore, G.score), 8)}　残機 ${Math.max(0, G.lives)}`, W / 2, H - 78, '#ffd27a');
+  if (stateT > 150 && ((stateT >> 5) & 1)) {
+    ctx.font = 'bold 18px ' + FONT;
+    outlinedText(`${touch.mode || isTouchDev ? 'タップ / ' : ''}Z / Enter / A ボタンで第${G.loop + 1}周へ（ステージ1から・難易度アップ）`, W / 2, H - 40, '#cfe0ff');
+  }
 }
 // タッチ用ボタン（プレイ中かつタッチ操作中だけ表示。指でドラッグ中はキー／パッドに触れても出し続ける）
 function drawTouchUI() {
@@ -3408,6 +4003,15 @@ function drawTouchUI() {
   ctx.fillStyle = has ? '#fff4d8' : 'rgba(200,215,255,0.75)';
   ctx.font = `bold ${Math.round(bm.r * 0.4)}px ${FONT}`; ctx.fillText('ボム', bm.x, bm.y - bm.r * 0.2);
   ctx.font = `bold ${Math.round(bm.r * 0.36)}px ${FONT}`; ctx.fillText('×' + P.bombs, bm.x, bm.y + bm.r * 0.36);
+  // ボムの上：武器切替（ダブル⇔レーザー）。切り替えられるときは切替先の武器名＋「へ切替」、できないときは装備中の武器名を薄く出す
+  const sw = L.swap, to = P.alive ? switchTarget() : 0, can = !!to && to !== P.weapon;
+  const WNAME = { 0: '通常弾', 2: 'ダブル', 3: 'レーザー' };
+  ctx.fillStyle = can ? 'rgba(90,170,255,0.42)' : 'rgba(8,16,44,0.5)';
+  ctx.beginPath(); ctx.arc(sw.x, sw.y, sw.r, 0, TAU); ctx.fill();
+  ctx.strokeStyle = can ? '#bfe8ff' : 'rgba(150,190,255,0.6)'; ctx.lineWidth = 2.5; ctx.stroke();
+  ctx.fillStyle = can ? '#eef7ff' : 'rgba(200,215,255,0.75)';
+  ctx.font = `bold ${Math.round(sw.r * 0.34)}px ${FONT}`; ctx.fillText(WNAME[can ? to : P.weapon] || '', sw.x, sw.y - sw.r * 0.2);
+  ctx.font = `bold ${Math.round(sw.r * 0.3)}px ${FONT}`; ctx.fillText(can ? 'へ切替' : '装備中', sw.x, sw.y + sw.r * 0.36);
   ctx.restore();
 }
 
@@ -3430,7 +4034,8 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 
-// 今狙うべき部位（画面座標）。動作確認用：装置 → 装甲板 → ダメージの通るコア → 残っているコア の順
+// 今狙うべき部位（画面座標）。装置 → 装甲板 → ダメージの通るコア → 残っているコア の順。
+// 動作確認用の読み取り口のほか、ホーミング弾の追尾先（homingTarget）にも使う
 function weakPoint() {
   const s = boss && (boss.state === 'fight' || boss.state === 'enter') ? boss : (fort && fort.state === 'alive' ? fort : null);
   if (!s) return null;
