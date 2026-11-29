@@ -491,6 +491,7 @@ if (hasGamepadAPI) {
 let AC = null, master = null, muteBus = null, noiseBuf = null, muted = false;
 const sfxLast = {};
 let lastLaserSfx = -99;
+let lastBhitSfx = -99;   // Round 9：ブラスター命中音の間引き用
 function initAudio() {
   if (!AC) {
     const C = window.AudioContext || window.webkitAudioContext;
@@ -547,6 +548,17 @@ function sfx(n) {
   try {
     switch (n) {
       case 'shot': tone('square', 1100, 520, 0.05, 0.03); break;
+      case 'bshot': {   // Round 9：ブラスター発射音（低音の芯＋明るい抜け。ピッチを少しばらつかせる）
+        const v = 1 + (Math.random() - 0.5) * 0.14;
+        tone('sine', 340 * v, 80, 0.09, 0.055);
+        tone('square', 1250 * v, 420, 0.055, 0.028);
+        break;
+      }
+      case 'bhit':   // Round 9：ブラスター命中・爆発音（ドンッ＋キラッ）。同時多発命中での発音爆発を防ぐため間引く
+        if (frameCount - lastBhitSfx < 3) return;
+        lastBhitSfx = frameCount;
+        noise(0.16, 0.16, 3400); tone('sine', 200, 46, 0.15, 0.15); tone('triangle', 2300, 3400, 0.07, 0.022, 0.01);
+        break;
       case 'laser':
         if (frameCount - lastLaserSfx < 8) return;
         lastLaserSfx = frameCount; tone('sawtooth', 1700, 1000, 0.07, 0.022); break;
@@ -912,7 +924,7 @@ function saveHi() {
 }
 
 let G = null, P = null;
-const enemies = [], ebul = [], pbul = [], caps = [], parts = [], rings = [], texts = [], fireworks = [];
+const enemies = [], ebul = [], pbul = [], caps = [], parts = [], rings = [], flashes = [], texts = [], fireworks = [];   // flashes：Round 9 ブラスター命中の閃光（見た目のみ）
 let groups = {}, groupSeq = 0;
 let fort = null, boss = null, banner = null, shake = 0;
 let bombFlash = 0;                 // ボム発動時の画面フラッシュ（残りフレーム）
@@ -958,7 +970,7 @@ function newGame() {
         // hid：隠しボスの出現演出中の状態 { kind, t }（演出中以外は null）／hidClear：隠しボス（マルバーツ）まで倒したクリアか
         resUsed: false, hid: null, hidClear: false };
   P = makePlayer();
-  parts.length = 0; rings.length = 0; texts.length = 0; fireworks.length = 0; bombFlash = 0;
+  parts.length = 0; rings.length = 0; flashes.length = 0; texts.length = 0; fireworks.length = 0; bombFlash = 0;
   startStage();
   state = 'play'; paused = false;
   // BGM はスタート操作以降に解禁し、リスタートのたびに頭から流す
@@ -1181,6 +1193,22 @@ function explode(x, y, size) {
   if (parts.length > 800) parts.splice(0, parts.length - 800);
   sfx(size >= 2 ? 'boom' : 'pop');
   if (size >= 3) shake = Math.max(shake, 6 * k);
+}
+// Round 9：ブラスター弾の命中専用爆発（見た目と音だけ。範囲ダメージなし）。閃光＋金〜橙の火花＋2重リング
+const BLAST_COLORS = ['#ffffff', '#fff6c8', '#ffd166', '#ffb03a', '#ff8a3d'];
+function explodeBlast(x, y) {
+  flashes.push({ x, y, r: 15, life: 7, max: 7, dead: false });
+  if (flashes.length > 24) flashes.splice(0, flashes.length - 24);
+  for (let i = 0; i < 26; i++) {
+    const a = Math.random() * TAU, sp = rand(0.6, 4.6), life = rand(16, 34);
+    parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life, max: life,
+                 c: BLAST_COLORS[(Math.random() * BLAST_COLORS.length) | 0], s: rand(1.8, 4.2), dead: false });
+  }
+  if (parts.length > 800) parts.splice(0, parts.length - 800);
+  rings.push({ x, y, r: 4, vr: 3.4, life: 16, max: 16, dead: false });
+  rings.push({ x, y, r: 2, vr: 2.0, life: 22, max: 22, dead: false });
+  if (rings.length > 48) rings.splice(0, rings.length - 48);
+  sfx('bhit');
 }
 function spark(x, y, c) {
   for (let i = 0; i < 4; i++) {
@@ -1569,7 +1597,7 @@ function fireWeapons() {
       if (dbl >= 3 && homingReady(i, -1)) { pbul.push(makeHoming(s, i, -1)); markHoming(i, -1); }   // Lv3：上ホーミング（左上へ打ち出し）
       if (dbl >= 4 && homingReady(i, 1)) { pbul.push(makeHoming(s, i, 1)); markHoming(i, 1); }      // Lv4：下ホーミング（左下へ打ち出し）
     });
-    P.shotCd = SHOT_CD; sfx('shot');
+    P.shotCd = SHOT_CD; sfx(dbl >= DOUBLE_LV_MAX ? 'bshot' : 'shot');   // Round 9：Lv5 は専用の発射音
   }
   if (P.missile && P.missileCd <= 0) {
     let f = false;
@@ -1656,9 +1684,9 @@ function updatePBullets() {
     if (b.kind !== 'missile' && b.kind !== 'umis' && (b.y > groundY(b.x) || b.y < ceilY(b.x))) { b.dead = true; spark(b.x, b.y); continue; }
     if (b.kind === 'laser') { laserStep(b); continue; }
     hitEnemies(b);
-    if (b.dead) { if (b.blast) explode(b.x, b.y, 1); continue; }   // ブラスター弾：命中位置に小爆発（見た目と音だけ。範囲ダメージなし）
-    if (fort && fort.state === 'alive' && hitStruct(fort, b)) { b.dead = true; if (b.blast) explode(b.x, b.y, 1); continue; }
-    if (boss && bossHittable() && hitStruct(boss, b)) { b.dead = true; if (b.blast) explode(b.x, b.y, 1); continue; }
+    if (b.dead) { if (b.blast) explodeBlast(b.x, b.y); continue; }   // ブラスター弾：命中位置に専用爆発（Round 9。見た目と音だけ。範囲ダメージなし）
+    if (fort && fort.state === 'alive' && hitStruct(fort, b)) { b.dead = true; if (b.blast) explodeBlast(b.x, b.y); continue; }
+    if (boss && bossHittable() && hitStruct(boss, b)) { b.dead = true; if (b.blast) explodeBlast(b.x, b.y); continue; }
   }
   compact(pbul);
 }
@@ -2751,14 +2779,11 @@ function updateCaps() {
       const dx = c.x - P.x, dy = c.y - P.y;
       if (dx * dx + dy * dy < 22 * 22) {
         c.dead = true;
-        // 最大済みの枠は飛ばして次の選べる枠へ進む。末尾から先頭へ回るたびに1周（ラップ）。全枠が選べなければ無選択（-1）
-        let g = P.gauge, laps = 0;
-        for (let step = 0; step < PW_LABELS.length; step++) {
-          g++;
-          if (g >= PW_LABELS.length) { g -= PW_LABELS.length; laps++; }
-          if (canActivate(g)) break;
-        }
-        P.gauge = canActivate(g) ? g : -1;
+        // ハイライトは全枠を1つずつ進む（最大済みの枠にも止まる＝カウントされる。発動できるかは activatePower 側の canActivate 判定に任せる）。
+        // 末尾から先頭へ回るたびに1周（ラップ）
+        let g = P.gauge + 1, laps = 0;
+        if (g >= PW_LABELS.length) { g -= PW_LABELS.length; laps = 1; }
+        P.gauge = g;
         for (let i = 0; i < laps; i++) onGaugeLap();
         addScore(100);
         sfx('cap');
@@ -2885,6 +2910,8 @@ function updateParticles() {
   compact(parts);
   for (const r of rings) { r.r += r.vr; if (--r.life <= 0) r.dead = true; }
   compact(rings);
+  for (const f of flashes) { f.r += 1.2; if (--f.life <= 0) f.dead = true; }   // Round 9：ブラスター閃光
+  compact(flashes);
   for (const t of texts) { t.y -= 0.5; if (--t.t <= 0) t.dead = true; }
   compact(texts);
 }
@@ -3627,6 +3654,17 @@ function drawPBullets() {
   for (const b of pbul) {
     switch (b.kind) {
       case 'shot':
+        if (b.blast) {   // Round 9：ブラスター弾は金〜橙のエネルギー弾（加算合成＋後方の残光＋弱い明滅）。判定は変えない
+          const fl = 0.85 + 0.15 * Math.sin(G.t * 0.9 + b.x * 0.05);
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.fillStyle = 'rgba(255,160,30,0.10)'; ctx.fillRect(b.x - 34, b.y - 2.5, 14, 5);   // 残光（遠）
+          ctx.fillStyle = 'rgba(255,160,30,0.20)'; ctx.fillRect(b.x - 24, b.y - 3.5, 14, 7);   // 残光（近）
+          ctx.fillStyle = 'rgba(255,160,30,' + (0.35 * fl).toFixed(3) + ')'; ctx.fillRect(b.x - 15, b.y - 6, 26, 12);   // 外側グロー
+          ctx.fillStyle = '#ffab2e'; ctx.fillRect(b.x - 11, b.y - 3.25, 18, 6.5);   // 中層
+          ctx.fillStyle = '#fffdf4'; ctx.fillRect(b.x - 8, b.y - 1.5, 12, 3);   // 白い芯
+          ctx.globalCompositeOperation = 'source-over';
+          break;
+        }
         ctx.fillStyle = 'rgba(80,200,255,0.35)'; ctx.fillRect(b.x - 11, b.y - 4, 18, 8);
         ctx.fillStyle = '#d8f8ff'; ctx.fillRect(b.x - 8, b.y - 2, 14, 4);
         break;
@@ -3690,6 +3728,11 @@ function drawParticles() {
   for (const r of rings) {
     ctx.globalAlpha = r.life / r.max * 0.7;
     ctx.strokeStyle = '#ffd9a0'; ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, TAU); ctx.stroke();
+  }
+  for (const f of flashes) {   // Round 9：ブラスター命中の閃光（二重の円）
+    ctx.globalAlpha = Math.pow(f.life / f.max, 1.5) * 0.85;
+    ctx.fillStyle = '#ffedb8'; circle(f.x, f.y, f.r);
+    ctx.fillStyle = '#ffffff'; circle(f.x, f.y, f.r * 0.55);
   }
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
