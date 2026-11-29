@@ -940,7 +940,7 @@ function makePlayer() {
               bombs: 0, bombInv: 0, weapon: 0, res: 0, resLaps: 0 };
   // res：リザレクションのストック数（上限なし。ボムと同じく死亡・ステージ・周回をまたいで持ち越し、新しいゲームで0）。
   // ポーズ画面から好きなときに使う消費アイテム（useResurrection）。resLaps：ボム満タン後の周回数（0〜2）
-  // double/laser：レベル（0=未装備〜ダブル4／レーザー5。持ち替えても両方保持）。weapon：有効な武器（0=通常弾のみ／2=ダブル／3=レーザー。ゲージ番号と同じ）。shieldF／shieldB：前ガード・後ろガードの残り枚数（各0〜5・合計10まで。shieldFlashF／B はブロック時にその側だけ光らせる残りフレーム）。bombs：ボム所持数（死亡しても持ち越す）。bombInv：ボム無敵の残り（表示の区別用）
+  // double/laser：レベル（0=未装備〜ダブル5／レーザー5。持ち替えても両方保持）。weapon：有効な武器（0=通常弾のみ／2=ダブル／3=レーザー。ゲージ番号と同じ）。shieldF／shieldB：前ガード・後ろガードの残り枚数（各0〜5・合計10まで。shieldFlashF／B はブロック時にその側だけ光らせる残りフレーム）。bombs：ボム所持数（死亡しても持ち越す）。bombInv：ボム無敵の残り（表示の区別用）
   resetTrail(p);
   return p;
 }
@@ -1222,7 +1222,7 @@ function canActivate(i) {
     case 2: return P.weapon !== 2 || P.double < DOUBLE_LV_MAX;   // 他の武器からの持ち替えは上限到達済みでも可（切り替えのみ）
     case 3: return P.weapon !== 3 || P.laser < LASER_LV_MAX;
     case 4: return P.options < OPTION_MAX;
-    case 5: return true;                  // シールドは上限（各側5・合計10）に達していても選べる（その場合は取得しても変化なし）
+    case 5: return shieldTotal() < SHIELD_TOTAL_MAX;   // シールドは合計が上限（各側5・合計10）に達していたら選べない
   }
   return false;
 }
@@ -1251,7 +1251,7 @@ function activatePower() {
   switch (P.gauge) {
     case 0: P.speedLv++; break;
     case 1: P.missile++; break;                        // P.missile はレベル（0=未装備／1／2=上限）
-    // ダブル（0〜4）・レーザー（0〜5）はレベル。同時に有効なのは最後に選んだ方（P.weapon）だけだが、レベルは両方保持する。
+    // ダブル（0〜5）・レーザー（0〜5）はレベル。同時に有効なのは最後に選んだ方（P.weapon）だけだが、レベルは両方保持する。
     // 有効でない武器を選んだときは、すでにレベルがあれば切り替えのみ（レベルは上げない）。未取得なら Lv1 で有効にする
     case 2: if (P.weapon === 2 || P.double === 0) P.double++; P.weapon = 2; break;
     case 3: if (P.weapon === 3 || P.laser === 0) P.laser++; P.weapon = 3; break;
@@ -1455,8 +1455,8 @@ function updatePlayer() {
 // ---- 武器バランス ----
 const SHOT_CD = 14;         // 通常弾（＋ダブルの斜め弾・ホーミング）の発射間隔（フレーム。全レベル共通）。押し続けている限り、この間隔で撃ち続ける
 // （旧ダブル Lv3 の連射短縮 SHOT_CD_FAST=9 は Round 5 で廃止）
-const DOUBLE_LV_MAX = 4;    // ダブル：正面弾は常時。Lv1=＋斜め上／Lv2=＋斜め下／Lv3=＋上ホーミング／Lv4=＋下ホーミング
-const DOUBLE_NAMES = ['', 'ダブル装備！', 'トリプル装備！', 'ホーミング（上）装備！', 'ホーミング（下）装備！'];
+const DOUBLE_LV_MAX = 5;    // ダブル：正面弾は常時。Lv1=＋斜め上／Lv2=＋斜め下／Lv3=＋上ホーミング／Lv4=＋下ホーミング／Lv5=ブラスター（前方弾のみ、命中時に小爆発してダメージ2倍）
+const DOUBLE_NAMES = ['', 'ダブル装備！', 'トリプル装備！', 'ホーミング（上）装備！', 'ホーミング（下）装備！', 'ブラスター装備！'];
 // ホーミング弾（ダブル Lv3=上・Lv4=下）：斜め後方（上＝左上／下＝左下、速さは HOMING_V のまま）に打ち出し、HOMING_LAUNCH フレームはその向きに直進、
 // その後は追尾先へ旋回しながら追尾する。追尾先は弾より後方（x が小さい側）の目標を優先し、後方に無いときだけ最寄りの目標（前方の敵・weakPoint）。
 // 前方にしか敵がいないときは、旋回上限 HOMING_TURN のため大きな弧を描いてゆっくり前方へ向き直る（急旋回しない）。
@@ -1562,7 +1562,8 @@ function fireWeapons() {
     // 同時存在数の上限は設けない（以前は発射元ごとに通常弾3発・ダブル2発までで、画面端に消えるまで次が出ず途切れていた）。ホーミングだけは方向ごとに同時1発＋発射から HOMING_CD（28F）のクールダウン
     const dbl = P.weapon === 2 ? P.double : 0;   // 保持しているだけ（レーザー有効中・未選択）のダブルLvは発射に使わない
     srcs.forEach((s, i) => {
-      pbul.push({ kind: 'shot', x: s[0], y: s[1], vx: 13, vy: 0, src: i, dmg: srcDmg(1, i), dead: false });
+      if (dbl >= DOUBLE_LV_MAX) pbul.push({ kind: 'shot', x: s[0], y: s[1], vx: 13, vy: 0, src: i, dmg: srcDmg(2, i), blast: true, dead: false });   // Lv5 ブラスター：前方弾のみ威力2倍＋命中時に小爆発
+      else pbul.push({ kind: 'shot', x: s[0], y: s[1], vx: 13, vy: 0, src: i, dmg: srcDmg(1, i), dead: false });
       if (dbl >= 1) pbul.push({ kind: 'dbl', x: s[0] - 4, y: s[1] - 3, vx: 9.2, vy: -9.2, src: i, dmg: srcDmg(1, i), dead: false });
       if (dbl >= 2) pbul.push({ kind: 'dbl', x: s[0] - 4, y: s[1] + 3, vx: 9.2, vy: 9.2, src: i, dmg: srcDmg(1, i), dead: false });   // トリプル：斜め下
       if (dbl >= 3 && homingReady(i, -1)) { pbul.push(makeHoming(s, i, -1)); markHoming(i, -1); }   // Lv3：上ホーミング（左上へ打ち出し）
@@ -1655,9 +1656,9 @@ function updatePBullets() {
     if (b.kind !== 'missile' && b.kind !== 'umis' && (b.y > groundY(b.x) || b.y < ceilY(b.x))) { b.dead = true; spark(b.x, b.y); continue; }
     if (b.kind === 'laser') { laserStep(b); continue; }
     hitEnemies(b);
-    if (b.dead) continue;
-    if (fort && fort.state === 'alive' && hitStruct(fort, b)) { b.dead = true; continue; }
-    if (boss && bossHittable() && hitStruct(boss, b)) { b.dead = true; continue; }
+    if (b.dead) { if (b.blast) explode(b.x, b.y, 1); continue; }   // ブラスター弾：命中位置に小爆発（見た目と音だけ。範囲ダメージなし）
+    if (fort && fort.state === 'alive' && hitStruct(fort, b)) { b.dead = true; if (b.blast) explode(b.x, b.y, 1); continue; }
+    if (boss && bossHittable() && hitStruct(boss, b)) { b.dead = true; if (b.blast) explode(b.x, b.y, 1); continue; }
   }
   compact(pbul);
 }
@@ -2750,9 +2751,15 @@ function updateCaps() {
       const dx = c.x - P.x, dy = c.y - P.y;
       if (dx * dx + dy * dy < 22 * 22) {
         c.dead = true;
-        const lap = P.gauge === PW_LABELS.length - 1;   // シールド→スピードへ移る＝ゲージが1周
-        P.gauge = (P.gauge + 1) % PW_LABELS.length;
-        if (lap) onGaugeLap();
+        // 最大済みの枠は飛ばして次の選べる枠へ進む。末尾から先頭へ回るたびに1周（ラップ）。全枠が選べなければ無選択（-1）
+        let g = P.gauge, laps = 0;
+        for (let step = 0; step < PW_LABELS.length; step++) {
+          g++;
+          if (g >= PW_LABELS.length) { g -= PW_LABELS.length; laps++; }
+          if (canActivate(g)) break;
+        }
+        P.gauge = canActivate(g) ? g : -1;
+        for (let i = 0; i < laps; i++) onGaugeLap();
         addScore(100);
         sfx('cap');
       }
