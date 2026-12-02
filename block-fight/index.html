@@ -30,9 +30,9 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none
 <small>（テンキーが無い場合の2P代替：, 攻撃　. カウンター　/ ガード　; 必殺技）</small>
 <h3 style="margin-top:10px">技の説明</h3>
 <b>攻撃</b>：通常攻撃。空振りやガードされると大きな隙ができる。連打は危険。<br>
-<b>カウンター</b>：短い間だけ構える。その間に攻撃（飛び道具も）を受けると無効化して反撃。何も来ないと大きな隙。必殺技には効かない。<br>
-<b>ガード</b>：押している間、攻撃を完全に防ぐ（ダメージ0）。動けない。ガードへの攻撃で相手の必殺ゲージがたまる。<br>
-<b>必殺技</b>：ゲージ満タンで発動。ガード不能・大ダメージ。空振りすると全行動中で最大の隙。ただし、ガードを押してから6フレーム以内に当たれば「ジャストガード」で防げる（ダメージ0）。<br>
+<b>カウンター</b>：短い間だけ構える。その間に攻撃（飛び道具も）を受けると無効化して反撃。何も来ないと大きな隙。必殺技には効かない。相手の方向を押しながらカウンターで投げ。ガード中の相手を掴めるが、発生が遅く、攻撃やカウンターで返される。<br>
+<b>ガード</b>：押している間、攻撃を完全に防ぐ（ダメージ0）。動けない。ガードを続けると自分の必殺ゲージが少しずつたまる。攻撃をガードさせても相手はあまりたまらない。<br>
+<b>必殺技</b>：ゲージ満タンで発動。ガード不能・大ダメージ。空振りすると全行動中で最大の隙。ただし、ガードを押してから12フレーム以内に当たれば「ジャストガード」で防げる（ダメージ0）。<br>
 <b>超必殺技</b>：HPが残り少ない(25%以下)と必殺技が超必殺技に変化（ダメージ増・ガード不能。ジャストガードは可能）。<br>
 <div style="text-align:center"><button id="helpClose">とじる</button></div>
 </div></div>
@@ -76,7 +76,7 @@ muteBtn.addEventListener('click',()=>{initAudio();muted=!muted;muteBtn.textConte
 /* ---------- data ---------- */
 // attack: s=発生, d=持続, rec=ヒット時の硬直, recW=空振り硬直, recG=ガードされた時の硬直
 // special: rec=ヒット時, recW=空振り(全行動中最大)
-const CWIN=15,CFAIL=42,CSTRIKE=20,SPMISS=70,SUPMISS=84,CUT=54,GAIN_GUARD=16,GAIN_HIT=8,GAIN_CTR=10,GAIN_JG=10;
+const CWIN=15,CFAIL=42,CSTRIKE=20,SPMISS=70,SUPMISS=84,CUT=54,GAIN_GUARD=2,GAIN_HIT=8,GAIN_CTR=10,GAIN_JG=10;
 const CHARS=[
 {key:'steve',name:'スティーブ',type:'バランス型',hp:100,spd:3.4,weapon:true,counterDmg:16,
  pal:{skin:'#e0ac82',hair:'#4a2f1a',shirt:'#3fa7e0',pants:'#2a2f78',shoe:'#555',arm:'#e0ac82'},
@@ -100,18 +100,19 @@ const CHARS=[
   super:{s:30,d:6,rec:20,recW:SUPMISS,dmg:55,kb:20,hst:44,hs:24,charge:true,selfBoom:true,range:130,ay:120,ah:140}}},
 {key:'enderman',name:'エンダーマン',type:'瞬間移動型',hp:95,spd:4.3,weapon:false,counterDmg:18,
  pal:{skin:'#17171f',hair:'#17171f',shirt:'#101016',pants:'#0c0c12',shoe:'#000000',arm:'#17171f'},
- moves:{attack:{s:6,d:4,rec:9,recW:16,recG:24,dmg:10,kb:4,range:80,hst:18,gst:10,hs:5},
+ moves:{attack:{s:10,d:4,rec:9,recW:16,recG:24,dmg:10,kb:4,range:64,hst:18,gst:10,hs:5},
   special:{s:14,d:5,rec:18,recW:SPMISS,dmg:24,kb:10,range:64,hst:32,hs:12,tp:10,reach:2000},
   super:{s:12,d:4,rec:22,recW:SUPMISS,dmg:16,kb:8,range:64,hst:26,hs:10,windows:[12,32,52],tps:[8,28,48],reach:2000}}}
 ];
+const THROW_M={s:12,d:3,rec:8,recW:22,recG:22,dmg:18,kb:14,hst:24,hs:6,range:26,throw:true}; // 投げ
 const atkEnd=m=>m.windows?m.windows[m.windows.length-1]+m.d:m.s+m.d;
 const isSp=t=>t==='special'||t==='super';
 const isPinch=p=>p.hp>0&&p.hp<=p.maxHp*.25;
 function charIdx(c){if(typeof c==='number')return clamp(c|0,0,CHARS.length-1);const i=CHARS.findIndex(x=>x.key===c||x.name===c);return i<0?0:i}
 const DIFFS={
- easy:{jg:.15,pre:.12,react:26,guard:.3,counter:.1,punish:.4,atk:.25,sp:.4,read:.3,err:5,tick:10,label:'やさしい'},
- normal:{jg:.35,pre:.3,react:14,guard:.4,counter:.25,punish:.7,atk:.4,sp:.7,read:.65,err:3,tick:7,label:'ふつう'},
- hard:{jg:.6,pre:.55,react:7,guard:.45,counter:.4,punish:.95,atk:.55,sp:1,read:.95,err:1,tick:5,label:'つよい'}};
+ easy:{jg:.05,pre:.04,react:34,guard:.25,counter:.06,punish:.4,atk:.2,sp:.3,read:.2,err:5,tick:12,throw:.15,label:'やさしい'},
+ normal:{jg:.25,pre:.2,react:18,throw:.4,guard:.4,counter:.25,punish:.7,atk:.4,sp:.7,read:.65,err:3,tick:7,label:'ふつう'},
+ hard:{jg:.45,pre:.4,react:9,throw:.65,guard:.45,counter:.4,punish:.95,atk:.55,sp:1,read:.95,err:1,tick:5,label:'つよい'}};
 function diffKey(d){if(DIFFS[d])return d;for(const k in DIFFS)if(DIFFS[k].label===d)return k;return 'normal'}
 
 /* ---------- background (pre-rendered, fixed seed) ---------- */
@@ -141,7 +142,8 @@ const inputs=[newIn(),newIn()],pressed=[newIn(),newIn()],EMPTY=newIn();
 const srcs=[0,1].map(()=>{const o={};for(const a of ACTS)o[a]=new Set();return o});
 const BTNS=[{},{}],SET_INPUT=(...a)=>setInput(...a);
 function setInput(i,a,d,src){if(!inputs[i]||!(a in inputs[i]))return;src=src||'dbg';const set=srcs[i][a];
- if(d){set.add(src);if(!inputs[i][a])pressed[i][a]=true;inputs[i][a]=true}
+ if(d){if(a==='guard'&&!inputs[i].guard&&G.cutin>0&&G.superOwner===1-i&&src!=='cpu'){const o=G.players[G.superOwner];if(o&&o.atk)o.atk.cutinJG=true} // カットイン中のガード押下を保持
+  set.add(src);if(!inputs[i][a])pressed[i][a]=true;inputs[i][a]=true}
  else{set.delete(src);if(set.size===0)inputs[i][a]=false;const b=BTNS[i][a];if(b)b.classList.toggle('on',set.size>0)}}
 function clearInputs(){for(let i=0;i<2;i++)for(const a of ACTS){srcs[i][a].clear();inputs[i][a]=false;pressed[i][a]=false}
  document.querySelectorAll('.tb.on').forEach(el=>el.classList.remove('on'))}
@@ -165,9 +167,9 @@ window.addEventListener('blur',clearInputs);
 const G={screen:'title',phase:'none',round:1,timerFrames:5940,mode:'cpu',diff:'normal',players:[],projectiles:[],particles:[],fx:[],
  hitstop:0,shake:0,cutin:0,flash:0,slow:0,superOwner:-1,superCh:0,phaseT:0,ff:0,jgFlash:0,t:0,roundWinner:-2,reason:'',matchWinner:-2,ai:null,cfg:{c1:0,c2:0}};
 const UI={titleMode:null,sel:{p1:null,p2:null},buttons:[],portraitOk:false};
-function mkPlayer(i,ch){const c=CHARS[ch];return{i,ch,c,hp:c.hp,maxHp:c.hp,x:0,y:GROUND,kx:0,dir:i?-1:1,gauge:0,wins:0,state:'idle',stun:0,stunMax:0,counter:0,atk:null,flash:0,koT:0,lastSpecial:null,gj:-999,jg:0}}
+function mkPlayer(i,ch){const c=CHARS[ch];return{i,ch,c,hp:c.hp,maxHp:c.hp,x:0,y:GROUND,kx:0,dir:i?-1:1,gauge:0,wins:0,state:'idle',stun:0,stunMax:0,counter:0,atk:null,flash:0,koT:0,lastSpecial:null,gj:-999,jg:0,gT:0}}
 function resetRound(){
- G.players.forEach((p,i)=>{p.hp=p.maxHp;p.x=i?700:260;p.y=GROUND;p.kx=0;p.dir=i?-1:1;p.gauge=0;p.state='idle';p.stun=0;p.stunMax=0;p.counter=0;p.atk=null;p.flash=0;p.koT=0;p.lastSpecial=null;p.gj=-999;p.jg=0});
+ G.players.forEach((p,i)=>{p.hp=p.maxHp;p.x=i?700:260;p.y=GROUND;p.kx=0;p.dir=i?-1:1;p.gauge=0;p.state='idle';p.stun=0;p.stunMax=0;p.counter=0;p.atk=null;p.flash=0;p.koT=0;p.lastSpecial=null;p.gj=-999;p.jg=0;p.gT=0});
  G.projectiles=[];G.particles=[];G.fx=[];G.timerFrames=99*60;G.phase='intro';G.phaseT=0;G.hitstop=0;G.shake=0;G.cutin=0;G.flash=0;G.jgFlash=0;G.slow=0;G.superOwner=-1;G.roundWinner=-2;G.reason='';G.aLeft=true;G.ff=0;clearInputs();
  if(G.ai){G.ai.t=G.ai.d.react;G.ai.seen=null;G.ai.plan='none';G.ai.react=0;G.ai.hold=0;G.ai.cd=0;G.ai.jgId=null}
 }
@@ -205,11 +207,17 @@ function fizzle(d){const a=d.atk;if(a&&a.m.charge&&a.f<a.m.s){sparks(d.x,d.y-60,
 function damage(d,n){d.hp=Math.max(0,d.hp-n);if(d.hp<=0){d.state='ko';d.atk=null;d.stun=0;d.counter=0;d.koT=0}}
 function applyHit(a,d,m,at,sp,dir,melee,ctr,mut){
  if(d.state==='ko'||d.hp<=0)return;
- if(sp&&d.state==='guard'&&G.ff-d.gj<=6){ // ジャストガード(必殺/超必殺のみ)
+ if(sp&&d.state==='guard'&&(G.ff-d.gj<=12||at.cutinJG)){ // ジャストガード(必殺/超必殺のみ)
   at.contact=true;d.jg++;d.gauge=Math.min(100,d.gauge+GAIN_JG);
   setStun(d,Math.min(m.gst||10,12),'guard');d.kx=dir*m.kb*.5;
   G.hitstop=Math.max(G.hitstop,4);G.jgFlash=Math.max(G.jgFlash,4);SFX.jguard();
   sparks(d.x-dir*14,d.y-60,'#ffd54a',12);sparks(d.x-dir*14,d.y-60,'#fff',8);fxText(d.x,d.y-135,'JUST GUARD!','#ffd24a',40,28);return}
+ if(sp&&d.state==='guard'&&G.ff-d.gj<=18){ // 惜しいJG: ダメージ半減
+  at.contact=true;damage(d,Math.round(m.dmg/2));
+  if(d.hp>0)setStun(d,Math.min(m.gst||10,12),'guard');
+  d.kx=dir*m.kb*.5;
+  G.hitstop=Math.max(G.hitstop,4);SFX.guard();
+  sparks(d.x-dir*14,d.y-60,'#9fe0ff',8);fxText(d.x,d.y-135,'GUARD 半減','#9fe0ff',22,24);return}
  if(sp){ // 必殺: ガード不能・カウンター無効
   at.contact=true;fizzle(d);damage(d,m.dmg);
   if(d.hp>0){d.atk=null;d.counter=0;setStun(d,m.hst,'hit');d.flash=12}
@@ -217,9 +225,14 @@ function applyHit(a,d,m,at,sp,dir,melee,ctr,mut){
   if(at.type==='super'){G.hitstop=Math.max(G.hitstop,m.hs);G.shake=Math.max(G.shake,22);G.flash=Math.max(G.flash,10);G.slow=Math.max(G.slow,60);SFX.superHit();burst(d.x,d.y-60,d,30,dir);sparks(d.x,d.y-60,'#ffd54a',24);sparks(d.x,d.y-60,'#fff',12)}
   else{G.hitstop=Math.max(G.hitstop,m.hs);G.shake=Math.max(G.shake,10);SFX.spHit();burst(d.x,d.y-60,d,14,dir)}return}
  if(ctr){counterSuccess(a,d,dir,mut);return}
+ if(at.type==='throw'){ // 投げ: ガード中も掴める
+  at.contact=true;damage(d,m.dmg);
+  if(d.hp>0){d.atk=null;d.counter=0;setStun(d,24,'hit');d.flash=10}
+  d.kx=dir*m.kb;G.hitstop=Math.max(G.hitstop,6);G.shake=Math.max(G.shake,7);SFX.heavy();
+  fxText(d.x,d.y-135,'THROW!','#ffa54a',38,28);burst(d.x,d.y-60,d,8,dir);return}
  if(d.state==='guard'){ // 完全防御
   at.guarded=true;a.gauge=Math.min(100,a.gauge+GAIN_GUARD);
-  setStun(d,m.gst,'guard');d.kx=dir*m.kb*.5;if(melee)a.kx=-dir*2.5;
+  setStun(d,m.gst,'guard');d.kx=dir*m.kb*.5;if(melee)a.kx=-dir*6;
   else if(m.recG&&(a.state==='idle'||a.state==='walk'||(a.state==='recover'&&a.stun<m.recG))){setStun(a,m.recG,'recover')}
   G.hitstop=Math.max(G.hitstop,4);G.shake=Math.max(G.shake,2);SFX.guard();sparks(d.x+dir*-14,d.y-60,'#9fe0ff',6);fxText(d.x,d.y-125,'GUARD','#9fe0ff',24,18);return}
  at.contact=true;fizzle(d);damage(d,m.dmg);
@@ -244,6 +257,7 @@ function meleeHits(a,out){
  if(m.windows){at.wd=at.wd||[];wk=m.windows.findIndex((w,i)=>!at.wd[i]&&at.f>=w&&at.f<w+m.d);if(wk<0)return}
  else if(at.f<m.s||at.f>=m.s+m.d)return;
  const d=G.players[1-a.i];if(d.state==='ko')return;
+ if(at.type==='throw'&&(d.stun!==0||!['idle','walk','guard','counter'].includes(d.state)))return; // 掴めない状態は空振り
  const fx=a.x+a.dir*23,rx=a.dir>0?fx:fx-m.range;let r={x:rx,y:a.y-(m.ay||100),w:m.range,h:m.ah||60};
  if(m.selfBoom)r={x:a.x-m.range,y:a.y-(m.ay||100),w:m.range*2,h:m.ah||60};
  if(overlap(r,bodyRect(d))){if(wk>=0)at.wd[wk]=true;else at.done=true;out.push([a,d,m,at,isSp(at.type),m.selfBoom?(d.x>=a.x?1:-1):a.dir,true])}
@@ -272,10 +286,13 @@ function updatePlayer(p,inp,pr,ox,od){
   p.dir=ox>p.x?1:ox<p.x?-1:((p.i===0)===G.aLeft?1:-1);
   if(inp.guard)p.state='guard';
   else if(pr.special&&p.gauge>=100)startAtk(p,isPinch(p)?'super':'special');
-  else if(pr.counter){p.state='counter';p.counter=CWIN;SFX.cStart()}
+  else if(pr.counter){
+   if((ox>p.x?inp.right:inp.left)&&Math.abs(ox-p.x)<=70){p.atk={type:'throw',m:THROW_M,f:0,done:false,contact:false,guarded:false,rec:0};p.state='attack';SFX.swing()} // 投げ
+   else{p.state='counter';p.counter=CWIN;SFX.cStart()}}
   else if(pr.attack)startAtk(p,'attack');
   else{mv=(inp.right?1:0)-(inp.left?1:0);p.state=mv?'walk':'idle'}
  }
+ if(p.state==='guard'){p.gT++;if(p.gT>30)p.gauge=Math.min(100,p.gauge+100/2700)}else if(!(p.state==='idle'&&inp.guard))p.gT=0 // ガード維持でゲージがじわじわ溜まる(硬直明けの1Fは保持)
  p.x+=mv*p.c.spd+p.kx;p.kx*=0.85;if(Math.abs(p.kx)<0.05)p.kx=0;
  clampX(p);
  spawns.forEach(k=>spawnProj(p,p.atk,k));
@@ -342,8 +359,9 @@ function cpuStep(){
    if(!((pj.dir>0&&pj.x<me.x)||(pj.dir<0&&pj.x>me.x)))continue;
    const gap=Math.abs(me.x-pj.x);if(gap<=340)jc(pj,hitT(gap,pjHw(pj.at),pj.v),pj.jid||pj)}
  }
- const jgWin=()=>inputs[1].guard&&G.ff+jt.tth-me.gj<=6; // 既存の押下が着弾予定フレームでも6F窓内か
- if(!jt)ai.jgId=null;
+ const thThrow=!!(th&&th.id&&th.id.type==='throw'&&th.tth<=7&&jt&&Math.max(0,th.tth-1)<=Math.max(0,jt.tth-1)); // 投げが必殺弾より先に（または同じフレームに）着弾する間はJG分岐を丸ごとスキップし、後段のth処理(投げ→カウンター読み替え)に委ねる。着弾フレームは近接・飛び道具とも max(0,tth-1) で換算（tth=0とtth=1はどちらも当フレーム着弾）
+ const jgWin=()=>inputs[1].guard&&G.ff+jt.tth-me.gj<=12; // 既存の押下が着弾予定フレームでも12F窓内か
+ if(!jt||thThrow)ai.jgId=null;
  else if(th&&th.tth<=1&&th.tth<jt.tth&&jt.tth>2&&jt.tth<=7){ // 通常脅威が今フレーム当たる: ガードは解除せず、ガード硬直に入る前にJG用の押下を済ませる
   if(ai.jgId!==jt.id){ai.jgId=jt.id;ai.jgPressed=false;ai.jgRel=false}
   S('left',false);S('right',false);
@@ -361,6 +379,7 @@ function cpuStep(){
  if(th){
   if(ai.seen!==th.id){ai.seen=th.id;ai.react=d.react;ai.cDone=false;const r=R();ai.plan=r<d.guard?'guard':r<d.guard+d.counter?'counter':'none';
    if(!th.proj&&R()<d.pre){ai.react=0;ai.plan=R()<d.guard/(d.guard+d.counter)?'guard':'counter'}} // 読み: 先行防御
+  if(th.id.type==='throw'&&ai.plan==='guard')ai.plan='counter'; // 投げはガード不可: カウンターに読み替え
   if(ai.react>0)ai.react--;
   if(ai.react<=0){
    if(ai.plan==='guard'){S('left',false);S('right',false);S('guard',true);ai.hold=10;return}
@@ -393,8 +412,9 @@ function cpuStep(){
   if(mA.proj){S('attack',true);return}
   if(dist<mr+36){S('attack',true);return}
   S(toward,true);return}
- if(op.state==='guard'&&R()<d.read){ // ガード固めには手を出さず間合いを取る
-  if(!mA.proj&&dist<mr+60&&R()<.6)S(away,true);return}
+ if(op.state==='guard'){ // ガード固め: 投げ崩し or 間合いを取る
+  if(R()<d.throw){if(dist<=70){S(toward,true);S('counter',true)}else S(toward,true);return}
+  if(R()<d.read){if(!mA.proj&&dist<mr+60&&R()<.6)S(away,true);return}}
  if(mA.proj){ // 飛び道具キャラ: 距離を保って撃つ
   if(dist<170){const wall=me.x<=80||me.x>=880;
    if(wall){if(ai.cd<=0&&R()<.7){S('attack',true);ai.cd=24}else if(R()<.4)S(toward,true)}
@@ -425,7 +445,7 @@ function fightStep(){
    return true});
   hits.forEach(h=>{h[7]=!h[4]&&h[1].state==='counter'&&h[1].counter>0});
   hits.forEach(h=>{h[8]=!!h[7]&&hits.some(o=>o!==h&&o[7]&&o[0]===h[1]&&o[1]===h[0])});
-  hits.forEach(h=>applyHit(...h));
+  hits.forEach(h=>{if(h[7]&&!(h[1].state==='counter'&&h[1].counter>0)){if(h[3].type==='throw')return;h[7]=false;h[8]=false}applyHit(...h)}); // 構えが先のヒットで解決済み: 投げは捨て、他は通常ヒットとして解決
  }
  pushApart();
  G.players.forEach((p,i)=>{if(p.tpd){p.tpd=false;const o=G.players[1-i];p.dir=o.x>p.x?1:o.x<p.x?-1:p.dir}}); // テレポートしたプレイヤーは最終位置から相手を向く
@@ -490,8 +510,8 @@ function syncTouch(){
   pd.style.gridTemplateColumns=rows===1?'1fr 1fr .4fr 1fr 1fr 1fr 1fr':'1fr 1fr 1fr';
   pd.style.gridTemplateRows='repeat('+rows+','+bh+'px)';
   pd.style.setProperty('--fs',fs+'px');
-  const pos=rows===1?{left:[1,1],right:[2,1],attack:[4,1],counter:[5,1],guard:[6,1],special:[7,1]}
-   :{attack:[1,1],counter:[2,1],special:[3,1],left:[1,2],right:[2,2],guard:[3,2]};
+  const pos=rows===1?{left:[1,1],right:[2,1],attack:[4,1],guard:[5,1],counter:[6,1],special:[7,1]}
+   :{attack:[1,1],guard:[2,1],counter:[3,1],left:[1,2],right:[2,2],special:[3,2]};
   ACTS.forEach(a=>{const el=BTNS[i][a];el.style.gridColumn=pos[a][0];el.style.gridRow=pos[a][1]});
  });
  reserved=padH;resize();
@@ -588,7 +608,7 @@ function drawHud(){
   ctx.fillStyle='#ffffff40';ctx.fillRect(i?bx:bx+bw-fw,14,fw,5);
   if(pn){ctx.strokeStyle=pb?'#fff':'#ff3a2a';ctx.lineWidth=3;ctx.strokeRect(bx-3,11,bw+6,26);text('PINCH!',i?bx+bw-4:bx+4,25,14,pb?'#fff':'#ffd54a',i?'right':'left','#a00')}
   const gr=p.gauge/100;ctx.fillStyle='#000a';const gx=bx+(i?0:bw*.4);ctx.fillRect(gx-4,40,bw*.6+8,16);ctx.fillStyle='#333';ctx.fillRect(gx,44,bw*.6,8);
-  const sr=pn&&p.gauge>=100;ctx.fillStyle=sr?(((G.t>>2)&1)?'#ff3a2a':'#ffe14a'):p.gauge>=100&&((G.t>>3)&1)?'#fff':'#ffc400';const gw=Math.round(bw*.6*gr);ctx.fillRect(i?bx:bx+bw-gw,44,gw,8);
+  const sr=pn&&p.gauge>=100;ctx.fillStyle=sr?(((G.t>>2)&1)?'#ff3a2a':'#ffe14a'):p.gauge>=100&&((G.t>>3)&1)?'#fff':'#ffc400';const gw=Math.floor(bw*.6*gr);ctx.fillRect(i?bx:bx+bw-gw,44,gw,8);
   text(sr?'超必殺 READY!':p.gauge>=100?'必殺 MAX':'必殺',i?gx+bw*.6+10:gx-10,48,sr?15:13,sr?(((G.t>>2)&1)?'#ff6a4a':'#ffe14a'):p.gauge>=100?'#ffd54a':'#ddd',i?'left':'right','#000');
   const nm=(i&&G.mode==='cpu'?'CPU ':(i+1)+'P ')+p.c.name;
   text(nm,i?bx+bw:bx,70,16,'#fff',i?'right':'left','#000');
@@ -679,9 +699,9 @@ function drawTitle(){
  text('2P: ←/→ 移動  テンキー1 攻撃  2 カウンター  3 ガード  0 必殺技　(テンキー無し: , 攻撃  . カウンター  / ガード  ; 必殺技)',16,417,14,'#fff','left');
  text('【技】',16,440,14,'#ffd54a','left');
  text('攻撃：通常攻撃。空振りやガードされると大きな隙ができる',16,460,15,'#fff','left');
- text('カウンター：構え中に攻撃を受けると無効化して反撃(成功)。何も来ないと大きな隙(失敗)',16,480,15,'#fff','left');
- text('ガード：攻撃を完全に防ぐが動けない。ガードへの攻撃で相手のゲージがたまる',16,500,15,'#fff','left');
- text('必殺技：ゲージ満タンで発動。ガード不能・大ダメージ。空振りは最大の隙。ただしガードを押して6フレーム以内に当たればジャストガード(ダメージ0)',16,512,13,'#fff','left');
+ text('カウンター：構え中に攻撃を受けると無効化して反撃。方向+カウンターで投げ(ガード崩し)',16,480,15,'#fff','left');
+ text('ガード：攻撃を完全に防ぐが動けない。続けると自分のゲージが少しずつたまる',16,500,15,'#fff','left');
+ text('必殺技：ゲージ満タンで発動。ガード不能・大ダメージ。空振りは最大の隙。ただしガードを押して12フレーム以内に当たればジャストガード(ダメージ0)',16,512,13,'#fff','left');
  text('HPが残り少ないと必殺技が超必殺技に変化（ダメージ増・ガード不能）',16,530,14,'#ff8a6a','left');
 }
 function drawSelect(){
