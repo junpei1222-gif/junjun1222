@@ -1,0 +1,1123 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>ぽよぽよ</title>
+<style>
+  html, body {
+    margin: 0; height: 100%; background: #14102a; overflow: hidden;
+    touch-action: none; -webkit-user-select: none; user-select: none;
+    -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+    font-family: "Hiragino Maru Gothic ProN","Hiragino Sans","Yu Gothic UI","Meiryo","Noto Sans CJK JP","Noto Sans JP",sans-serif;
+  }
+  #app {
+    position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center;
+    padding: env(safe-area-inset-top) 8px env(safe-area-inset-bottom); box-sizing: border-box;
+  }
+  #stage { flex: 1 1 auto; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; }
+  canvas { display: block; border-radius: 14px; box-shadow: 0 6px 30px rgba(0,0,0,.55); touch-action: none; }
+  #pad {
+    flex: 0 0 auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+    width: min(100%, 480px); padding: 8px 0 12px; box-sizing: border-box;
+  }
+  .btn {
+    height: clamp(52px, 9.5vh, 82px); border: 0; border-radius: 18px; color: #fff;
+    font: inherit; font-size: clamp(16px, 3.2vh, 24px); font-weight: bold; letter-spacing: .04em;
+    background: linear-gradient(#6f62d8, #4a3fae); box-shadow: 0 5px 0 #2c2475, 0 8px 14px rgba(0,0,0,.4);
+    touch-action: none; cursor: pointer; padding: 0; transition: transform .04s;
+  }
+  .btn.rot { background: linear-gradient(#e0679a, #b43c72); box-shadow: 0 5px 0 #7a1f4b, 0 8px 14px rgba(0,0,0,.4); }
+  .btn.drop { background: linear-gradient(#35b7a0, #1f8a77); box-shadow: 0 5px 0 #0f5b4d, 0 8px 14px rgba(0,0,0,.4); }
+  .btn.on { transform: translateY(4px); filter: brightness(1.2); box-shadow: 0 1px 0 #2c2475; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage"><canvas id="cv" width="480" height="640"></canvas></div>
+  <div id="pad">
+    <button class="btn rot"  data-act="rotL">↺ 左回転</button>
+    <button class="btn drop" data-act="hardDrop">⤓ 落とす</button>
+    <button class="btn rot"  data-act="rotR">↻ 右回転</button>
+    <button class="btn" data-act="left">◀</button>
+    <button class="btn" data-act="down">▼</button>
+    <button class="btn" data-act="right">▶</button>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* =====================================================================
+ *  ぽよぽよ  -  単一HTMLの落ちものパズル
+ *  主要な定数はここにまとめる
+ * ===================================================================== */
+
+// ---- フィールド ----
+const COLS = 6, ROWS = 12;            // 横6列 x 縦12段
+const CELL = 48;                      // 1マスの論理ピクセル
+const SPAWN_X = 2, SPAWN_Y = 1;       // 軸ぽよの出現位置(列2, 行1)。子ぽよはその1つ上(行0)
+const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // 子ぽよの向き: 0=上 1=右 2=下 3=左
+const MIN_GROUP = 4;                  // 消えるのに必要な連結数
+
+// ---- 色定義 (1..5) ----
+const COLORS = [
+  null,
+  { name: '赤',   base: '#ff5a5f', light: '#ffa3a0', dark: '#c3303c' }, // 1: 元気な笑顔
+  { name: '青',   base: '#4a8dff', light: '#9cc4ff', dark: '#2554bd' }, // 2: クールなすまし顔
+  { name: '緑',   base: '#46d46d', light: '#a1f0b2', dark: '#22914a' }, // 3: にっこり穏やか
+  { name: '黄',   base: '#ffd93b', light: '#fff09a', dark: '#c99a10' }, // 4: びっくり顔
+  { name: '紫',   base: '#b36cff', light: '#dbb3ff', dark: '#7a3cc4' }, // 5: 眠そう
+];
+const BASE_COLORS = 4;                // 序盤の色数
+const MAX_COLORS = 5;
+const COLOR5_LEVEL = 3;               // このレベル以上で5色目(紫)が出現
+
+// ---- レベルと速度 ----
+const ERASE_PER_LEVEL = 20;           // 消した総数がこの個数増えるごとにレベル+1
+const FALL_BASE = 45;                 // レベル1の落下間隔(フレーム/1マス)
+const FALL_STEP = 3;                  // レベルが1上がるごとに短くなるフレーム数
+const FALL_MIN = 5;                   // 最速の落下間隔
+const SOFT_INTERVAL = 2;              // ソフトドロップ時の落下間隔
+const LOCK_DELAY = 24;                // 着地してから固定されるまでの猶予フレーム
+const SOFT_LOCK = 2;                  // ↓押下中の固定猶予
+const MAX_LOCK_RESETS = 8;            // 操作による猶予リセットの上限
+const DAS = 12, ARR = 3;              // キーリピート(初回待ち / 繰り返し間隔)
+
+// ---- 演出タイミング ----
+const FRAME_MS = 1000 / 60;           // 1論理フレーム
+const SQUISH_FRAMES = 16;             // 着地で潰れる時間
+const CLEAR_FRAMES = 30;              // 消える前の点滅時間
+const GAMEOVER_LOCK = 45;             // ゲームオーバー直後の誤リスタート防止
+
+// ---- スコア ----
+/*
+ * 1回の消去(連鎖の1段階)で加算されるスコア:
+ *   score += (消した個数) × 10 × (連鎖倍率 + グループボーナス合計 + 同時消しボーナス)
+ *   連鎖倍率   = 2^(連鎖数-1)  → 1連鎖×1, 2連鎖×2, 3連鎖×4, 4連鎖×8 ... (上限 CHAIN_MULT_CAP)
+ *   グループボーナス = 連結数が5以上のグループごとに (連結数-4) を加算(最大10)
+ *   同時消しボーナス = 同じ連鎖段階で同時に消えたグループ数 k に応じて加算
+ *                      k=1:0, 2:+3, 3:+6, 4:+12, 5以上:+24 (ぷよぷよ風)
+ *   例) 4個を1連鎖で消す = 4×10×1 = 40点 / 5個なら 5×10×(1+1) = 100点
+ *       赤4+青4を同時に消す = 8×10×(1+3) = 320点
+ */
+const CHAIN_MULT_CAP = 512;
+const chainMultiplier = c => Math.min(CHAIN_MULT_CAP, Math.pow(2, c - 1));
+const groupBonus = size => Math.min(10, Math.max(0, size - MIN_GROUP));
+const SIMUL_BONUS = [0, 0, 3, 6, 12, 24];
+const simulBonus = k => SIMUL_BONUS[Math.min(Math.max(0, k), SIMUL_BONUS.length - 1)];
+function scoreFor(groups, chain) {
+  let n = 0, bonus = 0;
+  for (const g of groups) { n += g.cells.length; bonus += groupBonus(g.cells.length); }
+  return n * 10 * (chainMultiplier(chain) + bonus + simulBonus(groups.length));
+}
+const levelFor = totalErased => 1 + Math.floor(totalErased / ERASE_PER_LEVEL);
+const colorCountFor = level => (level >= COLOR5_LEVEL ? MAX_COLORS : BASE_COLORS);
+const fallIntervalFor = level => Math.max(FALL_MIN, FALL_BASE - (level - 1) * FALL_STEP);
+
+// ---- 画面レイアウト ----
+const W = 480, H = 640;
+const FX = 16, FY = 32;               // フィールド左上
+const FW = COLS * CELL, FH = ROWS * CELL;
+const TAU = Math.PI * 2;
+const FONT = '"Hiragino Maru Gothic ProN","Hiragino Sans","Yu Gothic UI","Meiryo","Noto Sans CJK JP","Noto Sans JP",sans-serif';
+
+/* =====================================================================
+ *  ゲーム状態
+ * ===================================================================== */
+const grid = v => Array.from({ length: ROWS }, () => new Array(COLS).fill(v));
+
+const G = {
+  phase: 'title',            // 'title' | 'playing' | 'gameover'
+  sub: 'spawn',              // 'fall'(操作中) | 'drop'(落下アニメ) | 'clear'(消去アニメ) | 'spawn'(出現待ち)
+  frame: 0,
+  board: grid(0),            // 0=空 1..5=色
+  off: grid(0),              // 落下アニメ用: 最終位置より上にずれているマス数
+  vel: grid(0),
+  sq: grid(0),               // 着地の潰れタイマー
+  clr: grid(false),          // 消去アニメ中フラグ
+  clearT: 0, clearing: null, curChain: 0,
+  fall: null,                // 操作中の組 {ax, ay, rot, ca, cb, cnt, lock, resets, frac, maxAy}
+  next: [],                  // [[軸色, 子色], [軸色, 子色]]
+  score: 0, totalErased: 0, level: 1, maxChain: 0, lastChain: 0, chain: 0,
+  goTimer: 0,
+  keys: { left: false, right: false, down: false },
+  lastDir: 0, hold: 0,
+  particles: [], popups: [],
+};
+
+const randColor = () => 1 + Math.floor(Math.random() * colorCountFor(G.level));
+const randPair = () => [randColor(), randColor()];
+function refillNext() { G.next = [randPair(), randPair()]; }
+
+function resetGame() {
+  G.board = grid(0); G.off = grid(0); G.vel = grid(0); G.sq = grid(0); G.clr = grid(false);
+  G.clearT = 0; G.clearing = null; G.curChain = 0; G.fall = null;
+  G.score = 0; G.totalErased = 0; G.level = 1; G.maxChain = 0; G.lastChain = 0; G.chain = 0;
+  G.keys.left = G.keys.right = G.keys.down = false; G.lastDir = 0; G.hold = 0;
+  G.particles = []; G.popups = []; G.goTimer = 0;
+  refillNext();
+}
+
+function startGame() {
+  resetGame();
+  G.phase = 'playing';
+  spawn();
+}
+
+/* =====================================================================
+ *  盤面ロジック
+ * ===================================================================== */
+const inField = (x, y) => x >= 0 && x < COLS && y < ROWS;
+// 置ける(空いている)か。盤面外(y<0 を含む)は置けない。
+// これにより組の2個は常に盤面内にあり、固定時に必ず2個とも盤面へ書き込める
+const isFree = (x, y) => inField(x, y) && y >= 0 && G.board[y][x] === 0;
+function placeable(ax, ay, rot) {
+  const d = DIRS[rot];
+  return isFree(ax, ay) && isFree(ax + d[0], ay + d[1]);
+}
+const canAct = () => G.phase === 'playing' && G.sub === 'fall' && !!G.fall;
+
+function spawn() {
+  const blocked = G.board[SPAWN_Y][SPAWN_X] !== 0 || G.board[SPAWN_Y - 1][SPAWN_X] !== 0;
+  const p = G.next.shift();
+  G.next.push(randPair());
+  if (blocked) { G.fall = null; gameOver(); return; }
+  G.fall = newFall(p[0], p[1]);
+  G.sub = 'fall';
+}
+function newFall(ca, cb) {
+  return { ax: SPAWN_X, ay: SPAWN_Y, rot: 0, ca, cb, cnt: 0, lock: 0, resets: 0, frac: 0, maxAy: SPAWN_Y };
+}
+
+function gameOver() {
+  G.phase = 'gameover';
+  G.goTimer = 0;
+  G.keys.left = G.keys.right = G.keys.down = false;
+  sfx.gameover();
+}
+
+// 重力: 各列で下に詰める。animate=true なら落下アニメ用のずれを記録。動いたぽよがあれば true
+function applyGravity(animate) {
+  let moved = false;
+  for (let x = 0; x < COLS; x++) {
+    let w = ROWS - 1;
+    for (let y = ROWS - 1; y >= 0; y--) {
+      const c = G.board[y][x];
+      if (!c) continue;
+      if (w < 0) continue; // 置き場が無い(通常は起きない): その場に残す
+      if (y !== w) {
+        G.board[w][x] = c; G.board[y][x] = 0;
+        G.sq[y][x] = 0; G.sq[w][x] = 0; G.clr[y][x] = false;
+        if (animate) { G.off[w][x] = w - y; G.vel[w][x] = 0; }
+        moved = true;
+      }
+      w--;
+    }
+  }
+  return moved;
+}
+
+// 連結成分の大きさが MIN_GROUP 以上のグループを返す(斜めは数えない)
+function findGroups() {
+  const seen = grid(false), groups = [];
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+    const c = G.board[y][x];
+    if (!c || seen[y][x]) continue;
+    const cells = [], stack = [[x, y]];
+    seen[y][x] = true;
+    while (stack.length) {
+      const [cx, cy] = stack.pop();
+      cells.push([cx, cy]);
+      for (const [dx, dy] of DIRS) {
+        const nx = cx + dx, ny = cy + dy;
+        if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) continue;
+        if (seen[ny][nx] || G.board[ny][nx] !== c) continue;
+        seen[ny][nx] = true; stack.push([nx, ny]);
+      }
+    }
+    if (cells.length >= MIN_GROUP) groups.push({ color: c, cells });
+  }
+  return groups;
+}
+
+function updateLevel() {
+  const lv = levelFor(G.totalErased);
+  if (lv > G.level) {
+    const oldColors = colorCountFor(G.level);
+    G.level = lv;
+    addPopup('レベル ' + lv + '！', { x: FX + FW / 2, y: FY + 90, size: 30, color: '#ffe066', life: 70 });
+    if (colorCountFor(lv) > oldColors) {
+      addPopup('紫ぽよ とうじょう！', { x: FX + FW / 2, y: FY + 135, size: 24, color: '#d9a8ff', life: 90 });
+    }
+  }
+}
+
+// スコア・消去数・連鎖数を確定する(アニメ有無に依らず共通)
+function accountClear(groups, chain) {
+  let n = 0;
+  for (const g of groups) n += g.cells.length;
+  G.score += scoreFor(groups, chain);
+  G.totalErased += n;
+  G.chain = chain;
+  G.lastChain = chain;
+  if (chain > G.maxChain) G.maxChain = chain;
+  updateLevel();
+}
+
+// 固定した組を盤面に書き込み、重力→消去判定へ進む
+function lockPair() {
+  const f = G.fall;
+  if (!f) return;
+  const d = DIRS[f.rot];
+  const parts = [[f.ax, f.ay, f.ca], [f.ax + d[0], f.ay + d[1], f.cb]];
+  // 通常は placeable() により範囲内・空きマスのはず。片方でも置けなければ組全体を上へずらして
+  // 置ける場所を探し、出現位置まで埋まっていて本当に置けない場合だけ積み上がり(ゲームオーバー)とする
+  let shift = -1;
+  for (let k = 0; k <= ROWS; k++) {
+    if (parts.every(([x, y]) => isFree(x, y - k))) { shift = k; break; }
+  }
+  const overflow = shift < 0;
+  if (overflow) {
+    for (const [x, y, c] of parts) if (isFree(x, y)) { G.board[y][x] = c; G.sq[y][x] = SQUISH_FRAMES; }
+  } else {
+    for (const [x, y, c] of parts) { G.board[y - shift][x] = c; G.sq[y - shift][x] = SQUISH_FRAMES; }
+  }
+  G.fall = null;
+  if (overflow) { applyGravity(false); gameOver(); return; }
+  sfx.land();
+  G.chain = 0;
+  if (applyGravity(true)) G.sub = 'drop';
+  else enterCheck();
+}
+
+// 消去判定。消えるものがあれば消去アニメへ、無ければ連鎖終了して次の組を出す
+function enterCheck() {
+  const groups = findGroups();
+  if (!groups.length) { finishResolution(); return; }
+  const chain = G.chain + 1;
+  accountClear(groups, chain);
+  for (const g of groups) for (const [x, y] of g.cells) G.clr[y][x] = true;
+  G.clearing = groups; G.curChain = chain; G.clearT = 0; G.sub = 'clear';
+  if (chain >= 2) {
+    addPopup(chain + '連鎖！', {
+      x: FX + FW / 2, y: FY + FH * 0.42, size: Math.min(76, 38 + chain * 5),
+      color: 'hsl(' + ((chain * 47) % 360) + ',95%,62%)', life: 75, pop: true,
+    });
+  }
+}
+
+function finishResolution() {
+  G.lastChain = G.chain;
+  if (G.chain > G.maxChain) G.maxChain = G.chain;
+  G.chain = 0; G.clearing = null;
+  G.sub = 'spawn';
+  if (G.phase === 'playing') spawn();
+}
+
+function removeClearing() {
+  const chain = G.curChain;
+  for (const g of G.clearing) {
+    for (const [x, y] of g.cells) {
+      emitBurst(FX + (x + 0.5) * CELL, FY + (y + 0.5) * CELL, g.color);
+      G.board[y][x] = 0; G.clr[y][x] = false; G.sq[y][x] = 0;
+    }
+  }
+  G.clearing = null;
+  sfx.chain(chain);
+  if (applyGravity(true)) G.sub = 'drop';
+  else enterCheck();
+}
+
+/* ---- 操作 ---- */
+// 接地に関わる操作(操作前・操作後・猶予進行中のいずれかで接地)は、同じ組に対する総回数
+// MAX_LOCK_RESETS までロック猶予をリセットできる。上限後は猶予を戻さない(往復・空中経由でも同じ)
+// 上限到達後(resets >= MAX_LOCK_RESETS)は、操作の結果接地していればその場で即固定する
+// (フレーム間の操作で浮かせてロックタイマーが進む機会を消す回避を防ぐ)
+function afterAdjust(wasGrounded) {
+  const f = G.fall;
+  if (f.resets >= MAX_LOCK_RESETS) {
+    if (!placeable(f.ax, f.ay + 1, f.rot)) lockPair();
+    return;
+  }
+  const grounded = wasGrounded || f.lock > 0 || !placeable(f.ax, f.ay + 1, f.rot);
+  if (!grounded) return;
+  if (f.resets < MAX_LOCK_RESETS) { f.lock = 0; f.resets++; }
+}
+function tryMove(dx) {
+  if (!canAct()) return false;
+  const f = G.fall;
+  if (!placeable(f.ax + dx, f.ay, f.rot)) return false;
+  const wasGrounded = !placeable(f.ax, f.ay + 1, f.rot);
+  f.ax += dx; afterAdjust(wasGrounded); sfx.move();
+  return true;
+}
+function rotate(dir) { // dir: +1=右(時計回り) -1=左
+  if (!canAct()) return false;
+  const f = G.fall, nr = (f.rot + dir + 4) % 4, d = DIRS[nr];
+  const wasGrounded = !placeable(f.ax, f.ay + 1, f.rot);
+  // 簡易ウォールキック: そのまま → 子の向きと逆に軸をずらす → 左右±1 → 上
+  const tries = [[0, 0], [-d[0], -d[1]], [1, 0], [-1, 0], [0, -1]];
+  for (const [sx, sy] of tries) {
+    if (placeable(f.ax + sx, f.ay + sy, nr)) {
+      // 接地した組を浮かせる回転(床キックで軸が上がる場合を含む)は猶予リセットを消費する。
+      // 上限到達後はそのような回転を成立させない(接地したまま浮かない回転・空中の回転は従来どおり)
+      const lifts = wasGrounded && placeable(f.ax + sx, f.ay + sy + 1, nr);
+      if (lifts && f.resets >= MAX_LOCK_RESETS) continue;
+      f.ax += sx; f.ay += sy; f.rot = nr; // 落下カウンター(f.cnt)は回転ではリセットしない
+      afterAdjust(wasGrounded); sfx.rotate();
+      return true;
+    }
+  }
+  return false;
+}
+function hardDrop() {
+  if (!canAct()) return;
+  const f = G.fall;
+  while (placeable(f.ax, f.ay + 1, f.rot)) f.ay++;
+  lockPair();                 // 固定 → 重力 → 消去判定 の順に即時処理
+}
+
+function input(name, down) {
+  switch (name) {
+    case 'hardDrop': if (down) hardDrop(); break;
+    case 'left': case 'right': {
+      G.keys[name] = !!down;
+      if (down) { G.lastDir = name === 'left' ? -1 : 1; G.hold = 0; tryMove(G.lastDir); }
+      break;
+    }
+    case 'down': G.keys.down = !!down; break;
+    case 'rotL': if (down) rotate(-1); break;
+    case 'rotR': if (down) rotate(1); break;
+  }
+}
+function heldDir() {
+  const l = G.keys.left, r = G.keys.right;
+  if (l && r) return G.lastDir;
+  return l ? -1 : r ? 1 : 0;
+}
+
+/* =====================================================================
+ *  1論理フレームの進行
+ * ===================================================================== */
+function tick() {
+  G.frame++;
+  updateParticles(); updatePopups();
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (G.sq[y][x] > 0) G.sq[y][x]--;
+  if (G.phase === 'title') return;
+  if (G.phase === 'gameover') { G.goTimer++; return; }
+  switch (G.sub) {
+    case 'fall': tickFall(); break;
+    case 'drop': tickDrop(); break;
+    case 'clear': tickClear(); break;
+    case 'spawn': spawn(); break;
+  }
+}
+
+function tickFall() {
+  const f = G.fall;
+  if (!f) { G.sub = 'spawn'; return; }
+  // 左右キーのリピート
+  const dir = heldDir();
+  if (dir) {
+    G.hold++;
+    if (G.hold >= DAS && (G.hold - DAS) % ARR === 0) tryMove(dir);
+    if (G.fall !== f) return;   // 移動の結果その場で固定された(次の組に切り替わっている)
+  } else G.hold = 0;
+  // 重力
+  const soft = G.keys.down;
+  const interval = soft ? Math.min(fallIntervalFor(G.level), SOFT_INTERVAL) : fallIntervalFor(G.level);
+  if (placeable(f.ax, f.ay + 1, f.rot)) {
+    // 空中ではロック猶予を勝手に戻さない(戻すのは操作の回数上限内か、実際に1マス下がったときだけ)
+    f.cnt++;
+    if (f.cnt >= interval) {
+      f.ay++; f.cnt = 0;
+      // 猶予を戻すのは「その組が到達した最も低い高さ(maxAy)を更新したとき」だけ。
+      // 床キックで上がって同じ高さへ戻る落下では戻さない。リセット上限後も戻さない(上限の意味を経路によらず一貫させる)
+      if (f.ay > f.maxAy) {
+        f.maxAy = f.ay;
+        if (f.resets < MAX_LOCK_RESETS) f.lock = 0;
+      }
+      // 上限到達後に自然落下で接地したフレームは、猶予を待たずその場で固定する
+      if (f.resets >= MAX_LOCK_RESETS && !placeable(f.ax, f.ay + 1, f.rot)) { lockPair(); return; }
+    }
+    f.frac = f.cnt / interval;
+  } else {
+    f.cnt = 0; f.frac = 0;
+    // 上限到達後は接地したフレームで即固定(lock の残りに関わらない)
+    if (f.resets >= MAX_LOCK_RESETS) { lockPair(); return; }
+    f.lock++;
+    if (f.lock >= LOCK_DELAY || (soft && f.lock >= SOFT_LOCK)) lockPair();
+  }
+}
+
+const DROP_G = 0.045, DROP_VMAX = 0.7;
+function tickDrop() {
+  let any = false, landed = false;
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+    if (G.off[y][x] > 0) {
+      G.vel[y][x] = Math.min(DROP_VMAX, G.vel[y][x] + DROP_G);
+      G.off[y][x] -= G.vel[y][x];
+      if (G.off[y][x] <= 0) { G.off[y][x] = 0; G.vel[y][x] = 0; G.sq[y][x] = SQUISH_FRAMES; landed = true; }
+      else any = true;
+    }
+  }
+  if (landed) sfx.land();
+  if (!any) enterCheck();
+}
+
+function tickClear() {
+  G.clearT++;
+  if (G.clearT >= CLEAR_FRAMES) removeClearing();
+}
+
+/* =====================================================================
+ *  パーティクル / ポップアップ
+ * ===================================================================== */
+function emitBurst(px, py, color) {
+  const col = COLORS[color];
+  for (let i = 0; i < 9; i++) {
+    const a = Math.random() * TAU, s = 2 + Math.random() * 4.5;
+    G.particles.push({
+      x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 2.2,
+      rot: Math.random() * TAU, vr: (Math.random() - 0.5) * 0.5,
+      size: 6 + Math.random() * 7, life: 30 + Math.random() * 20, max: 50,
+      color: Math.random() < 0.35 ? col.light : col.base, star: false,
+    });
+  }
+  for (let i = 0; i < 3; i++) {
+    const a = Math.random() * TAU, s = 1 + Math.random() * 3;
+    G.particles.push({
+      x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 1,
+      rot: 0, vr: 0, size: 3 + Math.random() * 3, life: 22, max: 22, color: '#ffffff', star: true,
+    });
+  }
+}
+function updateParticles() {
+  const ps = G.particles;
+  for (const p of ps) { p.x += p.vx; p.y += p.vy; p.vy += 0.26; p.vx *= 0.99; p.rot += p.vr; p.life--; }
+  G.particles = ps.filter(p => p.life > 0);
+}
+function addPopup(text, o) { G.popups.push(Object.assign({ text, t: 0, life: 60, size: 30, color: '#fff', pop: false }, o)); }
+function updatePopups() {
+  for (const p of G.popups) p.t++;
+  G.popups = G.popups.filter(p => p.t < p.life);
+}
+
+/* =====================================================================
+ *  効果音 (WebAudio シンセ)
+ * ===================================================================== */
+let actx = null, master = null, noiseBuf = null;
+function initAudio() {
+  if (!actx) {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) {
+        actx = new AC();
+        master = actx.createGain(); master.gain.value = 0.3; master.connect(actx.destination);
+        noiseBuf = actx.createBuffer(1, actx.sampleRate * 0.3, actx.sampleRate);
+        const d = noiseBuf.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      }
+    } catch (e) { actx = null; }
+  }
+  if (actx && actx.state === 'suspended') actx.resume().catch(() => {});
+}
+function tone(freq, dur, type, vol, delay, slideTo) {
+  if (!actx) return;
+  try {
+    const t = actx.currentTime + (delay || 0);
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type || 'square';
+    o.frequency.setValueAtTime(freq, t);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol || 0.2, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(master);
+    o.start(t); o.stop(t + dur + 0.03);
+  } catch (e) {}
+}
+function noise(dur, vol, delay) {
+  if (!actx || !noiseBuf) return;
+  try {
+    const t = actx.currentTime + (delay || 0);
+    const s = actx.createBufferSource(), g = actx.createGain(), f = actx.createBiquadFilter();
+    s.buffer = noiseBuf; f.type = 'highpass'; f.frequency.value = 1800;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f); f.connect(g); g.connect(master);
+    s.start(t); s.stop(t + dur + 0.02);
+  } catch (e) {}
+}
+const SCALE = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23, 24]; // 連鎖ごとに音階が上がる
+const sfx = {
+  move()   { tone(300, 0.04, 'square', 0.07); },
+  rotate() { tone(520, 0.06, 'triangle', 0.16, 0, 760); },
+  land()   { tone(170, 0.1, 'sine', 0.3, 0, 60); },
+  chain(n) {
+    const f = 523.25 * Math.pow(2, SCALE[Math.min(n - 1, SCALE.length - 1)] / 12);
+    tone(f, 0.22, 'triangle', 0.3);
+    tone(f * 2, 0.14, 'square', 0.07, 0.03);
+    tone(f * 1.5, 0.16, 'sine', 0.12, 0.07);
+    noise(0.12, 0.12);
+  },
+  gameover() {
+    [392, 330, 262, 196].forEach((f, i) => tone(f, 0.32, 'sawtooth', 0.14, i * 0.22, f * 0.94));
+  },
+};
+
+/* =====================================================================
+ *  描画
+ * ===================================================================== */
+const canvas = document.getElementById('cv');
+const ctx = canvas.getContext('2d');
+const stage = document.getElementById('stage');
+let K = 1, lastSW = -1, lastSH = -1;
+
+function fit() {
+  const r = stage.getBoundingClientRect();
+  if (r.width === lastSW && r.height === lastSH) return;
+  lastSW = r.width; lastSH = r.height;
+  const s = Math.min(r.width / W, r.height / H);
+  const cw = Math.max(1, Math.floor(W * s)), ch = Math.max(1, Math.floor(H * s));
+  canvas.style.width = cw + 'px'; canvas.style.height = ch + 'px';
+  const dpr = window.devicePixelRatio || 1;
+  K = Math.max(1, Math.min(3, cw * dpr / W));
+  canvas.width = Math.round(W * K); canvas.height = Math.round(H * K);
+}
+
+function rr(x, y, w, h, r) {
+  r = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function label(str, x, y, size, color, align, weight) {
+  ctx.font = (weight || 'bold') + ' ' + size + 'px ' + FONT;
+  ctx.textAlign = align || 'left'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = color; ctx.fillText(str, x, y);
+}
+function bigText(str, x, y, size, fill, stroke, sw) {
+  ctx.font = 'bold ' + size + 'px ' + FONT;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round'; ctx.lineWidth = sw || size * 0.16;
+  ctx.strokeStyle = stroke || '#2a1650'; ctx.strokeText(str, x, y);
+  ctx.fillStyle = fill; ctx.fillText(str, x, y);
+}
+
+// ぽよの幾何: (cx, by)=マス下辺中央。下辺を基準に縦横スケール
+function geom(cx, by, size, sx, sy) {
+  const w = size * 0.94 * sx, h = size * 0.94 * sy;
+  return { w, h, l: cx - w / 2, t: by - size * 0.03 - h, cx, r: Math.min(w, h) * 0.36 };
+}
+function drawBody(color, g) {
+  const c = COLORS[color];
+  const grad = ctx.createLinearGradient(0, g.t, 0, g.t + g.h);
+  grad.addColorStop(0, c.light); grad.addColorStop(0.4, c.base); grad.addColorStop(1, c.dark);
+  rr(g.l, g.t, g.w, g.h, g.r);
+  ctx.fillStyle = grad; ctx.fill();
+  ctx.lineWidth = Math.max(1, g.w * 0.04); ctx.strokeStyle = c.dark; ctx.stroke();
+}
+function drawDecor(color, g, t, flash) {
+  // ハイライト
+  ctx.save();
+  ctx.fillStyle = 'rgba(255,255,255,0.7)';
+  ctx.beginPath(); ctx.ellipse(g.l + g.w * 0.3, g.t + g.h * 0.2, g.w * 0.14, g.h * 0.075, -0.45, 0, TAU); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.55)';
+  ctx.beginPath(); ctx.arc(g.l + g.w * 0.13, g.t + g.h * 0.33, g.w * 0.034, 0, TAU); ctx.fill();
+  ctx.restore();
+  drawFace(color, g, t);
+  if (flash > 0) {
+    rr(g.l, g.t, g.w, g.h, g.r);
+    ctx.fillStyle = 'rgba(255,255,255,' + flash + ')'; ctx.fill();
+  }
+}
+function drawPoyo(color, cx, by, size, sx, sy, t, flash) {
+  const g = geom(cx, by, size, sx, sy);
+  drawBody(color, g);
+  drawDecor(color, g, t, flash || 0);
+}
+
+// 色ごとの表情
+function drawFace(color, g, t) {
+  const u = g.w, fx = g.cx, fy = g.t + g.h * 0.54, ink = '#2b1a2e';
+  ctx.save();
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const cheeks = a => {
+    ctx.fillStyle = 'rgba(255,110,150,' + a + ')';
+    for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(fx + s * 0.33 * u, fy + 0.1 * u, 0.06 * u, 0, TAU); ctx.fill(); }
+  };
+  switch (color) {
+    case 1: // 赤: 元気な笑顔
+      for (const s of [-1, 1]) {
+        const ex = fx + s * 0.2 * u;
+        ctx.fillStyle = ink; ctx.beginPath(); ctx.ellipse(ex, fy - 0.08 * u, 0.07 * u, 0.108 * u, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex + 0.02 * u, fy - 0.12 * u, 0.03 * u, 0, TAU); ctx.fill();
+      }
+      ctx.fillStyle = '#7a1226';
+      ctx.beginPath(); ctx.moveTo(fx - 0.18 * u, fy + 0.08 * u);
+      ctx.quadraticCurveTo(fx, fy + 0.44 * u, fx + 0.18 * u, fy + 0.08 * u); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ff8fa3'; ctx.beginPath(); ctx.ellipse(fx, fy + 0.2 * u, 0.065 * u, 0.04 * u, 0, 0, TAU); ctx.fill();
+      cheeks(0.4);
+      break;
+    case 2: // 青: クールなすまし顔(半目・まっすぐな口)
+      for (const s of [-1, 1]) {
+        const ex = fx + s * 0.2 * u, ey = fy - 0.06 * u;
+        ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(ex, ey, 0.078 * u, 0, Math.PI); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = ink; ctx.lineWidth = 0.04 * u;
+        ctx.beginPath(); ctx.moveTo(ex - 0.105 * u, ey); ctx.lineTo(ex + 0.105 * u, ey); ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex + 0.025 * u, ey + 0.03 * u, 0.02 * u, 0, TAU); ctx.fill();
+      }
+      ctx.strokeStyle = ink; ctx.lineWidth = 0.04 * u;
+      ctx.beginPath(); ctx.moveTo(fx - 0.09 * u, fy + 0.21 * u); ctx.lineTo(fx + 0.09 * u, fy + 0.21 * u); ctx.stroke();
+      break;
+    case 3: // 緑: にっこり穏やか(弧の目・やさしい口)
+      ctx.strokeStyle = ink; ctx.lineWidth = 0.045 * u;
+      for (const s of [-1, 1]) {
+        ctx.beginPath(); ctx.arc(fx + s * 0.2 * u, fy - 0.02 * u, 0.078 * u, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke();
+      }
+      ctx.beginPath(); ctx.arc(fx, fy + 0.07 * u, 0.13 * u, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
+      cheeks(0.45);
+      break;
+    case 4: // 黄: びっくり顔(大きな丸目・小さい○の口)
+      for (const s of [-1, 1]) {
+        const ex = fx + s * 0.2 * u, ey = fy - 0.08 * u;
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex, ey, 0.108 * u, 0, TAU); ctx.fill();
+        ctx.strokeStyle = ink; ctx.lineWidth = 0.03 * u; ctx.stroke();
+        ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(ex, ey + 0.005 * u, 0.05 * u, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex + 0.015 * u, ey - 0.015 * u, 0.017 * u, 0, TAU); ctx.fill();
+        ctx.strokeStyle = ink; ctx.lineWidth = 0.03 * u;
+        ctx.beginPath(); ctx.moveTo(ex - 0.08 * u, ey - 0.16 * u); ctx.lineTo(ex + 0.08 * u, ey - 0.18 * u + s * 0.02 * u); ctx.stroke();
+      }
+      ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(fx, fy + 0.2 * u, 0.05 * u, 0, TAU); ctx.fill();
+      break;
+    case 5: { // 紫: 眠そう(閉じかけの目・小さく開いた口・Z)
+      ctx.strokeStyle = ink; ctx.lineWidth = 0.05 * u;
+      for (const s of [-1, 1]) {
+        const ex = fx + s * 0.2 * u, ey = fy - 0.05 * u;
+        ctx.beginPath(); ctx.moveTo(ex - 0.09 * u, ey - 0.025 * u); ctx.lineTo(ex + 0.09 * u, ey + 0.025 * u); ctx.stroke();
+      }
+      ctx.fillStyle = '#4a1d62';
+      ctx.beginPath(); ctx.ellipse(fx + 0.02 * u, fy + 0.2 * u, 0.04 * u, 0.055 * u, 0, 0, TAU); ctx.fill();
+      const k = u * 0.13, x0 = g.l + g.w * 0.68, y0 = g.t + g.h * 0.1 + Math.sin(t * 0.05) * 0.02 * u;
+      ctx.strokeStyle = 'rgba(255,255,255,0.92)'; ctx.lineWidth = 0.04 * u;
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 + k, y0); ctx.lineTo(x0, y0 + k); ctx.lineTo(x0 + k, y0 + k); ctx.stroke();
+      break;
+    }
+  }
+  ctx.restore();
+}
+
+function drawBackground() {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#2b2166'); g.addColorStop(1, '#130f2b');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const t = G.frame;
+  for (let i = 0; i < 7; i++) {
+    const x = (i * 83 + 40 + Math.sin(t * 0.004 + i) * 30) % W;
+    const y = (H - ((t * (0.15 + i * 0.05) + i * 120) % (H + 80))) + 40;
+    ctx.fillStyle = 'rgba(255,255,255,0.045)';
+    ctx.beginPath(); ctx.arc(x, y, 14 + (i % 3) * 9, 0, TAU); ctx.fill();
+  }
+}
+
+function drawField() {
+  const t = G.frame;
+  // 枠
+  rr(FX - 7, FY - 7, FW + 14, FH + 14, 16);
+  ctx.fillStyle = '#0c0920'; ctx.fill();
+  ctx.lineWidth = 3; ctx.strokeStyle = '#8576e0'; ctx.stroke();
+  ctx.save();
+  rr(FX, FY, FW, FH, 8); ctx.clip();
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+    ctx.fillStyle = (x + y) % 2 ? '#191435' : '#1e1842';
+    ctx.fillRect(FX + x * CELL, FY + y * CELL, CELL, CELL);
+  }
+  // 出現位置の目印(×)
+  {
+    const cx = FX + (SPAWN_X + 0.5) * CELL, cy = FY + (SPAWN_Y + 0.5) * CELL, r = 9;
+    ctx.strokeStyle = 'rgba(255,90,100,0.28)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(cx - r, cy - r); ctx.lineTo(cx + r, cy + r); ctx.moveTo(cx + r, cy - r); ctx.lineTo(cx - r, cy + r); ctx.stroke();
+  }
+
+  // 盤面のぽよ
+  const items = [];
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+    const v = G.board[y][x];
+    if (!v) continue;
+    const o = G.off[y][x];
+    const cx = FX + (x + 0.5) * CELL, by = FY + (y + 1 - o) * CELL;
+    let sx = 1, sy = 1, flash = 0;
+    const clearing = G.clr[y][x];
+    if (o > 0) { sy = 1.08; sx = 0.95; }
+    else if (clearing) {
+      flash = (Math.floor(G.clearT / 3) % 2 === 0) ? 0.7 : 0.08;
+      sx = sy = 1 + 0.07 * Math.sin(G.clearT * 0.6);
+    } else if (G.sq[y][x] > 0) {
+      const p = G.sq[y][x] / SQUISH_FRAMES;
+      sy = 1 - 0.3 * p * (0.5 + 0.5 * Math.cos((1 - p) * Math.PI * 3));
+      sx = 1 + (1 - sy) * 0.7;
+    } else {
+      const w = Math.sin(t * 0.09 + x * 1.7 + y * 1.1);
+      sy = 1 + 0.02 * w; sx = 1 - 0.013 * w;
+    }
+    items.push({ v, x, y, cx, by, sx, sy, flash, still: o === 0 && !clearing, g: geom(cx, by, CELL, sx, sy) });
+  }
+  for (const it of items) drawBody(it.v, it.g);
+  // 同色の隣接ぽよをつなぐ(ぷにっと感)
+  for (const it of items) {
+    if (!it.still) continue;
+    const c = COLORS[it.v].base;
+    ctx.fillStyle = c;
+    const rv = G.board[it.y][it.x + 1];
+    if (it.x + 1 < COLS && rv === it.v && G.off[it.y][it.x + 1] === 0 && !G.clr[it.y][it.x + 1]) {
+      ctx.fillRect(it.cx, FY + (it.y + 0.5) * CELL - CELL * 0.22, CELL, CELL * 0.44);
+    }
+    const dv = it.y + 1 < ROWS ? G.board[it.y + 1][it.x] : 0;
+    if (dv === it.v && G.off[it.y + 1][it.x] === 0 && !G.clr[it.y + 1][it.x]) {
+      ctx.fillRect(it.cx - CELL * 0.22, FY + (it.y + 0.5) * CELL, CELL * 0.44, CELL);
+    }
+  }
+  for (const it of items) drawDecor(it.v, it.g, t + it.x * 13 + it.y * 7, it.flash);
+
+  // 操作中の組 + 着地予測
+  const f = G.fall;
+  if (f && G.phase !== 'title') {
+    const d = DIRS[f.rot];
+    if (G.phase === 'playing') {
+      let dd = 0;
+      while (placeable(f.ax, f.ay + dd + 1, f.rot)) dd++;
+      if (dd > 0) {
+        ctx.save(); ctx.globalAlpha = 0.32; ctx.lineWidth = 3;
+        for (const [px, py, c] of [[f.ax, f.ay + dd, f.ca], [f.ax + d[0], f.ay + d[1] + dd, f.cb]]) {
+          if (py < 0) continue;
+          ctx.strokeStyle = COLORS[c].light;
+          ctx.beginPath(); ctx.arc(FX + (px + 0.5) * CELL, FY + (py + 0.5) * CELL, CELL * 0.3, 0, TAU); ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+    const w = Math.sin(t * 0.22);
+    const sy = 1 + 0.035 * w, sx = 1 - 0.025 * w;
+    const parts = [[f.ax, f.ay, f.ca], [f.ax + d[0], f.ay + d[1], f.cb]];
+    for (const [px, py, c] of parts) {
+      drawPoyo(c, FX + (px + 0.5) * CELL, FY + (py + 1 + f.frac) * CELL, CELL, sx, sy, t, 0);
+    }
+  }
+
+  // 破片パーティクル
+  for (const p of G.particles) {
+    const a = Math.max(0, Math.min(1, p.life / p.max * 1.6));
+    ctx.save();
+    ctx.globalAlpha = a; ctx.translate(p.x, p.y);
+    if (p.star) {
+      ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(0, 0, p.size * a, 0, TAU); ctx.fill();
+    } else {
+      ctx.rotate(p.rot); const s = p.size * (0.4 + 0.6 * a);
+      rr(-s / 2, -s / 2, s, s, s * 0.3); ctx.fillStyle = p.color; ctx.fill();
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+
+  // ポップアップ(連鎖表示など)
+  for (const p of G.popups) {
+    const q = p.t / p.life;
+    let sc = 1, a = 1;
+    if (p.pop) sc = 1 + 0.55 * Math.max(0, 1 - q * 5) + 0.05 * Math.sin(p.t * 0.4);
+    if (q > 0.7) a = (1 - q) / 0.3;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, a);
+    ctx.translate(p.x, p.y - q * 22); ctx.scale(sc, sc);
+    bigText(p.text, 0, 0, p.size, p.color, '#241446');
+    ctx.restore();
+  }
+}
+
+function drawSide() {
+  const cx = FX + FW + 7 + (W - (FX + FW + 7)) / 2; // サイドパネルの中心x
+  label('NEXT', cx, 48, 18, '#cfc8ff', 'center');
+  const drawNext = (pair, top, size, bw, bh) => {
+    rr(cx - bw / 2, top, bw, bh, 14);
+    ctx.fillStyle = 'rgba(8,6,24,0.7)'; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = '#6a5dc8'; ctx.stroke();
+    const pad = (bh - size * 2) / 2;
+    const w = Math.sin(G.frame * 0.1);
+    drawPoyo(pair[1], cx, top + pad + size, size, 1 - 0.02 * w, 1 + 0.03 * w, G.frame, 0); // 子ぽよ(上)
+    drawPoyo(pair[0], cx, top + pad + size * 2, size, 1 - 0.02 * w, 1 + 0.03 * w, G.frame + 20, 0); // 軸ぽよ(下)
+  };
+  if (G.next[0]) drawNext(G.next[0], 62, 44, 128, 112);
+  if (G.next[1]) drawNext(G.next[1], 186, 34, 100, 88);
+
+  const L = FX + FW + 24, R = W - 16;
+  const stat = (name, val, y) => {
+    label(name, L, y, 14, '#a9a0e0', 'left');
+    label(String(val), R, y + 22, 24, '#ffffff', 'right');
+  };
+  stat('レベル', G.level, 300);
+  // 次のレベルまでのゲージ
+  const prog = (G.totalErased % ERASE_PER_LEVEL) / ERASE_PER_LEVEL;
+  rr(L, 342, R - L, 7, 3.5); ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fill();
+  if (prog > 0) { rr(L, 342, Math.max(7, (R - L) * prog), 7, 3.5); ctx.fillStyle = '#ffd93b'; ctx.fill(); }
+  stat('スコア', G.score, 362);
+  stat('消した数', G.totalErased, 420);
+  stat('最大連鎖', G.maxChain, 478);
+
+  label('← →  いどう', L, 548, 12, '#8d84d0', 'left', 'normal');
+  label('↓ 加速  ↑ 落とす', L, 565, 12, '#8d84d0', 'left', 'normal');
+  label('Z / X  回転', L, 582, 12, '#8d84d0', 'left', 'normal');
+  label('色数 ' + colorCountFor(G.level) + '色', L, 599, 12, '#8d84d0', 'left', 'normal');
+}
+
+function drawTitle() {
+  const t = G.frame;
+  const chars = ['ぽ', 'よ', 'ぽ', 'よ'], cols = ['#ff7a80', '#6fa6ff', '#6fe08d', '#ffe066'];
+  for (let i = 0; i < 4; i++) {
+    const bounce = Math.abs(Math.sin(t * 0.06 + i * 0.7)) * 22;
+    bigText(chars[i], 90 + i * 100, 150 - bounce, 104, cols[i], '#ffffff', 14);
+    bigText(chars[i], 90 + i * 100, 150 - bounce, 104, cols[i], '#3a2380', 0.1);
+  }
+  const size = 70;
+  for (let i = 1; i <= 5; i++) {
+    const ph = t * 0.09 + i * 0.9, sinv = Math.sin(ph);
+    const jump = Math.max(0, sinv) * 34;
+    const sq = sinv < -0.6 ? 0.85 : 1 + 0.05 * sinv;
+    drawPoyo(i, 48 + i * 64 - 20, 340 - jump, size, 1 + (1 - sq) * 0.7, sq, t + i * 11, 0);
+  }
+  if (Math.floor(t / 30) % 2 === 0) bigText('Enter・スペース・タップ でスタート', W / 2, 412, 22, '#ffffff', '#3a2380', 6);
+  rr(40, 450, W - 80, 150, 16); ctx.fillStyle = 'rgba(8,6,24,0.55)'; ctx.fill();
+  const lines = [
+    '← →  いどう　　↓  はやく落とす',
+    'Z / X  左右に回転　　↑ / スペース  一気に落とす',
+    '同じ色を4つ以上つなげると消えるよ！',
+    '連鎖をつなげてハイスコアをねらおう',
+    'スマホは画面下のボタンで操作できます',
+  ];
+  lines.forEach((s, i) => label(s, W / 2, 476 + i * 27, 15, i < 2 ? '#e4e0ff' : '#b3abf0', 'center', 'normal'));
+}
+
+function drawGameOver() {
+  ctx.fillStyle = 'rgba(8,5,25,0.62)'; ctx.fillRect(0, 0, W, H);
+  rr(50, 190, W - 100, 270, 22); ctx.fillStyle = 'rgba(30,22,80,0.95)'; ctx.fill();
+  ctx.lineWidth = 3; ctx.strokeStyle = '#8576e0'; ctx.stroke();
+  bigText('ゲームオーバー', W / 2, 242, 40, '#ff7a80', '#2a1650');
+  label('スコア', W / 2, 305, 16, '#a9a0e0', 'center');
+  label(String(G.score), W / 2, 338, 38, '#ffffff', 'center');
+  label('最大連鎖  ' + G.maxChain + ' 連鎖　／　レベル ' + G.level, W / 2, 384, 18, '#ffe066', 'center');
+  if (G.goTimer >= GAMEOVER_LOCK) {
+    if (Math.floor(G.frame / 30) % 2 === 0) label('Enter・スペース・タップ でもう一度', W / 2, 428, 18, '#ffffff', 'center');
+  }
+}
+
+function render() {
+  fit();
+  ctx.setTransform(K, 0, 0, K, 0, 0);
+  drawBackground();
+  if (G.phase === 'title') { drawTitle(); return; }
+  drawField();
+  drawSide();
+  if (G.phase === 'gameover') drawGameOver();
+}
+
+/* =====================================================================
+ *  入力 (キーボード / タッチ)
+ * ===================================================================== */
+function tryStart() {
+  if (G.phase === 'title') { startGame(); return true; }
+  if (G.phase === 'gameover' && G.goTimer >= GAMEOVER_LOCK) { startGame(); return true; }
+  return false;
+}
+function uiPress(name, down) {
+  if (G.phase !== 'playing') { if (down) tryStart(); return; }
+  input(name, down);
+}
+
+const KEYMAP = {
+  ArrowLeft: 'left', ArrowRight: 'right', ArrowDown: 'down',
+  ArrowUp: 'hardDrop', Space: 'hardDrop', KeyZ: 'rotL', KeyX: 'rotR',
+};
+window.addEventListener('keydown', e => {
+  initAudio();
+  const name = KEYMAP[e.code];
+  if (name || e.code === 'Enter') e.preventDefault();
+  if (e.repeat) return;
+  if (G.phase !== 'playing') {
+    if (name || e.code === 'Enter') tryStart();
+    return;
+  }
+  if (name) input(name, true);
+}, { passive: false });
+window.addEventListener('keyup', e => {
+  const name = KEYMAP[e.code];
+  if (name === 'left' || name === 'right' || name === 'down') input(name, false);
+});
+window.addEventListener('blur', () => {
+  G.keys.left = G.keys.right = G.keys.down = false;
+});
+
+canvas.addEventListener('pointerdown', e => {
+  initAudio();
+  if (G.phase !== 'playing') { e.preventDefault(); tryStart(); }
+});
+document.querySelectorAll('#pad .btn').forEach(btn => {
+  const act = btn.dataset.act;
+  const pointers = new Set(); // このボタンを押している指(ポインターID)
+  const release = e => {
+    if (!pointers.delete(e.pointerId)) return;
+    if (pointers.size > 0) return; // 他の指がまだ押している間は解除しない
+    btn.classList.remove('on');
+    uiPress(act, false);
+  };
+  btn.addEventListener('pointerdown', e => {
+    e.preventDefault(); initAudio();
+    try { btn.setPointerCapture(e.pointerId); } catch (err) {}
+    pointers.add(e.pointerId);
+    btn.classList.add('on');
+    uiPress(act, true);
+  });
+  btn.addEventListener('pointerup', release);
+  btn.addEventListener('pointercancel', release);
+  btn.addEventListener('lostpointercapture', release);
+  btn.addEventListener('contextmenu', e => e.preventDefault());
+});
+document.addEventListener('contextmenu', e => e.preventDefault());
+
+/* =====================================================================
+ *  メインループ (rAF + 固定1/60秒の論理フレーム)
+ * ===================================================================== */
+let auto = true, lastTime = performance.now(), acc = 0;
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(100, now - lastTime);
+  lastTime = now;
+  if (auto) {
+    acc += dt;
+    let n = 0;
+    while (acc >= FRAME_MS && n < 6) { tick(); acc -= FRAME_MS; n++; }
+    if (n >= 6) acc = 0;
+  }
+  render();
+}
+
+/* =====================================================================
+ *  デバッグ / 検証用 API
+ * ===================================================================== */
+function resolveNow() {
+  // アニメを省略して 消去判定→(消去)→重力 を変化がなくなるまで繰り返し、スコア・連鎖数を確定する。
+  // 最初の判定はセットされた盤面のまま行い、重力は消去の後にだけ適用する。
+  const animating = G.sub === 'clear' || G.sub === 'drop';
+  let chain = animating ? G.chain : 0;
+  // 落下中の組は一時的に盤面から取り除き(組のマスは重力の障害物にしない)、盤面だけを最後まで処理して後で戻す
+  const fl = G.phase === 'playing' ? G.fall : null;
+  if (fl) G.fall = null;
+  if (G.sub === 'clear' && G.clearing) {
+    // 点滅中のグループは enterCheck() で計上済み: 二重に数えず、消去だけ実行して連鎖数を引き継ぐ
+    chain = G.curChain;
+    for (const g of G.clearing) for (const [x, y] of g.cells) G.board[y][x] = 0;
+    applyGravity(false);
+  }
+  G.off = grid(0); G.vel = grid(0); G.clr = grid(false); G.clearing = null;
+  let first = true;
+  for (;;) {
+    let groups = findGroups();
+    // 最初の判定で何も無く、盤面が浮いている場合だけ重力で整えてから再判定する
+    if (first && !groups.length && applyGravity(false)) groups = findGroups();
+    first = false;
+    if (!groups.length) break;
+    chain++;
+    accountClear(groups, chain);
+    for (const g of groups) for (const [x, y] of g.cells) G.board[y][x] = 0;
+    applyGravity(false);
+  }
+  G.lastChain = chain;
+  if (chain > G.maxChain) G.maxChain = chain;
+  G.chain = 0;
+  // 組を元の位置へ戻す。元のマスが盤面ぽよで埋まっていれば組全体を上へずらして2個とも置ける位置を探し、
+  // 置ける場所が無ければゲームオーバー
+  if (fl) {
+    let ok = placeable(fl.ax, fl.ay, fl.rot);
+    for (let k = 1; k <= ROWS && !ok; k++) {
+      if (placeable(fl.ax, fl.ay - k, fl.rot)) { fl.ay -= k; fl.cnt = 0; fl.frac = 0; ok = true; }
+    }
+    if (!ok) { gameOver(); return; }
+    G.fall = fl;
+    return;
+  }
+  if (G.phase === 'playing' && animating) G.sub = 'spawn';
+}
+
+function setBoard(g) {
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+    let v = g && g[y] ? Number(g[y][x]) : 0;
+    v = Number.isFinite(v) ? Math.max(0, Math.min(MAX_COLORS, Math.floor(v))) : 0;
+    G.board[y][x] = v;
+  }
+  G.off = grid(0); G.vel = grid(0); G.sq = grid(0); G.clr = grid(false);
+  G.clearing = null; G.chain = 0; G.fall = null;
+  if (G.phase === 'playing') G.sub = 'spawn';
+}
+
+function spawnPair(ca, cb) {
+  if (G.phase !== 'playing') return; // ゲームオーバー中などは falling を一切変更しない
+  const c1 = Math.max(1, Math.min(MAX_COLORS, ca | 0)), c2 = Math.max(1, Math.min(MAX_COLORS, cb | 0));
+  // 進行中の消去・落下を先に確定させ、盤面と状態を整合させてから出現させる
+  if (G.phase === 'playing' && (G.sub === 'clear' || G.sub === 'drop')) resolveNow();
+  G.clearing = null;
+  if (G.phase === 'playing' && (G.board[SPAWN_Y][SPAWN_X] !== 0 || G.board[SPAWN_Y - 1][SPAWN_X] !== 0)) {
+    G.fall = null; // 出現失敗: 通常の spawn() と同じく falling を残さない
+    gameOver();
+    return;
+  }
+  G.fall = newFall(c1, c2);
+  G.sub = 'fall';
+}
+
+function getState() {
+  const f = G.fall;
+  let falling = null;
+  if (f) {
+    const d = DIRS[f.rot];
+    falling = { ax: f.ax, ay: f.ay, bx: f.ax + d[0], by: f.ay + d[1], ca: f.ca, cb: f.cb };
+  }
+  return {
+    phase: G.phase,
+    board: G.board.map(r => r.slice()),
+    falling,
+    score: G.score, maxChain: G.maxChain, lastChain: G.lastChain, totalErased: G.totalErased,
+    level: G.level, colorCount: colorCountFor(G.level), fallInterval: fallIntervalFor(G.level),
+    next: G.next.map(p => p.slice()),
+    resolving: G.phase === 'playing' && (G.sub === 'drop' || G.sub === 'clear'),
+  };
+}
+
+window.__poyo = {
+  getState,
+  debug: {
+    start() { startGame(); },
+    setAuto(b) { auto = !!b; acc = 0; },
+    step(n) { n = n === undefined ? 1 : n | 0; for (let i = 0; i < n; i++) tick(); },
+    setBoard,
+    spawnPair,
+    resolveNow,
+    input,
+    setStats(o) {
+      o = o || {};
+      if (typeof o.score === 'number') G.score = o.score;
+      if (typeof o.totalErased === 'number') { G.totalErased = o.totalErased; G.level = levelFor(o.totalErased); }
+      if (typeof o.level === 'number') G.level = Math.max(1, Math.floor(o.level));
+      if (typeof o.maxChain === 'number') G.maxChain = o.maxChain;
+      if (typeof o.lastChain === 'number') G.lastChain = o.lastChain;
+      refillNext(); // 新しい色数で次の組を作り直す
+    },
+  },
+};
+
+refillNext();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
