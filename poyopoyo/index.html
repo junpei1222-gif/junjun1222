@@ -17,10 +17,31 @@
   }
   #stage { flex: 1 1 auto; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; }
   canvas { display: block; border-radius: 14px; box-shadow: 0 6px 30px rgba(0,0,0,.55); touch-action: none; }
+
+  /* ひとり用パッド */
   #pad {
-    flex: 0 0 auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+    flex: 0 0 auto; display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px;
     width: min(100%, 480px); padding: 8px 0 12px; box-sizing: border-box;
   }
+  #pad .btn { grid-column: span 2; }
+  #pad .btn.rot { grid-column: span 3; }
+  /* 対戦用パッド(2組) */
+  #padVs {
+    flex: 0 0 auto; display: none; gap: 14px; width: min(100%, 880px); padding: 8px 0 12px; box-sizing: border-box;
+  }
+  .vp { flex: 1 1 0; min-width: 0; display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+  .vp .btn {
+    grid-column: span 2; height: clamp(40px, 7.5vh, 64px); border-radius: 14px;
+    font-size: clamp(15px, 2.6vh, 22px); letter-spacing: 0;
+    box-shadow: 0 4px 0 #2c2475, 0 6px 10px rgba(0,0,0,.4);
+  }
+  .vp .btn.rot { grid-column: span 3; box-shadow: 0 4px 0 #7a1f4b, 0 6px 10px rgba(0,0,0,.4); }
+  #app.solo #pad { display: grid; }
+  #app.vs #padVs { display: flex; }
+  #app.vs #pad, #app.solo #padVs, #app.title #pad, #app.title #padVs { display: none; }
+  #app.cpu #padVs { max-width: 440px; }
+  #app.cpu .vp[data-p="1"] { display: none; }
+
   .btn {
     height: clamp(52px, 9.5vh, 82px); border: 0; border-radius: 18px; color: #fff;
     font: inherit; font-size: clamp(16px, 3.2vh, 24px); font-weight: bold; letter-spacing: .04em;
@@ -28,38 +49,52 @@
     touch-action: none; cursor: pointer; padding: 0; transition: transform .04s;
   }
   .btn.rot { background: linear-gradient(#e0679a, #b43c72); box-shadow: 0 5px 0 #7a1f4b, 0 8px 14px rgba(0,0,0,.4); }
-  .btn.drop { background: linear-gradient(#35b7a0, #1f8a77); box-shadow: 0 5px 0 #0f5b4d, 0 8px 14px rgba(0,0,0,.4); }
   .btn.on { transform: translateY(4px); filter: brightness(1.2); box-shadow: 0 1px 0 #2c2475; }
 </style>
 </head>
 <body>
-<div id="app">
+<div id="app" class="title">
   <div id="stage"><canvas id="cv" width="480" height="640"></canvas></div>
   <div id="pad">
-    <button class="btn rot"  data-act="rotL">↺ 左回転</button>
-    <button class="btn drop" data-act="hardDrop">⤓ 落とす</button>
-    <button class="btn rot"  data-act="rotR">↻ 右回転</button>
-    <button class="btn" data-act="left">◀</button>
-    <button class="btn" data-act="down">▼</button>
-    <button class="btn" data-act="right">▶</button>
+    <button class="btn rot" data-p="0" data-act="rotL">↺ 左回転</button>
+    <button class="btn rot" data-p="0" data-act="rotR">↻ 右回転</button>
+    <button class="btn" data-p="0" data-act="left">◀</button>
+    <button class="btn" data-p="0" data-act="down">▼</button>
+    <button class="btn" data-p="0" data-act="right">▶</button>
+  </div>
+  <div id="padVs">
+    <div class="vp" data-p="0">
+      <button class="btn rot" data-p="0" data-act="rotL">↺</button>
+      <button class="btn rot" data-p="0" data-act="rotR">↻</button>
+      <button class="btn" data-p="0" data-act="left">◀</button>
+      <button class="btn" data-p="0" data-act="down">▼</button>
+      <button class="btn" data-p="0" data-act="right">▶</button>
+    </div>
+    <div class="vp" data-p="1">
+      <button class="btn rot" data-p="1" data-act="rotL">↺</button>
+      <button class="btn rot" data-p="1" data-act="rotR">↻</button>
+      <button class="btn" data-p="1" data-act="left">◀</button>
+      <button class="btn" data-p="1" data-act="down">▼</button>
+      <button class="btn" data-p="1" data-act="right">▶</button>
+    </div>
   </div>
 </div>
 
 <script>
 'use strict';
 /* =====================================================================
- *  ぽよぽよ  -  単一HTMLの落ちものパズル
+ *  ぽよぽよ v2  -  単一HTMLの落ちものパズル (ひとり用 / 2人対戦 / CPU対戦の席)
  *  主要な定数はここにまとめる
  * ===================================================================== */
 
 // ---- フィールド ----
 const COLS = 6, ROWS = 12;            // 横6列 x 縦12段
-const CELL = 48;                      // 1マスの論理ピクセル
 const SPAWN_X = 2, SPAWN_Y = 1;       // 軸ぽよの出現位置(列2, 行1)。子ぽよはその1つ上(行0)
 const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // 子ぽよの向き: 0=上 1=右 2=下 3=左
 const MIN_GROUP = 4;                  // 消えるのに必要な連結数
+const OJAMA = 6;                      // 盤面値6 = おじゃまぽよ
 
-// ---- 色定義 (1..5) ----
+// ---- 色定義 (1..5 = 通常色, 6 = おじゃま) ----
 const COLORS = [
   null,
   { name: '赤',   base: '#ff5a5f', light: '#ffa3a0', dark: '#c3303c' }, // 1: 元気な笑顔
@@ -67,10 +102,11 @@ const COLORS = [
   { name: '緑',   base: '#46d46d', light: '#a1f0b2', dark: '#22914a' }, // 3: にっこり穏やか
   { name: '黄',   base: '#ffd93b', light: '#fff09a', dark: '#c99a10' }, // 4: びっくり顔
   { name: '紫',   base: '#b36cff', light: '#dbb3ff', dark: '#7a3cc4' }, // 5: 眠そう
+  { name: '灰',   base: '#a3a1b4', light: '#d6d4e2', dark: '#5f5d73' }, // 6: おじゃま(困った顔)
 ];
 const BASE_COLORS = 4;                // 序盤の色数
 const MAX_COLORS = 5;
-const COLOR5_LEVEL = 3;               // このレベル以上で5色目(紫)が出現
+const COLOR5_LEVEL = 3;               // このレベル以上で5色目(紫)が出現(ひとり用のみ)
 
 // ---- レベルと速度 ----
 const ERASE_PER_LEVEL = 20;           // 消した総数がこの個数増えるごとにレベル+1
@@ -82,12 +118,26 @@ const LOCK_DELAY = 24;                // 着地してから固定されるまで
 const SOFT_LOCK = 2;                  // ↓押下中の固定猶予
 const MAX_LOCK_RESETS = 8;            // 操作による猶予リセットの上限
 const DAS = 12, ARR = 3;              // キーリピート(初回待ち / 繰り返し間隔)
+const VS_FALL_INTERVAL = FALL_BASE;   // 対戦の落下間隔(2人対戦は両者これ。CPU戦のプレイヤー側もこれ)
+
+// ---- CPU AI (添字 1=やさしい 2=ふつう 3=つよい) ----
+const CPU_FALL = [0, 60, 45, 27];        // CPU側の落下間隔(フレーム/1マス)。CPU戦のみ。やさしい=遅い / ふつう=人間と同じ / つよい=速い
+const CPU_MOVE_WAIT = [0, 8, 5, 3];      // 左右移動の間隔(フレーム/1マス)
+const CPU_ROT_WAIT = [0, 14, 8, 5];      // 回転の間隔(フレーム)
+const CPU_THINK_WAIT = [0, 24, 12, 4];   // 組が出現してから最初の操作までの間(フレーム)
+const CPU_SOFT_RATE = [0, 0, 0.5, 1];    // 配置位置に着いたらソフトドロップする確率(やさしい=使わない)
+const CPU_EASY_RANDOM = 0.5;             // やさしい: ランダムな合法手を打つ割合
+const CPU_TOP_N = 3;                     // ふつう: 上位何候補からランダムに選ぶか
+
+// ---- おじゃま ----
+const OJAMA_UNIT = 70;                // この得点ごとにおじゃま1個
+const OJAMA_MAX_DROP = 30;            // 1回に落とす最大個数
 
 // ---- 演出タイミング ----
 const FRAME_MS = 1000 / 60;           // 1論理フレーム
 const SQUISH_FRAMES = 16;             // 着地で潰れる時間
 const CLEAR_FRAMES = 30;              // 消える前の点滅時間
-const GAMEOVER_LOCK = 45;             // ゲームオーバー直後の誤リスタート防止
+const GAMEOVER_LOCK = 45;             // ゲームオーバー直後の誤操作防止
 
 // ---- スコア ----
 /*
@@ -99,6 +149,7 @@ const GAMEOVER_LOCK = 45;             // ゲームオーバー直後の誤リス
  *                      k=1:0, 2:+3, 3:+6, 4:+12, 5以上:+24 (ぷよぷよ風)
  *   例) 4個を1連鎖で消す = 4×10×1 = 40点 / 5個なら 5×10×(1+1) = 100点
  *       赤4+青4を同時に消す = 8×10×(1+3) = 320点
+ *   対戦では、この得点を70で割った個数(端数は繰り越し)のおじゃまを相手へ送る(おじゃまの巻き込み消しは得点に入らない)
  */
 const CHAIN_MULT_CAP = 512;
 const chainMultiplier = c => Math.min(CHAIN_MULT_CAP, Math.pow(2, c - 1));
@@ -115,100 +166,168 @@ const colorCountFor = level => (level >= COLOR5_LEVEL ? MAX_COLORS : BASE_COLORS
 const fallIntervalFor = level => Math.max(FALL_MIN, FALL_BASE - (level - 1) * FALL_STEP);
 
 // ---- 画面レイアウト ----
-const W = 480, H = 640;
-const FX = 16, FY = 32;               // フィールド左上
-const FW = COLS * CELL, FH = ROWS * CELL;
+const LAYOUT_SOLO = { W: 480, H: 640, cell: 48, fields: [{ ox: 16, oy: 32 }] };
+const LAYOUT_VS   = { W: 880, H: 640, cell: 40, fields: [{ ox: 140, oy: 96 }, { ox: 500, oy: 96 }] };
+let W = LAYOUT_SOLO.W, H = LAYOUT_SOLO.H;
 const TAU = Math.PI * 2;
 const FONT = '"Hiragino Maru Gothic ProN","Hiragino Sans","Yu Gothic UI","Meiryo","Noto Sans CJK JP","Noto Sans JP",sans-serif';
+const LEVEL_NAMES = ['', 'やさしい', 'ふつう', 'つよい'];
 
 /* =====================================================================
  *  ゲーム状態
+ *  G      : 全体(モード・フェーズ・勝敗)
+ *  field  : プレイヤー1人ぶんの盤面状態 (makeField)
  * ===================================================================== */
 const grid = v => Array.from({ length: ROWS }, () => new Array(COLS).fill(v));
 
 const G = {
+  mode: 'solo',              // 'solo' | 'cpu' | '2p'
+  cpuLevel: 2,               // 1=やさしい 2=ふつう 3=つよい
   phase: 'title',            // 'title' | 'playing' | 'gameover'
-  sub: 'spawn',              // 'fall'(操作中) | 'drop'(落下アニメ) | 'clear'(消去アニメ) | 'spawn'(出現待ち)
+  winner: null,              // null | 0 | 1  (対戦終了時。引き分けは null + draw=true)
+  draw: false,               // 同一フレームで両者が出現不能になった引き分け
+  inTick: false,             // tick() のフィールド処理中(対戦の勝敗確定を1フレーム分まとめる)
+  losers: [],                // そのフレームで出現不能になったフィールド
+  ojamaQueue: [],            // tick 中に発生したおじゃま { f, k }。フレーム末尾でまとめて pending に反映(処理順依存の排除)
   frame: 0,
-  board: grid(0),            // 0=空 1..5=色
-  off: grid(0),              // 落下アニメ用: 最終位置より上にずれているマス数
-  vel: grid(0),
-  sq: grid(0),               // 着地の潰れタイマー
-  clr: grid(false),          // 消去アニメ中フラグ
-  clearT: 0, clearing: null, curChain: 0,
-  fall: null,                // 操作中の組 {ax, ay, rot, ca, cb, cnt, lock, resets, frac, maxAy}
-  next: [],                  // [[軸色, 子色], [軸色, 子色]]
-  score: 0, totalErased: 0, level: 1, maxChain: 0, lastChain: 0, chain: 0,
   goTimer: 0,
-  keys: { left: false, right: false, down: false },
-  lastDir: 0, hold: 0,
-  particles: [], popups: [],
+  players: [],
 };
+const heldKeys = new Map();  // 'idx:name' -> 押されているキーコードの集合(キーボード)
+const touchHeld = new Map(); // 'idx:name' -> 押しているタッチボタンの数(キーボードとは別ソース)
+const touchBtns = [];        // タッチボタンごとの { pointers, el }(リセット用)
 
-const randColor = () => 1 + Math.floor(Math.random() * colorCountFor(G.level));
-const randPair = () => [randColor(), randColor()];
-function refillNext() { G.next = [randPair(), randPair()]; }
-
-function resetGame() {
-  G.board = grid(0); G.off = grid(0); G.vel = grid(0); G.sq = grid(0); G.clr = grid(false);
-  G.clearT = 0; G.clearing = null; G.curChain = 0; G.fall = null;
-  G.score = 0; G.totalErased = 0; G.level = 1; G.maxChain = 0; G.lastChain = 0; G.chain = 0;
-  G.keys.left = G.keys.right = G.keys.down = false; G.lastDir = 0; G.hold = 0;
-  G.particles = []; G.popups = []; G.goTimer = 0;
-  refillNext();
+function makeField(idx, layout, vs) {
+  const f = {
+    idx,
+    cell: layout.cell, ox: layout.fields[idx].ox, oy: layout.fields[idx].oy,
+    fw: COLS * layout.cell, fh: ROWS * layout.cell,
+    fallBase: vs ? VS_FALL_INTERVAL : 0,   // 0 ならレベル制(ひとり用)
+  };
+  resetField(f);
+  return f;
 }
 
-function startGame() {
-  resetGame();
-  G.phase = 'playing';
-  spawn();
+function resetField(f) {
+  f.sub = 'spawn';           // 'fall'(操作中) | 'drop'(落下アニメ) | 'clear'(消去アニメ) | 'spawn'(出現待ち)
+  f.board = grid(0);         // 0=空 1..5=色 6=おじゃま
+  f.off = grid(0);           // 落下アニメ用: 最終位置より上にずれているマス数
+  f.vel = grid(0);
+  f.sq = grid(0);            // 着地の潰れタイマー
+  f.clr = grid(false);       // 消去アニメ中フラグ
+  f.clearT = 0; f.clearing = null; f.clearOjama = []; f.curChain = 0;
+  f.fall = null;             // 操作中の組 {ax, ay, rot, ca, cb, cnt, lock, resets, frac, maxAy}
+  f.next = [];               // [[軸色, 子色], [軸色, 子色]]
+  f.score = 0; f.totalErased = 0; f.level = 1; f.maxChain = 0; f.lastChain = 0; f.chain = 0;
+  f.pending = 0;             // まだ落ちていない(自分に来る予定の)おじゃま
+  f.ojamaFrac = 0;           // まだ個数化していない得点
+  f.afterOjama = false;      // おじゃま落下の後始末中(lastChain を上書きしない)
+  f.ojamaDropped = false;    // この出現サイクルでは既におじゃまを落とした(次の組が出るまで再度は落とさない)
+  f.alive = true;
+  f.keys = { left: false, right: false, down: false };
+  f.lastDir = 0; f.hold = 0;
+  f.particles = []; f.popups = [];
+  refillNext(f);
+}
+
+const randColor = f => 1 + Math.floor(Math.random() * colorCountFor(f.level));
+const randPair = f => [randColor(f), randColor(f)];
+function refillNext(f) { f.next = [randPair(f), randPair(f)]; }
+const fieldInterval = f => f.fallBase || fallIntervalFor(f.level);
+const isVs = () => G.mode !== 'solo';
+
+function setUiClass() {
+  const app = document.getElementById('app');
+  app.className = G.phase === 'title' ? 'title' : G.mode === 'solo' ? 'solo' : (G.mode === 'cpu' ? 'vs cpu' : 'vs');
+}
+
+function startMode(mode, opts) {
+  if (mode !== 'solo' && mode !== 'cpu' && mode !== '2p') mode = 'solo';
+  opts = opts || {};
+  if (opts.cpuLevel !== undefined) G.cpuLevel = Math.max(1, Math.min(3, Math.floor(Number(opts.cpuLevel)) || 2));
+  G.mode = mode;
+  const lay = mode === 'solo' ? LAYOUT_SOLO : LAYOUT_VS;
+  W = lay.W; H = lay.H;
+  G.players = mode === 'solo' ? [makeField(0, lay, false)] : [makeField(0, lay, true), makeField(1, lay, true)];
+  if (mode === 'cpu') G.players[1].fallBase = CPU_FALL[G.cpuLevel];   // CPU側だけ難易度で落下間隔を変える
+  G.phase = 'playing'; G.winner = null; G.draw = false; G.losers = []; G.ojamaQueue = []; G.goTimer = 0;
+  clearInputs();
+  setUiClass();
+  for (const f of G.players) spawn(f);
+}
+const startGame = () => startMode('solo');
+
+function goTitle() {
+  G.phase = 'title'; G.winner = null; G.draw = false; G.losers = []; G.ojamaQueue = []; G.goTimer = 0;
+  W = LAYOUT_SOLO.W; H = LAYOUT_SOLO.H;
+  G.players = [makeField(0, LAYOUT_SOLO, false)];
+  clearInputs();
+  setUiClass();
 }
 
 /* =====================================================================
- *  盤面ロジック
+ *  盤面ロジック (すべて対象フィールド f を引数に取る)
  * ===================================================================== */
 const inField = (x, y) => x >= 0 && x < COLS && y < ROWS;
 // 置ける(空いている)か。盤面外(y<0 を含む)は置けない。
 // これにより組の2個は常に盤面内にあり、固定時に必ず2個とも盤面へ書き込める
-const isFree = (x, y) => inField(x, y) && y >= 0 && G.board[y][x] === 0;
-function placeable(ax, ay, rot) {
+const isFree = (f, x, y) => inField(x, y) && y >= 0 && f.board[y][x] === 0;
+function placeable(f, ax, ay, rot) {
   const d = DIRS[rot];
-  return isFree(ax, ay) && isFree(ax + d[0], ay + d[1]);
+  return isFree(f, ax, ay) && isFree(f, ax + d[0], ay + d[1]);
 }
-const canAct = () => G.phase === 'playing' && G.sub === 'fall' && !!G.fall;
+const canAct = f => G.phase === 'playing' && f.sub === 'fall' && !!f.fall;
 
-function spawn() {
-  const blocked = G.board[SPAWN_Y][SPAWN_X] !== 0 || G.board[SPAWN_Y - 1][SPAWN_X] !== 0;
-  const p = G.next.shift();
-  G.next.push(randPair());
-  if (blocked) { G.fall = null; gameOver(); return; }
-  G.fall = newFall(p[0], p[1]);
-  G.sub = 'fall';
+function spawn(f) {
+  const blocked = f.board[SPAWN_Y][SPAWN_X] !== 0 || f.board[SPAWN_Y - 1][SPAWN_X] !== 0;
+  const p = f.next.shift();
+  f.next.push(randPair(f));
+  if (blocked) { f.fall = null; gameOver(f); return; }
+  f.fall = newFall(p[0], p[1]);
+  f.sub = 'fall';
+  f.ojamaDropped = false;   // 組が出現した: 次の出現サイクルでまたおじゃまを落とせる
 }
 function newFall(ca, cb) {
   return { ax: SPAWN_X, ay: SPAWN_Y, rot: 0, ca, cb, cnt: 0, lock: 0, resets: 0, frac: 0, maxAy: SPAWN_Y };
 }
+// 出現の直前: 対戦で未落下のおじゃまがあれば先に落とす(落下アニメ後、再びここへ戻る)。
+// 1回の出現サイクルで落とすのは最大30個まで: 落とした後に戻ってきたときは ojamaDropped により二重に落とさず出現判定へ進む
+function beginSpawn(f) {
+  if (isVs() && f.pending > 0 && !f.ojamaDropped && dropOjama(f)) { f.sub = 'drop'; return; }
+  spawn(f);
+}
 
-function gameOver() {
+function gameOver(f) {
+  if (G.phase === 'gameover') return;
+  f.alive = false;
+  // 対戦の tick 中は、そのフレームの両フィールドの処理が終わるまで勝敗を確定しない(tick 末尾で concludeGame)
+  if (G.inTick && isVs()) { if (!G.losers.includes(f)) G.losers.push(f); return; }
+  concludeGame([f]);
+}
+// losers: 出現不能になったフィールド。1つなら相手の勝ち、両方なら引き分け
+function concludeGame(losers) {
   G.phase = 'gameover';
   G.goTimer = 0;
-  G.keys.left = G.keys.right = G.keys.down = false;
+  G.draw = isVs() && losers.length >= 2;
+  G.winner = isVs() && losers.length === 1 ? 1 - losers[0].idx : null;
+  G.losers = [];
+  for (const p of G.players) p.keys.left = p.keys.right = p.keys.down = false;
   sfx.gameover();
 }
 
 // 重力: 各列で下に詰める。animate=true なら落下アニメ用のずれを記録。動いたぽよがあれば true
-function applyGravity(animate) {
+function applyGravity(f, animate) {
   let moved = false;
   for (let x = 0; x < COLS; x++) {
     let w = ROWS - 1;
     for (let y = ROWS - 1; y >= 0; y--) {
-      const c = G.board[y][x];
+      const c = f.board[y][x];
       if (!c) continue;
       if (w < 0) continue; // 置き場が無い(通常は起きない): その場に残す
       if (y !== w) {
-        G.board[w][x] = c; G.board[y][x] = 0;
-        G.sq[y][x] = 0; G.sq[w][x] = 0; G.clr[y][x] = false;
-        if (animate) { G.off[w][x] = w - y; G.vel[w][x] = 0; }
+        f.board[w][x] = c; f.board[y][x] = 0;
+        f.sq[y][x] = 0; f.sq[w][x] = 0; f.clr[y][x] = false;
+        if (animate) { f.off[w][x] = w - y; f.vel[w][x] = 0; }
         moved = true;
       }
       w--;
@@ -217,12 +336,12 @@ function applyGravity(animate) {
   return moved;
 }
 
-// 連結成分の大きさが MIN_GROUP 以上のグループを返す(斜めは数えない)
-function findGroups() {
+// 連結成分の大きさが MIN_GROUP 以上のグループを返す(斜めは数えない)。おじゃま(6)は対象外
+function findGroups(f) {
   const seen = grid(false), groups = [];
   for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
-    const c = G.board[y][x];
-    if (!c || seen[y][x]) continue;
+    const c = f.board[y][x];
+    if (!c || c === OJAMA || seen[y][x]) continue;
     const cells = [], stack = [[x, y]];
     seen[y][x] = true;
     while (stack.length) {
@@ -231,7 +350,7 @@ function findGroups() {
       for (const [dx, dy] of DIRS) {
         const nx = cx + dx, ny = cy + dy;
         if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) continue;
-        if (seen[ny][nx] || G.board[ny][nx] !== c) continue;
+        if (seen[ny][nx] || f.board[ny][nx] !== c) continue;
         seen[ny][nx] = true; stack.push([nx, ny]);
       }
     }
@@ -240,92 +359,179 @@ function findGroups() {
   return groups;
 }
 
-function updateLevel() {
-  const lv = levelFor(G.totalErased);
-  if (lv > G.level) {
-    const oldColors = colorCountFor(G.level);
-    G.level = lv;
-    addPopup('レベル ' + lv + '！', { x: FX + FW / 2, y: FY + 90, size: 30, color: '#ffe066', life: 70 });
+// 消えるグループに上下左右で隣接するおじゃまのマス一覧(重複なし)
+function adjacentOjama(f, groups) {
+  const seen = new Set(), out = [];
+  for (const g of groups) for (const [x, y] of g.cells) {
+    for (const [dx, dy] of DIRS) {
+      const nx = x + dx, ny = y + dy;
+      if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) continue;
+      if (f.board[ny][nx] !== OJAMA) continue;
+      const k = ny * COLS + nx;
+      if (seen.has(k)) continue;
+      seen.add(k); out.push([nx, ny]);
+    }
+  }
+  return out;
+}
+
+function updateLevel(f) {
+  if (isVs()) return; // レベル制はひとり用のみ
+  const lv = levelFor(f.totalErased);
+  if (lv > f.level) {
+    const oldColors = colorCountFor(f.level);
+    f.level = lv;
+    addPopup(f, 'レベル ' + lv + '！', { x: f.ox + f.fw / 2, y: f.oy + 90, size: 30, color: '#ffe066', life: 70 });
     if (colorCountFor(lv) > oldColors) {
-      addPopup('紫ぽよ とうじょう！', { x: FX + FW / 2, y: FY + 135, size: 24, color: '#d9a8ff', life: 90 });
+      addPopup(f, '紫ぽよ とうじょう！', { x: f.ox + f.fw / 2, y: f.oy + 135, size: 24, color: '#d9a8ff', life: 90 });
     }
   }
 }
 
-// スコア・消去数・連鎖数を確定する(アニメ有無に依らず共通)
-function accountClear(groups, chain) {
+// スコア・消去数・連鎖数を確定する(アニメ有無に依らず共通)。対戦ではおじゃまの発生・相殺もここで行う
+function accountClear(f, groups, chain) {
   let n = 0;
   for (const g of groups) n += g.cells.length;
-  G.score += scoreFor(groups, chain);
-  G.totalErased += n;
-  G.chain = chain;
-  G.lastChain = chain;
-  if (chain > G.maxChain) G.maxChain = chain;
-  updateLevel();
+  const sc = scoreFor(groups, chain);
+  f.score += sc;
+  f.totalErased += n;
+  f.chain = chain;
+  f.lastChain = chain;
+  if (chain > f.maxChain) f.maxChain = chain;
+  updateLevel(f);
+  if (isVs()) {
+    f.ojamaFrac += sc;
+    const k = Math.floor(f.ojamaFrac / OJAMA_UNIT);
+    f.ojamaFrac -= k * OJAMA_UNIT;
+    sendOjama(f, k);
+  }
+}
+// 発生したおじゃまは、まず自分宛ての pending から相殺し、残りを相手の pending に加える
+// tick 中に発生したものはキューに溜め、フレーム末尾(applyOjamaQueue)で相殺判定と加算を行う
+function sendOjama(f, k) {
+  if (k <= 0) return;
+  if (G.inTick) { G.ojamaQueue.push({ f, k }); return; }
+  applyOjama(f, k);
+}
+function applyOjama(f, k) {
+  const own = Math.min(f.pending, k);
+  f.pending -= own; k -= own;
+  const opp = G.players[1 - f.idx];
+  if (k > 0 && opp) opp.pending += k;
+}
+
+function applyOjamaQueue() {
+  const q = G.ojamaQueue;
+  G.ojamaQueue = [];
+  for (const o of q) applyOjama(o.f, o.k);
+}
+
+// pending のおじゃまを最大30個、上から落とす。置けたもの(または既存ぽよが動いた)なら true
+function dropOjama(f) {
+  const n = Math.min(OJAMA_MAX_DROP, f.pending);
+  if (n <= 0) return false;
+  f.ojamaDropped = true;   // この出現サイクルでは落とし済み(beginSpawn へ再入しても二重に落とさない)
+  let any = applyGravity(f, true); // 念のため盤面を詰めてから積む
+  const per = Math.floor(n / COLS), rem = n % COLS;
+  const cols = [0, 1, 2, 3, 4, 5];
+  for (let i = cols.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [cols[i], cols[j]] = [cols[j], cols[i]]; }
+  const cap = new Array(COLS).fill(0), cnt = new Array(COLS).fill(0);
+  for (let x = 0; x < COLS; x++) for (let y = 0; y < ROWS; y++) if (f.board[y][x] === 0) cap[x]++;
+  // 余りは重ならないランダムな列へ1個ずつ。列の空きを超える割り当ては切り詰める
+  cols.forEach((x, i) => { cnt[x] = Math.min(cap[x], per + (i < rem ? 1 : 0)); });
+  let left = n - cnt.reduce((a, b) => a + b, 0);
+  while (left > 0) {                          // あふれた分を、まだ入れる列へ1個ずつ振り直す
+    let moved = false;
+    for (const x of cols) if (left > 0 && cnt[x] < cap[x]) { cnt[x]++; left--; moved = true; }
+    if (!moved) break;
+  }
+  f.pending -= n - left;                      // それでも置けなかった分(left)は pending に残す
+  for (let x = 0; x < COLS; x++) {
+    let y = ROWS - 1;
+    while (y >= 0 && f.board[y][x] !== 0) y--;
+    for (let j = 0; j < cnt[x]; j++) {
+      const yy = y - j;
+      f.board[yy][x] = OJAMA;
+      f.off[yy][x] = y + 1;                     // 盤面の上端の外から落ちてくる(同じ列の組は間隔を保つ)
+      f.vel[yy][x] = 0; f.sq[yy][x] = 0;
+      any = true;
+    }
+  }
+  f.afterOjama = any;   // 落下アニメ後の finishResolution で lastChain を上書きさせない
+  return any;
 }
 
 // 固定した組を盤面に書き込み、重力→消去判定へ進む
-function lockPair() {
-  const f = G.fall;
-  if (!f) return;
-  const d = DIRS[f.rot];
-  const parts = [[f.ax, f.ay, f.ca], [f.ax + d[0], f.ay + d[1], f.cb]];
+function lockPair(f) {
+  const fl = f.fall;
+  if (!fl) return;
+  const d = DIRS[fl.rot];
+  const parts = [[fl.ax, fl.ay, fl.ca], [fl.ax + d[0], fl.ay + d[1], fl.cb]];
   // 通常は placeable() により範囲内・空きマスのはず。片方でも置けなければ組全体を上へずらして
   // 置ける場所を探し、出現位置まで埋まっていて本当に置けない場合だけ積み上がり(ゲームオーバー)とする
   let shift = -1;
   for (let k = 0; k <= ROWS; k++) {
-    if (parts.every(([x, y]) => isFree(x, y - k))) { shift = k; break; }
+    if (parts.every(([x, y]) => isFree(f, x, y - k))) { shift = k; break; }
   }
   const overflow = shift < 0;
   if (overflow) {
-    for (const [x, y, c] of parts) if (isFree(x, y)) { G.board[y][x] = c; G.sq[y][x] = SQUISH_FRAMES; }
+    for (const [x, y, c] of parts) if (isFree(f, x, y)) { f.board[y][x] = c; f.sq[y][x] = SQUISH_FRAMES; }
   } else {
-    for (const [x, y, c] of parts) { G.board[y - shift][x] = c; G.sq[y - shift][x] = SQUISH_FRAMES; }
+    for (const [x, y, c] of parts) { f.board[y - shift][x] = c; f.sq[y - shift][x] = SQUISH_FRAMES; }
   }
-  G.fall = null;
-  if (overflow) { applyGravity(false); gameOver(); return; }
+  f.fall = null;
+  if (overflow) { applyGravity(f, false); gameOver(f); return; }
   sfx.land();
-  G.chain = 0;
-  if (applyGravity(true)) G.sub = 'drop';
-  else enterCheck();
+  f.chain = 0;
+  if (applyGravity(f, true)) f.sub = 'drop';
+  else enterCheck(f);
 }
 
 // 消去判定。消えるものがあれば消去アニメへ、無ければ連鎖終了して次の組を出す
-function enterCheck() {
-  const groups = findGroups();
-  if (!groups.length) { finishResolution(); return; }
-  const chain = G.chain + 1;
-  accountClear(groups, chain);
-  for (const g of groups) for (const [x, y] of g.cells) G.clr[y][x] = true;
-  G.clearing = groups; G.curChain = chain; G.clearT = 0; G.sub = 'clear';
+function enterCheck(f) {
+  const groups = findGroups(f);
+  if (!groups.length) { finishResolution(f); return; }
+  const chain = f.chain + 1;
+  accountClear(f, groups, chain);
+  const oj = adjacentOjama(f, groups);
+  for (const g of groups) for (const [x, y] of g.cells) f.clr[y][x] = true;
+  for (const [x, y] of oj) f.clr[y][x] = true;
+  f.clearing = groups; f.clearOjama = oj; f.curChain = chain; f.clearT = 0; f.sub = 'clear';
   if (chain >= 2) {
-    addPopup(chain + '連鎖！', {
-      x: FX + FW / 2, y: FY + FH * 0.42, size: Math.min(76, 38 + chain * 5),
+    addPopup(f, chain + '連鎖！', {
+      x: f.ox + f.fw / 2, y: f.oy + f.fh * 0.42, size: Math.min(76, 38 + chain * 5) * f.cell / 48,
       color: 'hsl(' + ((chain * 47) % 360) + ',95%,62%)', life: 75, pop: true,
     });
   }
 }
 
-function finishResolution() {
-  G.lastChain = G.chain;
-  if (G.chain > G.maxChain) G.maxChain = G.chain;
-  G.chain = 0; G.clearing = null;
-  G.sub = 'spawn';
-  if (G.phase === 'playing') spawn();
+function finishResolution(f) {
+  if (!f.afterOjama) {
+    f.lastChain = f.chain;
+    if (f.chain > f.maxChain) f.maxChain = f.chain;
+  }
+  f.afterOjama = false;
+  f.chain = 0; f.clearing = null; f.clearOjama = [];
+  f.sub = 'spawn';
+  if (G.phase === 'playing') beginSpawn(f);
 }
 
-function removeClearing() {
-  const chain = G.curChain;
-  for (const g of G.clearing) {
+function removeClearing(f) {
+  const chain = f.curChain, C = f.cell;
+  for (const g of f.clearing) {
     for (const [x, y] of g.cells) {
-      emitBurst(FX + (x + 0.5) * CELL, FY + (y + 0.5) * CELL, g.color);
-      G.board[y][x] = 0; G.clr[y][x] = false; G.sq[y][x] = 0;
+      emitBurst(f, f.ox + (x + 0.5) * C, f.oy + (y + 0.5) * C, g.color);
+      f.board[y][x] = 0; f.clr[y][x] = false; f.sq[y][x] = 0;
     }
   }
-  G.clearing = null;
+  for (const [x, y] of f.clearOjama) {
+    emitBurst(f, f.ox + (x + 0.5) * C, f.oy + (y + 0.5) * C, OJAMA);
+    f.board[y][x] = 0; f.clr[y][x] = false; f.sq[y][x] = 0;
+  }
+  f.clearing = null; f.clearOjama = [];
   sfx.chain(chain);
-  if (applyGravity(true)) G.sub = 'drop';
-  else enterCheck();
+  if (applyGravity(f, true)) f.sub = 'drop';
+  else enterCheck(f);
 }
 
 /* ---- 操作 ---- */
@@ -333,151 +539,330 @@ function removeClearing() {
 // MAX_LOCK_RESETS までロック猶予をリセットできる。上限後は猶予を戻さない(往復・空中経由でも同じ)
 // 上限到達後(resets >= MAX_LOCK_RESETS)は、操作の結果接地していればその場で即固定する
 // (フレーム間の操作で浮かせてロックタイマーが進む機会を消す回避を防ぐ)
-function afterAdjust(wasGrounded) {
-  const f = G.fall;
-  if (f.resets >= MAX_LOCK_RESETS) {
-    if (!placeable(f.ax, f.ay + 1, f.rot)) lockPair();
+function afterAdjust(f, wasGrounded) {
+  const fl = f.fall;
+  if (fl.resets >= MAX_LOCK_RESETS) {
+    if (!placeable(f, fl.ax, fl.ay + 1, fl.rot)) lockPair(f);
     return;
   }
-  const grounded = wasGrounded || f.lock > 0 || !placeable(f.ax, f.ay + 1, f.rot);
+  const grounded = wasGrounded || fl.lock > 0 || !placeable(f, fl.ax, fl.ay + 1, fl.rot);
   if (!grounded) return;
-  if (f.resets < MAX_LOCK_RESETS) { f.lock = 0; f.resets++; }
+  if (fl.resets < MAX_LOCK_RESETS) { fl.lock = 0; fl.resets++; }
 }
-function tryMove(dx) {
-  if (!canAct()) return false;
-  const f = G.fall;
-  if (!placeable(f.ax + dx, f.ay, f.rot)) return false;
-  const wasGrounded = !placeable(f.ax, f.ay + 1, f.rot);
-  f.ax += dx; afterAdjust(wasGrounded); sfx.move();
+function tryMove(f, dx) {
+  if (!canAct(f)) return false;
+  const fl = f.fall;
+  if (!placeable(f, fl.ax + dx, fl.ay, fl.rot)) return false;
+  const wasGrounded = !placeable(f, fl.ax, fl.ay + 1, fl.rot);
+  fl.ax += dx; afterAdjust(f, wasGrounded); sfx.move();
   return true;
 }
-function rotate(dir) { // dir: +1=右(時計回り) -1=左
-  if (!canAct()) return false;
-  const f = G.fall, nr = (f.rot + dir + 4) % 4, d = DIRS[nr];
-  const wasGrounded = !placeable(f.ax, f.ay + 1, f.rot);
+const rotKicks = d => [[0, 0], [-d[0], -d[1]], [1, 0], [-1, 0], [0, -1]]; // CPU の経路探索と共有
+function rotate(f, dir) { // dir: +1=右(時計回り) -1=左
+  if (!canAct(f)) return false;
+  const fl = f.fall, nr = (fl.rot + dir + 4) % 4, d = DIRS[nr];
+  const wasGrounded = !placeable(f, fl.ax, fl.ay + 1, fl.rot);
   // 簡易ウォールキック: そのまま → 子の向きと逆に軸をずらす → 左右±1 → 上
-  const tries = [[0, 0], [-d[0], -d[1]], [1, 0], [-1, 0], [0, -1]];
+  const tries = rotKicks(d);
   for (const [sx, sy] of tries) {
-    if (placeable(f.ax + sx, f.ay + sy, nr)) {
+    if (placeable(f, fl.ax + sx, fl.ay + sy, nr)) {
       // 接地した組を浮かせる回転(床キックで軸が上がる場合を含む)は猶予リセットを消費する。
       // 上限到達後はそのような回転を成立させない(接地したまま浮かない回転・空中の回転は従来どおり)
-      const lifts = wasGrounded && placeable(f.ax + sx, f.ay + sy + 1, nr);
-      if (lifts && f.resets >= MAX_LOCK_RESETS) continue;
-      f.ax += sx; f.ay += sy; f.rot = nr; // 落下カウンター(f.cnt)は回転ではリセットしない
-      afterAdjust(wasGrounded); sfx.rotate();
+      const lifts = wasGrounded && placeable(f, fl.ax + sx, fl.ay + sy + 1, nr);
+      if (lifts && fl.resets >= MAX_LOCK_RESETS) continue;
+      fl.ax += sx; fl.ay += sy; fl.rot = nr; // 落下カウンター(cnt)は回転ではリセットしない
+      afterAdjust(f, wasGrounded); sfx.rotate();
       return true;
     }
   }
   return false;
 }
-function hardDrop() {
-  if (!canAct()) return;
-  const f = G.fall;
-  while (placeable(f.ax, f.ay + 1, f.rot)) f.ay++;
-  lockPair();                 // 固定 → 重力 → 消去判定 の順に即時処理
-}
 
-function input(name, down) {
+// プレイヤーへの入力(キー・タッチ・CPU 共通の入口)。ハードドロップは廃止済み
+function inputField(f, name, down) {
+  if (!f) return;
   switch (name) {
-    case 'hardDrop': if (down) hardDrop(); break;
     case 'left': case 'right': {
-      G.keys[name] = !!down;
-      if (down) { G.lastDir = name === 'left' ? -1 : 1; G.hold = 0; tryMove(G.lastDir); }
+      f.keys[name] = !!down;
+      if (down) { f.lastDir = name === 'left' ? -1 : 1; f.hold = 0; tryMove(f, f.lastDir); }
       break;
     }
-    case 'down': G.keys.down = !!down; break;
-    case 'rotL': if (down) rotate(-1); break;
-    case 'rotR': if (down) rotate(1); break;
+    case 'down': f.keys.down = !!down; break;
+    case 'rotL': if (down) rotate(f, -1); break;
+    case 'rotR': if (down) rotate(f, 1); break;
   }
 }
-function heldDir() {
-  const l = G.keys.left, r = G.keys.right;
-  if (l && r) return G.lastDir;
+function heldDir(f) {
+  const l = f.keys.left, r = f.keys.right;
+  if (l && r) return f.lastDir;
   return l ? -1 : r ? 1 : 0;
 }
 
 /* =====================================================================
  *  1論理フレームの進行
  * ===================================================================== */
-function tick() {
-  G.frame++;
-  updateParticles(); updatePopups();
-  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (G.sq[y][x] > 0) G.sq[y][x]--;
-  if (G.phase === 'title') return;
-  if (G.phase === 'gameover') { G.goTimer++; return; }
-  switch (G.sub) {
-    case 'fall': tickFall(); break;
-    case 'drop': tickDrop(); break;
-    case 'clear': tickClear(); break;
-    case 'spawn': spawn(); break;
+/* =====================================================================
+ *  CPU AI (モード 'cpu' の2P側フィールド)
+ *  - 組が出現したら、(軸の列, 回転) の落下先を1つだけ決める(コピー盤面でシミュレーション)
+ *  - 実際の操作は inputField() = 人間と同じ入口を通して、フレーム単位で1手ずつ行う(盤面の直接書き換えはしない)
+ *  - tick() から毎フレーム呼ばれる。実時間タイマーには依存しない(setAuto(false)+step() でも同じ動き)
+ * ===================================================================== */
+const cpuSim = { board: grid(0), sq: grid(0), clr: grid(false), off: grid(0), vel: grid(0) }; // 評価用の使い回しコピー盤面
+const cpuLevel = () => Math.max(1, Math.min(3, G.cpuLevel | 0 || 2));
+const cpuPick = arr => arr[Math.floor(Math.random() * arr.length)];
+
+// 現在の組(位置 fl)から、移動・回転だけで到達できる状態を幅優先で列挙する(ウォールキック込み。盤面は f の実盤面)
+function cpuBfs(f, fl) {
+  const key = (ax, ay, rot) => (ay * COLS + ax) * 4 + rot;
+  const startK = key(fl.ax, fl.ay, fl.rot);
+  const seen = new Map([[startK, { ax: fl.ax, ay: fl.ay, rot: fl.rot, prev: -1, act: null }]]);
+  const queue = [startK];
+  const push = (curK, ax, ay, rot, act) => {
+    const k = key(ax, ay, rot);
+    if (seen.has(k)) return;
+    seen.set(k, { ax, ay, rot, prev: curK, act });
+    queue.push(k);
+  };
+  for (let qi = 0; qi < queue.length; qi++) {
+    const curK = queue[qi], cur = seen.get(curK);
+    for (const dir of [1, -1]) {
+      const nr = (cur.rot + dir + 4) % 4;
+      for (const [sx, sy] of rotKicks(DIRS[nr])) {
+        if (placeable(f, cur.ax + sx, cur.ay + sy, nr)) { push(curK, cur.ax + sx, cur.ay + sy, nr, dir > 0 ? 'rotR' : 'rotL'); break; }
+      }
+    }
+    for (const dx of [-1, 1]) {
+      if (placeable(f, cur.ax + dx, cur.ay, cur.rot)) push(curK, cur.ax + dx, cur.ay, cur.rot, dx < 0 ? 'left' : 'right');
+    }
   }
+  return seen;
+}
+// 現在位置から (tx, trot) へ着くための操作列(最短)。着けなければ null
+function cpuPath(f, fl, tx, trot) {
+  const seen = cpuBfs(f, fl);
+  for (const s of seen.values()) {
+    if (s.ax !== tx || s.rot !== trot) continue;
+    const acts = [];
+    for (let c = s; c.prev >= 0; c = seen.get(c.prev)) acts.push(c.act);
+    return acts.reverse();
+  }
+  return null;
 }
 
-function tickFall() {
-  const f = G.fall;
-  if (!f) { G.sub = 'spawn'; return; }
-  // 左右キーのリピート
-  const dir = heldDir();
+// コピー盤面上で 消去→(おじゃま巻き込み)→重力→連鎖 を解決する。full=false なら最初の1段だけ(やさしい用の「即時消去」判定)
+function cpuResolve(sim, full) {
+  let chain = 0, score = 0, erased = 0;
+  for (;;) {
+    const groups = findGroups(sim);
+    if (!groups.length) break;
+    chain++;
+    score += scoreFor(groups, chain);
+    const oj = adjacentOjama(sim, groups);
+    for (const g of groups) { erased += g.cells.length; for (const [x, y] of g.cells) sim.board[y][x] = 0; }
+    for (const [x, y] of oj) sim.board[y][x] = 0;
+    applyGravity(sim, false);
+    if (!full) break;
+  }
+  return { chain, score, erased };
+}
+
+// 盤面の評価値(大きいほど良い)。r は cpuResolve の結果
+function cpuValue(f, sim, r) {
+  const b = sim.board;
+  if (b[SPAWN_Y][SPAWN_X] !== 0 || b[SPAWN_Y - 1][SPAWN_X] !== 0) return -1e9;   // 次の組が出せない=負け
+  // 相殺できる個数は実戦どおり、繰り越し点(ojamaFrac)を足してから換算する
+  let v = r.score + r.chain * r.chain * 30 + Math.min(f.pending, Math.floor((f.ojamaFrac + r.score) / OJAMA_UNIT)) * 30;
+  // 同色の連結(将来の消去の種): 2つ繋がり・3つ繋がりを加点
+  const seen = grid(false);
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+    const c = b[y][x];
+    if (!c || c === OJAMA || seen[y][x]) continue;
+    let n = 0; const st = [[x, y]]; seen[y][x] = true;
+    while (st.length) {
+      const [cx, cy] = st.pop(); n++;
+      for (const [dx, dy] of DIRS) {
+        const nx = cx + dx, ny = cy + dy;
+        if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS || seen[ny][nx] || b[ny][nx] !== c) continue;
+        seen[ny][nx] = true; st.push([nx, ny]);
+      }
+    }
+    v += n === 2 ? 6 : n === 3 ? 22 : 0;
+  }
+  // 高さ: 合計・最大・凸凹、特に出現列(列2)とその両隣を強く減点
+  const h = [];
+  for (let x = 0; x < COLS; x++) { let y = 0; while (y < ROWS && b[y][x] === 0) y++; h.push(ROWS - y); }
+  let sum = 0, mx = 0, bump = 0;
+  for (let x = 0; x < COLS; x++) { sum += h[x]; if (h[x] > mx) mx = h[x]; if (x > 0) bump += Math.abs(h[x] - h[x - 1]); }
+  v -= sum * 2 + mx * 3 + bump + (h[1] + h[3]) * 2 + h[SPAWN_X] * 6;
+  if (h[SPAWN_X] >= 8) v -= (h[SPAWN_X] - 7) * 150;
+  return v;
+}
+
+// 到達可能な全ての (列, 回転) を評価して候補一覧を返す。level 1 は即時消去の個数だけを value とする
+function cpuCandidates(f, fl, excl, level) {
+  const sim = cpuSim, out = [], sigs = new Set();
+  for (const s of cpuBfs(f, fl).values()) {
+    if (excl.has(s.ax * 4 + s.rot)) continue;
+    let ay = s.ay;
+    while (placeable(f, s.ax, ay + 1, s.rot)) ay++;       // 実際の落下と同じく、置けなくなるまで落とす
+    const d = DIRS[s.rot], bx = s.ax + d[0], by = ay + d[1];
+    const sig = [s.ax + ',' + ay + ',' + fl.ca, bx + ',' + by + ',' + fl.cb].sort().join('|');
+    if (sigs.has(sig)) continue;                          // 同じ色の組を逆向きに置いただけの重複を除く
+    sigs.add(sig);
+    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) sim.board[y][x] = f.board[y][x];
+    sim.board[ay][s.ax] = fl.ca; sim.board[by][bx] = fl.cb;
+    applyGravity(sim, false);
+    const r = cpuResolve(sim, level >= 2);
+    out.push({ ax: s.ax, rot: s.rot, value: level === 1 ? r.erased : cpuValue(f, sim, r) });
+  }
+  return out;
+}
+
+function cpuChoose(cands, level) {
+  if (level === 1) {
+    if (Math.random() < CPU_EASY_RANDOM) return cpuPick(cands);                 // 約半分はランダムな合法手
+    const best = Math.max(...cands.map(c => c.value));
+    return cpuPick(cands.filter(c => c.value === best));                        // 残りは即時消去が最大の手(無ければ全部同点=ランダム)
+  }
+  cands.sort((a, b) => b.value - a.value);
+  if (level === 2) return cands[Math.floor(Math.random() * Math.min(CPU_TOP_N, cands.length))];
+  return cands[0];
+}
+
+// 落下先を決める(組の出現直後に1回。操作が詰まったときだけやり直す)
+function cpuPlan(f, c) {
+  const fl = f.fall, level = cpuLevel();
+  const cands = cpuCandidates(f, fl, c.excl, level);
+  if (cands.length) {
+    const t = cpuChoose(cands, level);
+    c.tx = t.ax; c.trot = t.rot;
+  } else { c.tx = fl.ax; c.trot = fl.rot; }               // 候補が無い(全部詰まった): その場で固定させる
+}
+
+function cpuThink(f) {
+  const c = f.cpu || (f.cpu = { ref: null, tx: 0, trot: 0, wait: 0, soft: false, fails: 0, excl: new Set() });
+  if (G.phase !== 'playing') return;
+  if (!canAct(f)) { inputField(f, 'down', false); c.ref = null; return; }   // 落下中の組が無い間は操作しない(ソフトドロップも離す)
+  const fl = f.fall, level = cpuLevel();
+  if (c.ref !== fl) {                                              // 新しい組が出現した
+    c.ref = fl; c.fails = 0; c.excl.clear();
+    c.wait = CPU_THINK_WAIT[level];
+    c.soft = Math.random() < CPU_SOFT_RATE[level];
+    inputField(f, 'down', false);
+    cpuPlan(f, c);
+  }
+  // 待機フレーム数が経過したフレームで、そのまま最初の操作を行う(初動は出現後 wait フレーム目)
+  if (c.wait > 0) { c.wait--; if (c.wait > 0) return; }
+  if (fl.ax === c.tx && fl.rot === c.trot) { inputField(f, 'down', c.soft); return; }   // 位置に着いた: 固定まで落とす(ソフトドロップは難易度次第)
+  inputField(f, 'down', false);
+  const path = cpuPath(f, fl, c.tx, c.trot);
+  if (!path || !path.length) {                                     // 経路が塞がれた(積み上がり等): 到達できる手から選び直す
+    cpuPlan(f, c);
+    return;
+  }
+  const act = path[0], ax = fl.ax, ay = fl.ay, rot = fl.rot;
+  const isMove = act === 'left' || act === 'right';
+  if (isMove) { inputField(f, act, true); inputField(f, act, false); }   // 1マスだけ押して離す
+  else inputField(f, act, true);
+  if (f.fall === fl && fl.ax === ax && fl.ay === ay && fl.rot === rot) {  // 操作が通らなかった
+    if (++c.fails >= 2) { c.excl.add(c.tx * 4 + c.trot); c.fails = 0; cpuPlan(f, c); }
+  } else c.fails = 0;
+  c.wait = isMove ? CPU_MOVE_WAIT[level] : CPU_ROT_WAIT[level];   // 次の操作は、この間隔ちょうど後のフレーム
+}
+
+function tick() {
+  G.frame++;
+  for (const f of G.players) {
+    updateParticles(f); updatePopups(f);
+    for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (f.sq[y][x] > 0) f.sq[y][x]--;
+  }
+  if (G.phase === 'title') return;
+  if (G.phase === 'gameover') { G.goTimer++; return; }
+  // 両フィールドの処理を終えてから勝敗を確定する(同じフレームで両者が出現不能なら引き分け)
+  G.inTick = true; G.losers = [];
+  try {
+    for (const f of G.players) {
+      if (G.phase !== 'playing') break;
+      if (G.mode === 'cpu' && f.idx === 1) cpuThink(f);
+      switch (f.sub) {
+        case 'fall': tickFall(f); break;
+        case 'drop': tickDrop(f); break;
+        case 'clear': tickClear(f); break;
+        case 'spawn': beginSpawn(f); break;
+      }
+    }
+  } finally { G.inTick = false; }
+  // フレーム末尾: 勝敗確定と同じ場所で、このフレームに発生したおじゃまを一括反映する(両フィールド処理後なので1P/2Pの順序に依存しない)
+  applyOjamaQueue();
+  if (G.phase === 'playing' && G.losers.length) concludeGame(G.losers.slice());
+}
+
+function tickFall(f) {
+  const fl = f.fall;
+  if (!fl) { f.sub = 'spawn'; return; }
+  // 左右キーのリピート(プレイヤーごとに独立)
+  const dir = heldDir(f);
   if (dir) {
-    G.hold++;
-    if (G.hold >= DAS && (G.hold - DAS) % ARR === 0) tryMove(dir);
-    if (G.fall !== f) return;   // 移動の結果その場で固定された(次の組に切り替わっている)
-  } else G.hold = 0;
+    f.hold++;
+    if (f.hold >= DAS && (f.hold - DAS) % ARR === 0) tryMove(f, dir);
+    if (f.fall !== fl) return;   // 移動の結果その場で固定された(次の組に切り替わっている)
+  } else f.hold = 0;
   // 重力
-  const soft = G.keys.down;
-  const interval = soft ? Math.min(fallIntervalFor(G.level), SOFT_INTERVAL) : fallIntervalFor(G.level);
-  if (placeable(f.ax, f.ay + 1, f.rot)) {
+  const soft = f.keys.down;
+  const base = fieldInterval(f);
+  const interval = soft ? Math.min(base, SOFT_INTERVAL) : base;
+  if (placeable(f, fl.ax, fl.ay + 1, fl.rot)) {
     // 空中ではロック猶予を勝手に戻さない(戻すのは操作の回数上限内か、実際に1マス下がったときだけ)
-    f.cnt++;
-    if (f.cnt >= interval) {
-      f.ay++; f.cnt = 0;
+    fl.cnt++;
+    if (fl.cnt >= interval) {
+      fl.ay++; fl.cnt = 0;
       // 猶予を戻すのは「その組が到達した最も低い高さ(maxAy)を更新したとき」だけ。
       // 床キックで上がって同じ高さへ戻る落下では戻さない。リセット上限後も戻さない(上限の意味を経路によらず一貫させる)
-      if (f.ay > f.maxAy) {
-        f.maxAy = f.ay;
-        if (f.resets < MAX_LOCK_RESETS) f.lock = 0;
+      if (fl.ay > fl.maxAy) {
+        fl.maxAy = fl.ay;
+        if (fl.resets < MAX_LOCK_RESETS) fl.lock = 0;
       }
       // 上限到達後に自然落下で接地したフレームは、猶予を待たずその場で固定する
-      if (f.resets >= MAX_LOCK_RESETS && !placeable(f.ax, f.ay + 1, f.rot)) { lockPair(); return; }
+      if (fl.resets >= MAX_LOCK_RESETS && !placeable(f, fl.ax, fl.ay + 1, fl.rot)) { lockPair(f); return; }
     }
-    f.frac = f.cnt / interval;
+    fl.frac = fl.cnt / interval;
   } else {
-    f.cnt = 0; f.frac = 0;
+    fl.cnt = 0; fl.frac = 0;
     // 上限到達後は接地したフレームで即固定(lock の残りに関わらない)
-    if (f.resets >= MAX_LOCK_RESETS) { lockPair(); return; }
-    f.lock++;
-    if (f.lock >= LOCK_DELAY || (soft && f.lock >= SOFT_LOCK)) lockPair();
+    if (fl.resets >= MAX_LOCK_RESETS) { lockPair(f); return; }
+    fl.lock++;
+    if (fl.lock >= LOCK_DELAY || (soft && fl.lock >= SOFT_LOCK)) lockPair(f);
   }
 }
 
 const DROP_G = 0.045, DROP_VMAX = 0.7;
-function tickDrop() {
+function tickDrop(f) {
   let any = false, landed = false;
   for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
-    if (G.off[y][x] > 0) {
-      G.vel[y][x] = Math.min(DROP_VMAX, G.vel[y][x] + DROP_G);
-      G.off[y][x] -= G.vel[y][x];
-      if (G.off[y][x] <= 0) { G.off[y][x] = 0; G.vel[y][x] = 0; G.sq[y][x] = SQUISH_FRAMES; landed = true; }
+    if (f.off[y][x] > 0) {
+      f.vel[y][x] = Math.min(DROP_VMAX, f.vel[y][x] + DROP_G);
+      f.off[y][x] -= f.vel[y][x];
+      if (f.off[y][x] <= 0) { f.off[y][x] = 0; f.vel[y][x] = 0; f.sq[y][x] = SQUISH_FRAMES; landed = true; }
       else any = true;
     }
   }
   if (landed) sfx.land();
-  if (!any) enterCheck();
+  if (!any) enterCheck(f);
 }
 
-function tickClear() {
-  G.clearT++;
-  if (G.clearT >= CLEAR_FRAMES) removeClearing();
+function tickClear(f) {
+  f.clearT++;
+  if (f.clearT >= CLEAR_FRAMES) removeClearing(f);
 }
 
 /* =====================================================================
- *  パーティクル / ポップアップ
+ *  パーティクル / ポップアップ (フィールドごと)
  * ===================================================================== */
-function emitBurst(px, py, color) {
+function emitBurst(f, px, py, color) {
   const col = COLORS[color];
   for (let i = 0; i < 9; i++) {
     const a = Math.random() * TAU, s = 2 + Math.random() * 4.5;
-    G.particles.push({
+    f.particles.push({
       x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 2.2,
       rot: Math.random() * TAU, vr: (Math.random() - 0.5) * 0.5,
       size: 6 + Math.random() * 7, life: 30 + Math.random() * 20, max: 50,
@@ -486,21 +871,21 @@ function emitBurst(px, py, color) {
   }
   for (let i = 0; i < 3; i++) {
     const a = Math.random() * TAU, s = 1 + Math.random() * 3;
-    G.particles.push({
+    f.particles.push({
       x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 1,
       rot: 0, vr: 0, size: 3 + Math.random() * 3, life: 22, max: 22, color: '#ffffff', star: true,
     });
   }
 }
-function updateParticles() {
-  const ps = G.particles;
+function updateParticles(f) {
+  const ps = f.particles;
   for (const p of ps) { p.x += p.vx; p.y += p.vy; p.vy += 0.26; p.vx *= 0.99; p.rot += p.vr; p.life--; }
-  G.particles = ps.filter(p => p.life > 0);
+  f.particles = ps.filter(p => p.life > 0);
 }
-function addPopup(text, o) { G.popups.push(Object.assign({ text, t: 0, life: 60, size: 30, color: '#fff', pop: false }, o)); }
-function updatePopups() {
-  for (const p of G.popups) p.t++;
-  G.popups = G.popups.filter(p => p.t < p.life);
+function addPopup(f, text, o) { f.popups.push(Object.assign({ text, t: 0, life: 60, size: 30, color: '#fff', pop: false }, o)); }
+function updatePopups(f) {
+  for (const p of f.popups) p.t++;
+  f.popups = f.popups.filter(p => p.t < p.life);
 }
 
 /* =====================================================================
@@ -541,10 +926,10 @@ function noise(dur, vol, delay) {
   if (!actx || !noiseBuf) return;
   try {
     const t = actx.currentTime + (delay || 0);
-    const s = actx.createBufferSource(), g = actx.createGain(), f = actx.createBiquadFilter();
-    s.buffer = noiseBuf; f.type = 'highpass'; f.frequency.value = 1800;
+    const s = actx.createBufferSource(), g = actx.createGain(), fl = actx.createBiquadFilter();
+    s.buffer = noiseBuf; fl.type = 'highpass'; fl.frequency.value = 1800;
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    s.connect(f); f.connect(g); g.connect(master);
+    s.connect(fl); fl.connect(g); g.connect(master);
     s.start(t); s.stop(t + dur + 0.02);
   } catch (e) {}
 }
@@ -571,12 +956,12 @@ const sfx = {
 const canvas = document.getElementById('cv');
 const ctx = canvas.getContext('2d');
 const stage = document.getElementById('stage');
-let K = 1, lastSW = -1, lastSH = -1;
+let K = 1, lastSW = -1, lastSH = -1, lastW = -1, lastH = -1;
 
 function fit() {
   const r = stage.getBoundingClientRect();
-  if (r.width === lastSW && r.height === lastSH) return;
-  lastSW = r.width; lastSH = r.height;
+  if (r.width === lastSW && r.height === lastSH && W === lastW && H === lastH) return;
+  lastSW = r.width; lastSH = r.height; lastW = W; lastH = H;
   const s = Math.min(r.width / W, r.height / H);
   const cw = Math.max(1, Math.floor(W * s)), ch = Math.max(1, Math.floor(H * s));
   canvas.style.width = cw + 'px'; canvas.style.height = ch + 'px';
@@ -708,6 +1093,34 @@ function drawFace(color, g, t) {
       ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 + k, y0); ctx.lineTo(x0, y0 + k); ctx.lineTo(x0 + k, y0 + k); ctx.stroke();
       break;
     }
+    case 6: { // おじゃま: 困った顔(>< の目・八の字の眉・への字の口・汗)
+      ctx.strokeStyle = ink; ctx.lineWidth = 0.05 * u;
+      for (const s of [-1, 1]) {
+        const ex = fx + s * 0.2 * u, ey = fy - 0.04 * u;
+        // 目: 左が ">" 右が "<"
+        ctx.beginPath();
+        ctx.moveTo(ex + s * 0.075 * u, ey - 0.085 * u);
+        ctx.lineTo(ex - s * 0.075 * u, ey);
+        ctx.lineTo(ex + s * 0.075 * u, ey + 0.085 * u);
+        ctx.stroke();
+        // 困り眉: 内側が高く外側が低い
+        ctx.lineWidth = 0.035 * u;
+        ctx.beginPath();
+        ctx.moveTo(ex + s * 0.11 * u, ey - 0.12 * u);
+        ctx.lineTo(ex - s * 0.08 * u, ey - 0.205 * u);
+        ctx.stroke();
+        ctx.lineWidth = 0.05 * u;
+      }
+      ctx.lineWidth = 0.045 * u;
+      ctx.beginPath(); ctx.arc(fx, fy + 0.33 * u, 0.1 * u, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+      // 汗
+      ctx.fillStyle = 'rgba(190,225,255,0.95)';
+      const sx0 = g.l + g.w * 0.86, sy0 = g.t + g.h * 0.3;
+      ctx.beginPath(); ctx.moveTo(sx0, sy0 - 0.09 * u);
+      ctx.quadraticCurveTo(sx0 + 0.07 * u, sy0 + 0.02 * u, sx0, sy0 + 0.06 * u);
+      ctx.quadraticCurveTo(sx0 - 0.07 * u, sy0 + 0.02 * u, sx0, sy0 - 0.09 * u); ctx.fill();
+      break;
+    }
   }
   ctx.restore();
 }
@@ -725,8 +1138,8 @@ function drawBackground() {
   }
 }
 
-function drawField() {
-  const t = G.frame;
+function drawField(f) {
+  const t = G.frame, CELL = f.cell, FX = f.ox, FY = f.oy, FW = f.fw, FH = f.fh;
   // 枠
   rr(FX - 7, FY - 7, FW + 14, FH + 14, 16);
   ctx.fillStyle = '#0c0920'; ctx.fill();
@@ -739,7 +1152,7 @@ function drawField() {
   }
   // 出現位置の目印(×)
   {
-    const cx = FX + (SPAWN_X + 0.5) * CELL, cy = FY + (SPAWN_Y + 0.5) * CELL, r = 9;
+    const cx = FX + (SPAWN_X + 0.5) * CELL, cy = FY + (SPAWN_Y + 0.5) * CELL, r = CELL * 0.19;
     ctx.strokeStyle = 'rgba(255,90,100,0.28)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(cx - r, cy - r); ctx.lineTo(cx + r, cy + r); ctx.moveTo(cx + r, cy - r); ctx.lineTo(cx - r, cy + r); ctx.stroke();
   }
@@ -747,18 +1160,18 @@ function drawField() {
   // 盤面のぽよ
   const items = [];
   for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
-    const v = G.board[y][x];
+    const v = f.board[y][x];
     if (!v) continue;
-    const o = G.off[y][x];
+    const o = f.off[y][x];
     const cx = FX + (x + 0.5) * CELL, by = FY + (y + 1 - o) * CELL;
     let sx = 1, sy = 1, flash = 0;
-    const clearing = G.clr[y][x];
+    const clearing = f.clr[y][x];
     if (o > 0) { sy = 1.08; sx = 0.95; }
     else if (clearing) {
-      flash = (Math.floor(G.clearT / 3) % 2 === 0) ? 0.7 : 0.08;
-      sx = sy = 1 + 0.07 * Math.sin(G.clearT * 0.6);
-    } else if (G.sq[y][x] > 0) {
-      const p = G.sq[y][x] / SQUISH_FRAMES;
+      flash = (Math.floor(f.clearT / 3) % 2 === 0) ? 0.7 : 0.08;
+      sx = sy = 1 + 0.07 * Math.sin(f.clearT * 0.6);
+    } else if (f.sq[y][x] > 0) {
+      const p = f.sq[y][x] / SQUISH_FRAMES;
       sy = 1 - 0.3 * p * (0.5 + 0.5 * Math.cos((1 - p) * Math.PI * 3));
       sx = 1 + (1 - sy) * 0.7;
     } else {
@@ -768,32 +1181,32 @@ function drawField() {
     items.push({ v, x, y, cx, by, sx, sy, flash, still: o === 0 && !clearing, g: geom(cx, by, CELL, sx, sy) });
   }
   for (const it of items) drawBody(it.v, it.g);
-  // 同色の隣接ぽよをつなぐ(ぷにっと感)
+  // 同色の隣接ぽよをつなぐ(ぷにっと感)。おじゃまはつながない
   for (const it of items) {
-    if (!it.still) continue;
+    if (!it.still || it.v === OJAMA) continue;
     const c = COLORS[it.v].base;
     ctx.fillStyle = c;
-    const rv = G.board[it.y][it.x + 1];
-    if (it.x + 1 < COLS && rv === it.v && G.off[it.y][it.x + 1] === 0 && !G.clr[it.y][it.x + 1]) {
+    const rv = f.board[it.y][it.x + 1];
+    if (it.x + 1 < COLS && rv === it.v && f.off[it.y][it.x + 1] === 0 && !f.clr[it.y][it.x + 1]) {
       ctx.fillRect(it.cx, FY + (it.y + 0.5) * CELL - CELL * 0.22, CELL, CELL * 0.44);
     }
-    const dv = it.y + 1 < ROWS ? G.board[it.y + 1][it.x] : 0;
-    if (dv === it.v && G.off[it.y + 1][it.x] === 0 && !G.clr[it.y + 1][it.x]) {
+    const dv = it.y + 1 < ROWS ? f.board[it.y + 1][it.x] : 0;
+    if (dv === it.v && f.off[it.y + 1][it.x] === 0 && !f.clr[it.y + 1][it.x]) {
       ctx.fillRect(it.cx - CELL * 0.22, FY + (it.y + 0.5) * CELL, CELL * 0.44, CELL);
     }
   }
   for (const it of items) drawDecor(it.v, it.g, t + it.x * 13 + it.y * 7, it.flash);
 
   // 操作中の組 + 着地予測
-  const f = G.fall;
-  if (f && G.phase !== 'title') {
-    const d = DIRS[f.rot];
+  const fl = f.fall;
+  if (fl && G.phase !== 'title') {
+    const d = DIRS[fl.rot];
     if (G.phase === 'playing') {
       let dd = 0;
-      while (placeable(f.ax, f.ay + dd + 1, f.rot)) dd++;
+      while (placeable(f, fl.ax, fl.ay + dd + 1, fl.rot)) dd++;
       if (dd > 0) {
         ctx.save(); ctx.globalAlpha = 0.32; ctx.lineWidth = 3;
-        for (const [px, py, c] of [[f.ax, f.ay + dd, f.ca], [f.ax + d[0], f.ay + d[1] + dd, f.cb]]) {
+        for (const [px, py, c] of [[fl.ax, fl.ay + dd, fl.ca], [fl.ax + d[0], fl.ay + d[1] + dd, fl.cb]]) {
           if (py < 0) continue;
           ctx.strokeStyle = COLORS[c].light;
           ctx.beginPath(); ctx.arc(FX + (px + 0.5) * CELL, FY + (py + 0.5) * CELL, CELL * 0.3, 0, TAU); ctx.stroke();
@@ -803,14 +1216,14 @@ function drawField() {
     }
     const w = Math.sin(t * 0.22);
     const sy = 1 + 0.035 * w, sx = 1 - 0.025 * w;
-    const parts = [[f.ax, f.ay, f.ca], [f.ax + d[0], f.ay + d[1], f.cb]];
+    const parts = [[fl.ax, fl.ay, fl.ca], [fl.ax + d[0], fl.ay + d[1], fl.cb]];
     for (const [px, py, c] of parts) {
-      drawPoyo(c, FX + (px + 0.5) * CELL, FY + (py + 1 + f.frac) * CELL, CELL, sx, sy, t, 0);
+      drawPoyo(c, FX + (px + 0.5) * CELL, FY + (py + 1 + fl.frac) * CELL, CELL, sx, sy, t, 0);
     }
   }
 
   // 破片パーティクル
-  for (const p of G.particles) {
+  for (const p of f.particles) {
     const a = Math.max(0, Math.min(1, p.life / p.max * 1.6));
     ctx.save();
     ctx.globalAlpha = a; ctx.translate(p.x, p.y);
@@ -824,8 +1237,8 @@ function drawField() {
   }
   ctx.restore();
 
-  // ポップアップ(連鎖表示など)
-  for (const p of G.popups) {
+  // ポップアップ(連鎖表示など): 発生したフィールド側に出す
+  for (const p of f.popups) {
     const q = p.t / p.life;
     let sc = 1, a = 1;
     if (p.pop) sc = 1 + 0.55 * Math.max(0, 1 - q * 5) + 0.05 * Math.sin(p.t * 0.4);
@@ -838,39 +1251,122 @@ function drawField() {
   }
 }
 
-function drawSide() {
-  const cx = FX + FW + 7 + (W - (FX + FW + 7)) / 2; // サイドパネルの中心x
-  label('NEXT', cx, 48, 18, '#cfc8ff', 'center');
-  const drawNext = (pair, top, size, bw, bh) => {
-    rr(cx - bw / 2, top, bw, bh, 14);
-    ctx.fillStyle = 'rgba(8,6,24,0.7)'; ctx.fill();
-    ctx.lineWidth = 2; ctx.strokeStyle = '#6a5dc8'; ctx.stroke();
-    const pad = (bh - size * 2) / 2;
-    const w = Math.sin(G.frame * 0.1);
-    drawPoyo(pair[1], cx, top + pad + size, size, 1 - 0.02 * w, 1 + 0.03 * w, G.frame, 0); // 子ぽよ(上)
-    drawPoyo(pair[0], cx, top + pad + size * 2, size, 1 - 0.02 * w, 1 + 0.03 * w, G.frame + 20, 0); // 軸ぽよ(下)
-  };
-  if (G.next[0]) drawNext(G.next[0], 62, 44, 128, 112);
-  if (G.next[1]) drawNext(G.next[1], 186, 34, 100, 88);
+// NEXT の1組ぶんの枠(軸ぽよが下、子ぽよが上)
+function drawNextBox(pair, cx, top, size, bw, bh) {
+  rr(cx - bw / 2, top, bw, bh, 14);
+  ctx.fillStyle = 'rgba(8,6,24,0.7)'; ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = '#6a5dc8'; ctx.stroke();
+  const pad = (bh - size * 2) / 2;
+  const w = Math.sin(G.frame * 0.1);
+  drawPoyo(pair[1], cx, top + pad + size, size, 1 - 0.02 * w, 1 + 0.03 * w, G.frame, 0);      // 子ぽよ(上)
+  drawPoyo(pair[0], cx, top + pad + size * 2, size, 1 - 0.02 * w, 1 + 0.03 * w, G.frame + 20, 0); // 軸ぽよ(下)
+}
 
-  const L = FX + FW + 24, R = W - 16;
+// ひとり用サイドパネル(従来レイアウト)
+function drawSide(f) {
+  const cx = f.ox + f.fw + 7 + (W - (f.ox + f.fw + 7)) / 2; // サイドパネルの中心x
+  label('NEXT', cx, 48, 18, '#cfc8ff', 'center');
+  if (f.next[0]) drawNextBox(f.next[0], cx, 62, 44, 128, 112);
+  if (f.next[1]) drawNextBox(f.next[1], cx, 186, 34, 100, 88);
+
+  const L = f.ox + f.fw + 24, R = W - 16;
   const stat = (name, val, y) => {
     label(name, L, y, 14, '#a9a0e0', 'left');
     label(String(val), R, y + 22, 24, '#ffffff', 'right');
   };
-  stat('レベル', G.level, 300);
+  stat('レベル', f.level, 300);
   // 次のレベルまでのゲージ
-  const prog = (G.totalErased % ERASE_PER_LEVEL) / ERASE_PER_LEVEL;
+  const prog = (f.totalErased % ERASE_PER_LEVEL) / ERASE_PER_LEVEL;
   rr(L, 342, R - L, 7, 3.5); ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fill();
   if (prog > 0) { rr(L, 342, Math.max(7, (R - L) * prog), 7, 3.5); ctx.fillStyle = '#ffd93b'; ctx.fill(); }
-  stat('スコア', G.score, 362);
-  stat('消した数', G.totalErased, 420);
-  stat('最大連鎖', G.maxChain, 478);
+  stat('スコア', f.score, 362);
+  stat('消した数', f.totalErased, 420);
+  stat('最大連鎖', f.maxChain, 478);
 
   label('← →  いどう', L, 548, 12, '#8d84d0', 'left', 'normal');
-  label('↓ 加速  ↑ 落とす', L, 565, 12, '#8d84d0', 'left', 'normal');
+  label('↓  はやく落とす', L, 565, 12, '#8d84d0', 'left', 'normal');
   label('Z / X  回転', L, 582, 12, '#8d84d0', 'left', 'normal');
-  label('色数 ' + colorCountFor(G.level) + '色', L, 599, 12, '#8d84d0', 'left', 'normal');
+  label('色数 ' + colorCountFor(f.level) + '色', L, 599, 12, '#8d84d0', 'left', 'normal');
+}
+
+const playerName = idx => G.mode === 'cpu' ? (idx === 0 ? 'あなた' : 'CPU') : (idx === 0 ? '1P' : '2P');
+const winnerText = () => G.draw ? '引き分け！' : G.winner === null ? '' :
+  (G.mode === 'cpu' ? (G.winner === 0 ? 'あなたの勝ち！' : 'CPUの勝ち！') : (G.winner === 0 ? '1Pの勝ち！' : '2Pの勝ち！'));
+
+// 対戦用サイドパネル(フィールドの外側): NEXT 2組 + スコア・消した数・最大連鎖
+function drawVsSide(f) {
+  const left = f.idx === 0;
+  const px0 = left ? 0 : f.ox + f.fw + 7;
+  const pw = left ? f.ox - 7 : W - px0;
+  const cx = px0 + pw / 2;
+  label('NEXT', cx, 112, 16, '#cfc8ff', 'center');
+  if (f.next[0]) drawNextBox(f.next[0], cx, 126, 38, 104, 100);
+  if (f.next[1]) drawNextBox(f.next[1], cx, 236, 30, 84, 82);
+  const L = px0 + 14, R = px0 + pw - 14;
+  const stat = (name, val, y) => {
+    label(name, L, y, 12, '#a9a0e0', 'left');
+    label(String(val), R, y + 20, 20, '#ffffff', 'right');
+  };
+  stat('スコア', f.score, 340);
+  stat('消した数', f.totalErased, 398);
+  stat('最大連鎖', f.maxChain, 456);
+  const hint = (s, y) => label(s, L, y, 11, '#8d84d0', 'left', 'normal');
+  if (G.mode === '2p' && !left) { hint('← →  いどう', 520); hint('↓  はやく落とす', 536); hint(', . 回転', 552); }
+  else if (left) {
+    if (G.mode === '2p') { hint('A D  いどう', 520); hint('S  はやく落とす', 536); hint('F G  回転', 552); }
+    else { hint('← →  いどう', 520); hint('↓  はやく落とす', 536); hint('Z X  回転', 552); }
+  } else hint('つよさ ' + LEVEL_NAMES[G.cpuLevel], 520);
+}
+
+// 対戦の中央: 名前・おじゃま予告(各プレイヤーに来る予定の個数)
+function drawVsCenter() {
+  for (const f of G.players) {
+    const nm = playerName(f.idx) + (G.mode === 'cpu' && f.idx === 1 ? '  ' + LEVEL_NAMES[G.cpuLevel] : '');
+    label(nm, f.ox + f.fw / 2, 60, 24, f.idx === 0 ? '#ff9db0' : '#9cc4ff', 'center');
+  }
+  const cx = W / 2;
+  label('おじゃま予告', cx, 106, 12, '#a9a0e0', 'center');
+  for (const f of G.players) {
+    const y = f.idx === 0 ? 120 : 204, n = f.pending;
+    rr(cx - 47, y, 94, 68, 12);
+    ctx.fillStyle = n > 0 ? 'rgba(70,30,20,0.85)' : 'rgba(8,6,24,0.7)'; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = n > 0 ? '#ff9a3c' : '#4a4090'; ctx.stroke();
+    label(f.idx === 0 ? '◀ ' + playerName(0) + 'に' : playerName(1) + 'に ▶', cx, y + 14, 13, '#e4e0ff', 'center');
+    const bump = n > 0 ? Math.sin(G.frame * 0.15) * 0.03 : 0;
+    drawPoyo(OJAMA, cx - 22, y + 62, 30, 1 - bump, 1 + bump, G.frame, 0);
+    label('×' + n, cx - 2, y + 46, 20, n > 0 ? '#ffd9a8' : '#8d84d0', 'left');
+  }
+}
+
+/* ---- タイトル / 終了画面のボタン ---- */
+const hitRect = (b, x, y) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+function titleButtons() {
+  return [
+    { id: 'cpu',  x: 40,  y: 292, w: 400, h: 60 },
+    { id: 'lv1',  x: 100, y: 358, w: 104, h: 34 },
+    { id: 'lv2',  x: 212, y: 358, w: 104, h: 34 },
+    { id: 'lv3',  x: 324, y: 358, w: 104, h: 34 },
+    { id: '2p',   x: 40,  y: 404, w: 400, h: 60 },
+    { id: 'solo', x: 40,  y: 476, w: 400, h: 60 },
+  ];
+}
+function endButtons() {
+  const pw = Math.min(420, W - 60), px = (W - pw) / 2, py = 160, ph = 320;
+  return {
+    panel: { x: px, y: py, w: pw, h: ph },
+    retry: { id: 'retry', x: px + 24, y: py + ph - 122, w: pw - 48, h: 46 },
+    menu:  { id: 'menu',  x: px + 24, y: py + ph - 68,  w: pw - 48, h: 46 },
+  };
+}
+function drawButton(b, text, hue, active, size) {
+  const [c1, c2, edge] = hue;
+  rr(b.x, b.y + 4, b.w, b.h, b.h * 0.3); ctx.fillStyle = edge; ctx.fill();
+  rr(b.x, b.y, b.w, b.h, b.h * 0.3);
+  const g = ctx.createLinearGradient(0, b.y, 0, b.y + b.h);
+  g.addColorStop(0, c1); g.addColorStop(1, c2);
+  ctx.fillStyle = g; ctx.fill();
+  if (active) { ctx.lineWidth = 3; ctx.strokeStyle = '#ffffff'; ctx.stroke(); }
+  label(text, b.x + b.w / 2, b.y + b.h / 2, size || 22, '#ffffff', 'center');
 }
 
 function drawTitle() {
@@ -878,39 +1374,63 @@ function drawTitle() {
   const chars = ['ぽ', 'よ', 'ぽ', 'よ'], cols = ['#ff7a80', '#6fa6ff', '#6fe08d', '#ffe066'];
   for (let i = 0; i < 4; i++) {
     const bounce = Math.abs(Math.sin(t * 0.06 + i * 0.7)) * 22;
-    bigText(chars[i], 90 + i * 100, 150 - bounce, 104, cols[i], '#ffffff', 14);
-    bigText(chars[i], 90 + i * 100, 150 - bounce, 104, cols[i], '#3a2380', 0.1);
+    bigText(chars[i], 90 + i * 100, 118 - bounce, 104, cols[i], '#ffffff', 14);
+    bigText(chars[i], 90 + i * 100, 118 - bounce, 104, cols[i], '#3a2380', 0.1);
   }
-  const size = 70;
+  const size = 56;
   for (let i = 1; i <= 5; i++) {
     const ph = t * 0.09 + i * 0.9, sinv = Math.sin(ph);
-    const jump = Math.max(0, sinv) * 34;
+    const jump = Math.max(0, sinv) * 26;
     const sq = sinv < -0.6 ? 0.85 : 1 + 0.05 * sinv;
-    drawPoyo(i, 48 + i * 64 - 20, 340 - jump, size, 1 + (1 - sq) * 0.7, sq, t + i * 11, 0);
+    drawPoyo(i, 240 + (i - 3) * 70, 262 - jump, size, 1 + (1 - sq) * 0.7, sq, t + i * 11, 0);
   }
-  if (Math.floor(t / 30) % 2 === 0) bigText('Enter・スペース・タップ でスタート', W / 2, 412, 22, '#ffffff', '#3a2380', 6);
-  rr(40, 450, W - 80, 150, 16); ctx.fillStyle = 'rgba(8,6,24,0.55)'; ctx.fill();
+  for (const b of titleButtons()) {
+    if (b.id === 'cpu') drawButton(b, '1   CPUとたいせん', ['#e0679a', '#b43c72', '#7a1f4b']);
+    else if (b.id === '2p') drawButton(b, '2   2人でたいせん', ['#6f62d8', '#4a3fae', '#2c2475']);
+    else if (b.id === 'solo') drawButton(b, '3   ひとりで', ['#35b7a0', '#1f8a77', '#0f5b4d']);
+    else {
+      const lv = Number(b.id.slice(2)), on = G.cpuLevel === lv;
+      rr(b.x, b.y, b.w, b.h, 12);
+      ctx.fillStyle = on ? '#ffd93b' : 'rgba(8,6,24,0.7)'; ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = on ? '#fff3b0' : '#6a5dc8'; ctx.stroke();
+      label(LEVEL_NAMES[lv], b.x + b.w / 2, b.y + b.h / 2, 16, on ? '#3a2380' : '#cfc8ff', 'center');
+    }
+  }
+  label('CPUの', 52, 375, 13, '#a9a0e0', 'left', 'normal');
+  rr(24, 544, W - 48, 92, 14); ctx.fillStyle = 'rgba(8,6,24,0.55)'; ctx.fill();
   const lines = [
-    '← →  いどう　　↓  はやく落とす',
-    'Z / X  左右に回転　　↑ / スペース  一気に落とす',
-    '同じ色を4つ以上つなげると消えるよ！',
-    '連鎖をつなげてハイスコアをねらおう',
-    'スマホは画面下のボタンで操作できます',
+    'ひとり: ← → ↓ いどう　Z / X 回転',
+    '2人: 1P = A D S F G　　2P = ← → ↓ , .',
+    'キー 1 / 2 / 3 でも選べるよ(CPUの強さは ← →)',
+    '同じ色を4つ以上つなげて消そう！連鎖でおじゃまを送ろう',
   ];
-  lines.forEach((s, i) => label(s, W / 2, 476 + i * 27, 15, i < 2 ? '#e4e0ff' : '#b3abf0', 'center', 'normal'));
+  lines.forEach((s, i) => label(s, W / 2, 561 + i * 21, 14, i < 2 ? '#e4e0ff' : '#b3abf0', 'center', 'normal'));
 }
 
 function drawGameOver() {
   ctx.fillStyle = 'rgba(8,5,25,0.62)'; ctx.fillRect(0, 0, W, H);
-  rr(50, 190, W - 100, 270, 22); ctx.fillStyle = 'rgba(30,22,80,0.95)'; ctx.fill();
+  const eb = endButtons(), p = eb.panel;
+  rr(p.x, p.y, p.w, p.h, 22); ctx.fillStyle = 'rgba(30,22,80,0.95)'; ctx.fill();
   ctx.lineWidth = 3; ctx.strokeStyle = '#8576e0'; ctx.stroke();
-  bigText('ゲームオーバー', W / 2, 242, 40, '#ff7a80', '#2a1650');
-  label('スコア', W / 2, 305, 16, '#a9a0e0', 'center');
-  label(String(G.score), W / 2, 338, 38, '#ffffff', 'center');
-  label('最大連鎖  ' + G.maxChain + ' 連鎖　／　レベル ' + G.level, W / 2, 384, 18, '#ffe066', 'center');
-  if (G.goTimer >= GAMEOVER_LOCK) {
-    if (Math.floor(G.frame / 30) % 2 === 0) label('Enter・スペース・タップ でもう一度', W / 2, 428, 18, '#ffffff', 'center');
+  const cx = W / 2;
+  if (!isVs()) {
+    const f = G.players[0];
+    bigText('ゲームオーバー', cx, p.y + 46, 40, '#ff7a80', '#2a1650');
+    label('スコア', cx, p.y + 100, 16, '#a9a0e0', 'center');
+    label(String(f.score), cx, p.y + 134, 38, '#ffffff', 'center');
+    label('最大連鎖  ' + f.maxChain + ' 連鎖　／　レベル ' + f.level, cx, p.y + 180, 18, '#ffe066', 'center');
+  } else {
+    bigText(winnerText(), cx, p.y + 56, 44, G.draw ? '#ffe066' : G.winner === 0 ? '#ff9db0' : '#9cc4ff', '#2a1650');
+    const [a, b] = G.players;
+    label('スコア  ' + playerName(0) + ' ' + a.score + ' － ' + playerName(1) + ' ' + b.score, cx, p.y + 118, 18, '#ffffff', 'center');
+    label('最大連鎖  ' + a.maxChain + ' － ' + b.maxChain + '　／　消した数  ' + a.totalErased + ' － ' + b.totalErased, cx, p.y + 152, 15, '#ffe066', 'center');
   }
+  const ready = G.goTimer >= GAMEOVER_LOCK;
+  ctx.save();
+  ctx.globalAlpha = ready ? 1 : 0.4;
+  drawButton(eb.retry, 'もういちど　[Enter]', ['#e0679a', '#b43c72', '#7a1f4b'], false, 20);
+  drawButton(eb.menu, 'モード選択へ　[Esc]', ['#6f62d8', '#4a3fae', '#2c2475'], false, 20);
+  ctx.restore();
 }
 
 function render() {
@@ -918,66 +1438,138 @@ function render() {
   ctx.setTransform(K, 0, 0, K, 0, 0);
   drawBackground();
   if (G.phase === 'title') { drawTitle(); return; }
-  drawField();
-  drawSide();
+  for (const f of G.players) { drawField(f); if (isVs()) drawVsSide(f); else drawSide(f); }
+  if (isVs()) drawVsCenter();
   if (G.phase === 'gameover') drawGameOver();
 }
 
 /* =====================================================================
  *  入力 (キーボード / タッチ)
  * ===================================================================== */
-function tryStart() {
-  if (G.phase === 'title') { startGame(); return true; }
-  if (G.phase === 'gameover' && G.goTimer >= GAMEOVER_LOCK) { startGame(); return true; }
-  return false;
+// [プレイヤー番号, 操作名]
+const KEYS_SOLO = {
+  ArrowLeft: [0, 'left'], ArrowRight: [0, 'right'], ArrowDown: [0, 'down'], KeyZ: [0, 'rotL'], KeyX: [0, 'rotR'],
+};
+const KEYS_P1 = {
+  KeyA: [0, 'left'], KeyD: [0, 'right'], KeyS: [0, 'down'], KeyF: [0, 'rotL'], KeyG: [0, 'rotR'],
+};
+const KEYS_P2 = {
+  ArrowLeft: [1, 'left'], ArrowRight: [1, 'right'], ArrowDown: [1, 'down'], Comma: [1, 'rotL'], Period: [1, 'rotR'],
+  Numpad4: [1, 'left'], Numpad6: [1, 'right'], Numpad5: [1, 'down'], Numpad1: [1, 'rotL'], Numpad3: [1, 'rotR'],
+};
+function keyBinding(code) {
+  if (G.mode === '2p') return KEYS_P1[code] || KEYS_P2[code] || null;
+  if (G.mode === 'cpu') return KEYS_P1[code] || KEYS_SOLO[code] || null; // CPU戦は1P(左)を矢印キーでも操作できる
+  return KEYS_SOLO[code] || null;
 }
-function uiPress(name, down) {
-  if (G.phase !== 'playing') { if (down) tryStart(); return; }
-  input(name, down);
+function pressKey(code, down) {
+  const b = keyBinding(code);
+  if (!b) return false;
+  const f = G.players[b[0]];
+  if (!f) return true;
+  const k = b[0] + ':' + b[1];
+  let set = heldKeys.get(k);
+  if (!set) { set = new Set(); heldKeys.set(k, set); }
+  if (down) { set.add(code); inputField(f, b[1], true); }
+  else { set.delete(code); if (!isHeld(b[0], b[1])) inputField(f, b[1], false); }   // キーボードもタッチも全て離れたときだけ解除
+  return true;
+}
+// プレイヤー+アクションごとに、入力ソース(キーボード / タッチ)のどれかが押されているか
+function isHeld(p, name) {
+  const k = p + ':' + name, set = heldKeys.get(k);
+  return (!!set && set.size > 0) || (touchHeld.get(k) || 0) > 0;
+}
+// 入力状態の初期化(再戦・タイトル復帰・blur): キーボード/タッチの押下記録とタッチボタンの表示を全て消す
+function clearInputs() {
+  heldKeys.clear(); touchHeld.clear();
+  for (const t of touchBtns) { t.pointers.clear(); t.el.classList.remove('on'); }
 }
 
-const KEYMAP = {
-  ArrowLeft: 'left', ArrowRight: 'right', ArrowDown: 'down',
-  ArrowUp: 'hardDrop', Space: 'hardDrop', KeyZ: 'rotL', KeyX: 'rotR',
-};
+function chooseMode(mode) {
+  if (G.phase !== 'title') return;
+  startMode(mode, { cpuLevel: G.cpuLevel });
+}
+function endRetry() { if (G.phase === 'gameover' && G.goTimer >= GAMEOVER_LOCK) startMode(G.mode, { cpuLevel: G.cpuLevel }); }
+function endMenu()  { if (G.phase === 'gameover' && G.goTimer >= GAMEOVER_LOCK) goTitle(); }
+
+const TITLE_KEYS = { Digit1: 'cpu', Numpad1: 'cpu', Digit2: '2p', Numpad2: '2p', Digit3: 'solo', Numpad3: 'solo' };
 window.addEventListener('keydown', e => {
   initAudio();
-  const name = KEYMAP[e.code];
-  if (name || e.code === 'Enter') e.preventDefault();
-  if (e.repeat) return;
-  if (G.phase !== 'playing') {
-    if (name || e.code === 'Enter') tryStart();
+  if (G.phase === 'title') {
+    const m = TITLE_KEYS[e.code];
+    if (m || e.code === 'ArrowLeft' || e.code === 'ArrowRight') e.preventDefault();
+    if (e.repeat) return;
+    if (m) chooseMode(m);
+    else if (e.code === 'ArrowLeft') G.cpuLevel = Math.max(1, G.cpuLevel - 1);
+    else if (e.code === 'ArrowRight') G.cpuLevel = Math.min(3, G.cpuLevel + 1);
     return;
   }
-  if (name) input(name, true);
+  if (G.phase === 'gameover') {
+    if (e.code === 'Enter' || e.code === 'Escape' || keyBinding(e.code)) e.preventDefault();
+    if (e.repeat) return;
+    if (e.code === 'Enter') endRetry();
+    else if (e.code === 'Escape') endMenu();
+    return;
+  }
+  if (keyBinding(e.code)) e.preventDefault();
+  if (e.repeat) return;
+  pressKey(e.code, true);
 }, { passive: false });
-window.addEventListener('keyup', e => {
-  const name = KEYMAP[e.code];
-  if (name === 'left' || name === 'right' || name === 'down') input(name, false);
-});
-window.addEventListener('blur', () => {
-  G.keys.left = G.keys.right = G.keys.down = false;
-});
+window.addEventListener('keyup', e => { pressKey(e.code, false); });
+function releaseAll() {
+  clearInputs();
+  for (const f of G.players) f.keys.left = f.keys.right = f.keys.down = false;
+}
+window.addEventListener('blur', releaseAll);
 
+// キャンバスのタップ/クリック(タイトルのモード選択・終了画面の導線)
+function toLogical(e) {
+  const r = canvas.getBoundingClientRect();
+  return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height];
+}
 canvas.addEventListener('pointerdown', e => {
   initAudio();
-  if (G.phase !== 'playing') { e.preventDefault(); tryStart(); }
+  e.preventDefault();
+  const [x, y] = toLogical(e);
+  if (G.phase === 'title') {
+    for (const b of titleButtons()) {
+      if (!hitRect(b, x, y)) continue;
+      if (b.id === 'cpu' || b.id === '2p' || b.id === 'solo') chooseMode(b.id);
+      else G.cpuLevel = Number(b.id.slice(2));
+      return;
+    }
+  } else if (G.phase === 'gameover') {
+    const eb = endButtons();
+    if (hitRect(eb.retry, x, y)) endRetry();
+    else if (hitRect(eb.menu, x, y)) endMenu();
+  }
 });
-document.querySelectorAll('#pad .btn').forEach(btn => {
-  const act = btn.dataset.act;
+
+// タッチボタン: 指ごとに pointerId を管理し、各ボタンが対象プレイヤー(data-p)へ入力を送る
+function uiPress(p, name, down) {
+  if (down && G.phase !== 'playing') return;
+  if (G.mode === 'cpu' && p === 1) return;   // CPU戦の2P側は CPU だけが操作する
+  inputField(G.players[p], name, down);
+}
+document.querySelectorAll('#pad .btn, #padVs .btn').forEach(btn => {
+  const act = btn.dataset.act, pidx = Number(btn.dataset.p) || 0;
   const pointers = new Set(); // このボタンを押している指(ポインターID)
+  const hk = pidx + ':' + act;
+  touchBtns.push({ pointers, el: btn });   // clearInputs() が指の記録と .on 表示を消せるように登録
   const release = e => {
     if (!pointers.delete(e.pointerId)) return;
     if (pointers.size > 0) return; // 他の指がまだ押している間は解除しない
     btn.classList.remove('on');
-    uiPress(act, false);
+    touchHeld.set(hk, Math.max(0, (touchHeld.get(hk) || 0) - 1));
+    if (!isHeld(pidx, act)) uiPress(pidx, act, false);   // キーボードがまだ押していれば解除しない
   };
   btn.addEventListener('pointerdown', e => {
     e.preventDefault(); initAudio();
     try { btn.setPointerCapture(e.pointerId); } catch (err) {}
+    if (pointers.size === 0) touchHeld.set(hk, (touchHeld.get(hk) || 0) + 1);
     pointers.add(e.pointerId);
     btn.classList.add('on');
-    uiPress(act, true);
+    uiPress(pidx, act, true);
   });
   btn.addEventListener('pointerup', release);
   btn.addEventListener('pointercancel', release);
@@ -1006,117 +1598,177 @@ function loop(now) {
 /* =====================================================================
  *  デバッグ / 検証用 API
  * ===================================================================== */
-function resolveNow() {
+function resolveNow(f) {
+  if (!f) return;
   // アニメを省略して 消去判定→(消去)→重力 を変化がなくなるまで繰り返し、スコア・連鎖数を確定する。
   // 最初の判定はセットされた盤面のまま行い、重力は消去の後にだけ適用する。
-  const animating = G.sub === 'clear' || G.sub === 'drop';
-  let chain = animating ? G.chain : 0;
+  const animating = f.sub === 'clear' || f.sub === 'drop';
+  const keepLast = f.afterOjama;   // おじゃま落下アニメ中なら直前の連鎖数を保持(通常経路の finishResolution と同じ)
+  let chain = animating ? f.chain : 0;
   // 落下中の組は一時的に盤面から取り除き(組のマスは重力の障害物にしない)、盤面だけを最後まで処理して後で戻す
-  const fl = G.phase === 'playing' ? G.fall : null;
-  if (fl) G.fall = null;
-  if (G.sub === 'clear' && G.clearing) {
+  const fl = G.phase === 'playing' ? f.fall : null;
+  if (fl) f.fall = null;
+  if (f.sub === 'clear' && f.clearing) {
     // 点滅中のグループは enterCheck() で計上済み: 二重に数えず、消去だけ実行して連鎖数を引き継ぐ
-    chain = G.curChain;
-    for (const g of G.clearing) for (const [x, y] of g.cells) G.board[y][x] = 0;
-    applyGravity(false);
+    chain = f.curChain;
+    for (const g of f.clearing) for (const [x, y] of g.cells) f.board[y][x] = 0;
+    for (const [x, y] of f.clearOjama) f.board[y][x] = 0;
+    applyGravity(f, false);
   }
-  G.off = grid(0); G.vel = grid(0); G.clr = grid(false); G.clearing = null;
+  f.off = grid(0); f.vel = grid(0); f.clr = grid(false); f.clearing = null; f.clearOjama = [];
+  f.afterOjama = false;
   let first = true;
   for (;;) {
-    let groups = findGroups();
+    let groups = findGroups(f);
     // 最初の判定で何も無く、盤面が浮いている場合だけ重力で整えてから再判定する
-    if (first && !groups.length && applyGravity(false)) groups = findGroups();
+    if (first && !groups.length && applyGravity(f, false)) groups = findGroups(f);
     first = false;
     if (!groups.length) break;
     chain++;
-    accountClear(groups, chain);
-    for (const g of groups) for (const [x, y] of g.cells) G.board[y][x] = 0;
-    applyGravity(false);
+    accountClear(f, groups, chain);
+    const oj = adjacentOjama(f, groups);
+    for (const g of groups) for (const [x, y] of g.cells) f.board[y][x] = 0;
+    for (const [x, y] of oj) f.board[y][x] = 0;
+    applyGravity(f, false);
   }
-  G.lastChain = chain;
-  if (chain > G.maxChain) G.maxChain = chain;
-  G.chain = 0;
+  if (!keepLast) f.lastChain = chain;   // keepLast 時も、連鎖が起きていれば accountClear が lastChain を更新済み
+  if (chain > f.maxChain) f.maxChain = chain;
+  f.chain = 0;
   // 組を元の位置へ戻す。元のマスが盤面ぽよで埋まっていれば組全体を上へずらして2個とも置ける位置を探し、
   // 置ける場所が無ければゲームオーバー
   if (fl) {
-    let ok = placeable(fl.ax, fl.ay, fl.rot);
+    let ok = placeable(f, fl.ax, fl.ay, fl.rot);
     for (let k = 1; k <= ROWS && !ok; k++) {
-      if (placeable(fl.ax, fl.ay - k, fl.rot)) { fl.ay -= k; fl.cnt = 0; fl.frac = 0; ok = true; }
+      if (placeable(f, fl.ax, fl.ay - k, fl.rot)) { fl.ay -= k; fl.cnt = 0; fl.frac = 0; ok = true; }
     }
-    if (!ok) { gameOver(); return; }
-    G.fall = fl;
+    if (!ok) { gameOver(f); return; }
+    f.fall = fl;
     return;
   }
-  if (G.phase === 'playing' && animating) G.sub = 'spawn';
+  if (G.phase === 'playing' && animating) f.sub = 'spawn';
 }
 
-function setBoard(g) {
+function setBoardP(idx, g) {
+  const f = G.players[idx];
+  if (!f) return;
   for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
     let v = g && g[y] ? Number(g[y][x]) : 0;
-    v = Number.isFinite(v) ? Math.max(0, Math.min(MAX_COLORS, Math.floor(v))) : 0;
-    G.board[y][x] = v;
+    v = Number.isFinite(v) ? Math.max(0, Math.min(OJAMA, Math.floor(v))) : 0;
+    f.board[y][x] = v;
   }
-  G.off = grid(0); G.vel = grid(0); G.sq = grid(0); G.clr = grid(false);
-  G.clearing = null; G.chain = 0; G.fall = null;
-  if (G.phase === 'playing') G.sub = 'spawn';
+  f.off = grid(0); f.vel = grid(0); f.sq = grid(0); f.clr = grid(false);
+  f.clearing = null; f.clearOjama = []; f.chain = 0; f.fall = null; f.afterOjama = false; f.ojamaDropped = false;
+  if (G.phase === 'playing') f.sub = 'spawn';
 }
 
-function spawnPair(ca, cb) {
-  if (G.phase !== 'playing') return; // ゲームオーバー中などは falling を一切変更しない
+function spawnPairP(idx, ca, cb) {
+  const f = G.players[idx];
+  if (!f || G.phase !== 'playing') return; // ゲームオーバー中などは falling を一切変更しない
   const c1 = Math.max(1, Math.min(MAX_COLORS, ca | 0)), c2 = Math.max(1, Math.min(MAX_COLORS, cb | 0));
   // 進行中の消去・落下を先に確定させ、盤面と状態を整合させてから出現させる
-  if (G.phase === 'playing' && (G.sub === 'clear' || G.sub === 'drop')) resolveNow();
-  G.clearing = null;
-  if (G.phase === 'playing' && (G.board[SPAWN_Y][SPAWN_X] !== 0 || G.board[SPAWN_Y - 1][SPAWN_X] !== 0)) {
-    G.fall = null; // 出現失敗: 通常の spawn() と同じく falling を残さない
-    gameOver();
+  if (f.sub === 'clear' || f.sub === 'drop') resolveNow(f);
+  if (G.phase !== 'playing') return;
+  f.clearing = null;
+  if (f.board[SPAWN_Y][SPAWN_X] !== 0 || f.board[SPAWN_Y - 1][SPAWN_X] !== 0) {
+    f.fall = null; // 出現失敗: 通常の spawn() と同じく falling を残さない
+    gameOver(f);
     return;
   }
-  G.fall = newFall(c1, c2);
-  G.sub = 'fall';
+  f.fall = newFall(c1, c2);
+  f.sub = 'fall';
+  f.ojamaDropped = false;
 }
 
+// テスト専用: 旧ハードドロップ相当。ゲーム内(キー/タッチ)からは到達できない
+function debugHardDrop(f) {
+  if (!f || !canAct(f)) return;
+  const fl = f.fall;
+  while (placeable(f, fl.ax, fl.ay + 1, fl.rot)) fl.ay++;
+  lockPair(f);
+}
+function debugInput(f, name, down) {
+  if (name === 'hardDrop') { if (down) debugHardDrop(f); return; }
+  inputField(f, name, down);
+}
+
+const fallingOf = f => {
+  const fl = f.fall;
+  if (!fl) return null;
+  const d = DIRS[fl.rot];
+  return { ax: fl.ax, ay: fl.ay, bx: fl.ax + d[0], by: fl.ay + d[1], ca: fl.ca, cb: fl.cb };
+};
+
 function getState() {
-  const f = G.fall;
-  let falling = null;
-  if (f) {
-    const d = DIRS[f.rot];
-    falling = { ax: f.ax, ay: f.ay, bx: f.ax + d[0], by: f.ay + d[1], ca: f.ca, cb: f.cb };
-  }
+  const f = G.players[0];
   return {
     phase: G.phase,
-    board: G.board.map(r => r.slice()),
-    falling,
-    score: G.score, maxChain: G.maxChain, lastChain: G.lastChain, totalErased: G.totalErased,
-    level: G.level, colorCount: colorCountFor(G.level), fallInterval: fallIntervalFor(G.level),
-    next: G.next.map(p => p.slice()),
-    resolving: G.phase === 'playing' && (G.sub === 'drop' || G.sub === 'clear'),
+    board: f.board.map(r => r.slice()),
+    falling: fallingOf(f),
+    score: f.score, maxChain: f.maxChain, lastChain: f.lastChain, totalErased: f.totalErased,
+    level: f.level, colorCount: colorCountFor(f.level), fallInterval: fieldInterval(f),
+    next: f.next.map(p => p.slice()),
+    resolving: G.phase === 'playing' && (f.sub === 'drop' || f.sub === 'clear'),
+  };
+}
+
+// 難易度の切替(対戦開始後でも可)。CPU戦なら CPU 側の落下間隔も即座に切り替わる
+function setCpuLevel(n) {
+  G.cpuLevel = Math.max(1, Math.min(3, Math.floor(Number(n)) || 2));
+  if (G.mode === 'cpu' && G.players[1]) G.players[1].fallBase = CPU_FALL[G.cpuLevel];
+}
+
+function getVsState() {
+  return {
+    mode: G.mode, phase: G.phase, winner: G.winner, draw: G.draw, cpuLevel: G.cpuLevel,
+    players: G.players.map(f => ({
+      board: f.board.map(r => r.slice()),
+      falling: fallingOf(f),
+      score: f.score, totalErased: f.totalErased, maxChain: f.maxChain,
+      pendingOjama: f.pending, alive: f.alive,
+      next: f.next.map(p => p.slice()),
+      ojamaFrac: f.ojamaFrac, lastChain: f.lastChain,
+      fallInterval: fieldInterval(f),
+    })),
   };
 }
 
 window.__poyo = {
   getState,
+  getVsState,
   debug: {
     start() { startGame(); },
+    startMode(mode, opts) { startMode(mode, opts); },
+    setCpuLevel(n) { setCpuLevel(n); },
     setAuto(b) { auto = !!b; acc = 0; },
     step(n) { n = n === undefined ? 1 : n | 0; for (let i = 0; i < n; i++) tick(); },
-    setBoard,
-    spawnPair,
-    resolveNow,
-    input,
+    setBoard(g) { setBoardP(0, g); },
+    setBoardP,
+    spawnPair(ca, cb) { spawnPairP(0, ca, cb); },
+    spawnPairP,
+    addOjama(idx, n) {
+      const f = G.players[idx];
+      if (!f || !isVs()) return;
+      f.pending = Math.max(0, f.pending + (Math.floor(Number(n)) || 0));
+    },
+    resolveNow() { resolveNow(G.players[0]); },
+    resolveNowP(idx) { resolveNow(G.players[idx]); },
+    input(name, down) { debugInput(G.players[0], name, down); },
+    inputP(idx, name, down) { debugInput(G.players[idx], name, down); },
     setStats(o) {
+      const f = G.players[0];
       o = o || {};
-      if (typeof o.score === 'number') G.score = o.score;
-      if (typeof o.totalErased === 'number') { G.totalErased = o.totalErased; G.level = levelFor(o.totalErased); }
-      if (typeof o.level === 'number') G.level = Math.max(1, Math.floor(o.level));
-      if (typeof o.maxChain === 'number') G.maxChain = o.maxChain;
-      if (typeof o.lastChain === 'number') G.lastChain = o.lastChain;
-      refillNext(); // 新しい色数で次の組を作り直す
+      if (typeof o.score === 'number') f.score = o.score;
+      if (typeof o.totalErased === 'number') { f.totalErased = o.totalErased; f.level = levelFor(o.totalErased); }
+      if (typeof o.level === 'number') f.level = Math.max(1, Math.floor(o.level));
+      if (typeof o.maxChain === 'number') f.maxChain = o.maxChain;
+      if (typeof o.lastChain === 'number') f.lastChain = o.lastChain;
+      refillNext(f); // 新しい色数で次の組を作り直す
     },
   },
 };
 
-refillNext();
+G.players = [makeField(0, LAYOUT_SOLO, false)];
+setUiClass();
 requestAnimationFrame(loop);
 </script>
 </body>
