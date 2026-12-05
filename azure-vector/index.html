@@ -46,7 +46,7 @@ const PW_NAMES  = ['スピードアップ！', 'ミサイル装備！', 'ダブ�
 const SPEED_LV_MAX = 3;            // スピードの最大段階
 const OPTION_MAX = 2;              // オプションの最大数
 const BOMB_MAX = 3;                // ボムの最大所持数（ゲージが1周＝シールド→スピードへ移るたびに自動で+1）
-const RES_LAPS = 3;                // ボム満タン後、この回数ゲージが周回するとリザレクション+1（所持数の上限はなし）
+const HYPER_CHARGE_MAX = 5;        // ハイパーパワーアップ（旧リザレクション）：ボム満タンでゲージが周回するたびチャージ+1。この値まで溜まると1回使える（それ以上は溜まらない）
 const BOMB_ENEMY_DMG = 999;        // ボム：画面内の通常敵へのダメージ（雑魚は一掃）
 const BOMB_CORE_DMG = 15;          // ボム：要塞・ボスの各コアへの固定ダメージ（ガード中・隠れ中のコアには通らない）
 const BOMB_INV = 180;              // ボム発動後の無敵時間（フレーム）
@@ -237,9 +237,9 @@ for (const ev of ['pointerdown', 'mousedown', 'click']) window.addEventListener(
 // ポーズを切り替える入力（全入力元）。自動ポーズの瞬間に届いていたものはここで捨てる
 const PAUSE_TOGGLES = ['KeyP', 'Escape', 'GpStart', 'GpSelect', 'TouchPause'];
 function discardTouchMove() { touch.accX = touch.accY = touch.adjY = 0; }
-// ポーズ画面のボタン操作に使う入力（リザレクションを使う：Enter / パッドA・X / ボタン、リセット：パッドLB・RB＝GpReset / ボタン）。
+// ポーズ画面のボタン操作に使う入力（ハイパーパワーアップを使う：Enter / パッドA・X / ボタン、リセット：パッドLB・RB＝GpReset / ボタン）。
 // ポーズに入る瞬間に届いていたものは捨て、ポーズ画面が開いた後の新しい押下だけを受け付ける
-// （パッドのリザレクション判定は GpRes。GpShot は通常のショット・画面送り用で、念のため一緒に捨てる。R キーのリセットは従来の「R で最初から」と同じく対象外）
+// （パッドのハイパーパワーアップ判定は GpRes。入力名 GpRes／TouchRes・resBtnRect は旧リザレクション時代の名前のまま。GpShot は通常のショット・画面送り用で、念のため一緒に捨てる。R キーのリセットは従来の「R で最初から」と同じく対象外）
 const RES_DECIDE = ['Enter', 'NumpadEnter', 'GpShot', 'GpRes', 'TouchRes', 'GpReset', 'TouchReset'];
 function discardResDecide() { for (const k of RES_DECIDE) delete pressed[k]; }
 // resArmed：ポーズ画面が描画されて決定入力を受け付けられる状態か。ポーズに入るたび（手動・自動・既にポーズ中の自動ポーズの再入も）
@@ -327,7 +327,7 @@ function onTouchStart(e) {
     if (state === 'play') {
       const L = tbtnLayout();
       if (hitPause(p, L)) { pressed.TouchPause = true; continue; }
-      if (paused && P.res > 0 && hitResBtn(p)) { pressed.TouchRes = true; continue; }   // ポーズ画面のリザレクションボタン（使えない状態なら update 側で却下）
+      if (paused && P.hyper >= HYPER_CHARGE_MAX && hitResBtn(p)) { pressed.TouchRes = true; continue; }   // ポーズ画面のハイパーパワーアップボタン（チャージ満タン時だけ出る。使えない状態なら update 側で却下）
       if (paused && hitResetBtn(p)) { pressed.TouchReset = true; continue; }          // ポーズ画面のリセットボタン
       if (!paused && hitPower(p, L)) { pressed.TouchPower = true; continue; }
       if (!paused && hitBomb(p, L)) { pressed.TouchBomb = true; continue; }
@@ -372,11 +372,11 @@ function onTouchCancel(e) {
   for (const t of e.changedTouches) if (t.identifier === touch.dragId) touchReset();
 }
 document.addEventListener('touchstart', onTouchStart, { passive: false });
-// マウス：ポーズ画面のリザレクション／リセットボタンのクリックだけ受け付ける（他のマウス操作はゲームに使わない）
+// マウス：ポーズ画面のハイパーパワーアップ／リセットボタンのクリックだけ受け付ける（他のマウス操作はゲームに使わない）
 window.addEventListener('mousedown', e => {
   if (state !== 'play' || !paused) return;
   const p = toGame(e);
-  if (P.res > 0 && hitResBtn(p)) pressed.TouchRes = true;
+  if (P.hyper >= HYPER_CHARGE_MAX && hitResBtn(p)) pressed.TouchRes = true;
   else if (hitResetBtn(p)) pressed.TouchReset = true;
 });
 document.addEventListener('touchmove', onTouchMove, { passive: false });
@@ -444,7 +444,7 @@ function pollGamepads() {
     for (let i = 0; i < now.length; i++) if (edge(i)) { any = true; break; }
     if (any) { initAudio(); touch.mode = false; away = false; }
     if (edge(GP_BTN.A) || edge(GP_BTN.X)) pressed.GpShot = true;
-    // リザレクションの決定用（ポーズ画面のA・X）。接続時点で既に押されていたA・Xは、一度離して押し直すまで数えない
+    // ハイパーパワーアップの決定用（ポーズ画面のA・X）。接続時点で既に押されていたA・Xは、一度離して押し直すまで数えない
     // （押しっぱなしのまま抜き差ししただけで発動しないように）。通常のショット・画面送りは GpShot のまま変えない
     if (known && (edge(GP_BTN.A) || edge(GP_BTN.X))) pressed.GpRes = true;
     if (edge(GP_BTN.B)) pressed.GpPower = true;
@@ -561,7 +561,14 @@ function sfx(n) {
         break;
       case 'laser':
         if (frameCount - lastLaserSfx < 8) return;
-        lastLaserSfx = frameCount; tone('sawtooth', 1700, 1000, 0.07, 0.022); break;
+        // Round 12：高→低へ速く落ちるピッチスイープの「ザッ／ピュッ」。sawtooth の主スイープ（芯）＋ square の副スイープ（頭の鋭い「ピュッ」）＋
+        // 立ち上がりに短い高域の三角波（きらめき）。8F間引きは従来どおり（連射音がうるさくならないように）。
+        // 音量は主スイープ 0.024（他の効果音の 'shot' 0.03 より小さい）＋副の2層で合計 0.038 に抑え、突出させない
+        lastLaserSfx = frameCount;
+        tone('sawtooth', 2600, 380, 0.11, 0.024);
+        tone('square', 1900, 700, 0.06, 0.008);
+        tone('triangle', 3600, 2200, 0.03, 0.006);
+        break;
       case 'hit': tone('square', 320, 200, 0.04, 0.03); break;
       case 'tink': tone('triangle', 2100, 1500, 0.03, 0.02); break;
       case 'pop': noise(0.25, 0.22, 2600); break;
@@ -949,10 +956,10 @@ const bossK = () => 1 + 0.06 * (G.stage - 1);                 // 中ボス・ボ
 function makePlayer() {
   const p = { x: 110, y: H / 2, px: 110, py: H / 2, alive: true, inv: 120, respawnT: 0, speedLv: 0, missile: 0, double: 0,
               laser: 0, options: 0, shieldF: 0, shieldB: 0, shieldFlashF: 0, shieldFlashB: 0, gauge: -1, shotCd: 0, missileCd: 0, trail: [], tilt: 0,
-              bombs: 0, bombInv: 0, weapon: 0, res: 0, resLaps: 0, deathSnap: null };
-  // res：リザレクションのストック数（上限なし。ボムと同じく死亡・ステージ・周回をまたいで持ち越し、新しいゲームで0）。
-  // ポーズ画面から好きなときに使う消費アイテム（useResurrection）。resLaps：ボム満タン後の周回数（0〜2）
-  // deathSnap：最後に死んだ瞬間の装備 { speedLv, missile, double, laser, options, weapon }（シールドは含まない。死ぬたびに上書き。まだ死んでいなければ null）。リザレクションの復元先
+              bombs: 0, bombInv: 0, weapon: 0, hyper: 0 };
+  // hyper：ハイパーパワーアップ（旧リザレクション）のチャージ数（0〜HYPER_CHARGE_MAX=5。ボム満タンでゲージが1周するたび+1。5で1回使える・それ以上は溜まらない）。
+  // ボムと同じく死亡・ステージ・周回をまたいで持ち越し、新しいゲームで0。ポーズ画面から好きなときに使う（useHyper）。使うと0に戻る
+  // （Round 12：旧 P.res（ストック）・P.resLaps（周回数）・P.deathSnap（死んだ時の装備）は廃止）
   // double/laser：レベル（0=未装備〜ダブル5／レーザー5。持ち替えても両方保持）。weapon：有効な武器（0=通常弾のみ／2=ダブル／3=レーザー。ゲージ番号と同じ）。shieldF／shieldB：前ガード・後ろガードの残り枚数（各0〜5・合計10まで。shieldFlashF／B はブロック時にその側だけ光らせる残りフレーム）。bombs：ボム所持数（死亡しても持ち越す）。bombInv：ボム無敵の残り（表示の区別用）
   resetTrail(p);
   return p;
@@ -966,10 +973,10 @@ function newGame() {
   // hiAtStart：このプレイ開始時点のハイスコア（「ハイスコア更新！」はこれを超えた時だけ出す）
   G = { score: 0, lives: 3, loop: 1, stage: 1, nextExtend: 30000, scrollX: 0, scrollSpeed: BASE_SCROLL,
         events: [], evIdx: 0, t: 0, d: makeDiff(1, 1), bonus: 0, allBonus: 0, final: false, lastBoss: '', hiAtStart: hiScore,
-        // resUsed：このプレイでリザレクションを一度でも使ったか（新しいゲームでリセット。周回をまたいで持ち越す）。
+        // hyperUsed：このプレイでハイパーパワーアップを一度でも使ったか（新しいゲームでリセット。周回をまたいで持ち越す。旧 resUsed と同じ役割）。
         //   使っていなければ、最終決戦艦ネメシス撃破後に隠しボス（蝶 → マルバーツ）が現れる
         // hid：隠しボスの出現演出中の状態 { kind, t }（演出中以外は null）／hidClear：隠しボス（マルバーツ）まで倒したクリアか
-        resUsed: false, hid: null, hidClear: false };
+        hyperUsed: false, hid: null, hidClear: false };
   P = makePlayer();
   parts.length = 0; rings.length = 0; flashes.length = 0; texts.length = 0; fireworks.length = 0; bombFlash = 0;
   startStage();
@@ -985,6 +992,7 @@ function startStage() {
   G.scrollX = 0; G.scrollSpeed = BASE_SCROLL; G.events = buildStage(G.stage); G.evIdx = 0; G.t = 0;
   G.final = false; G.bonus = 0; G.allBonus = 0; G.hid = null; G.hidClear = false;
   enemies.length = 0; ebul.length = 0; pbul.length = 0; caps.length = 0; fireworks.length = 0;
+  TERRAIN_WAIT.lzW = null;   // 地形で待機中だった区間は pbul と一緒に消えるので、待機の記録（laserWait）も空に戻す
   groups = {}; fort = null; boss = null;
   P.alive = true; P.respawnT = 0;
   P.x = 110; P.y = H / 2; P.px = P.x; P.py = P.y; P.inv = Math.max(P.inv, 120);
@@ -1253,8 +1261,10 @@ function canActivate(i) {
   switch (i) {
     case 0: return P.speedLv < SPEED_LV_MAX;
     case 1: return P.missile < MISSILE_LV_MAX;
-    case 2: return P.weapon !== 2 || P.double < DOUBLE_LV_MAX;   // 他の武器からの持ち替えは上限到達済みでも可（切り替えのみ）
-    case 3: return P.weapon !== 3 || P.laser < LASER_LV_MAX;
+    // Round 12：ミサイルと同じ扱い。最大レベルに達した武器は、装備状態によらずゲージで選べない（deny 音・ゲージは消費されない）。
+    // （それまでは最大でも未装備なら「切り替えのみ」で選べた。武器の切り替えは V キー／パッドY／切替ボタンで行う＝switchTarget は変えない）
+    case 2: return P.double < DOUBLE_LV_MAX;
+    case 3: return P.laser < LASER_LV_MAX;
     case 4: return P.options < OPTION_MAX;
     case 5: return shieldTotal() < SHIELD_TOTAL_MAX;   // シールドは合計が上限（各側5・合計10）に達していたら選べない
   }
@@ -1287,7 +1297,8 @@ function activatePower() {
     case 0: P.speedLv++; break;
     case 1: P.missile++; break;                        // P.missile はレベル（0=未装備／1／2=上限）
     // ダブル（0〜5）・レーザー（0〜5）はレベル。同時に有効なのは最後に選んだ方（P.weapon）だけだが、レベルは両方保持する。
-    // 持ち替え時も選んだ武器のレベルが1上がる（未取得なら Lv1 で有効にする）。最大レベルのときは上がらず切り替えのみ
+    // 持ち替え時も選んだ武器のレベルが1上がる（未取得なら Lv1 で有効にする）。最大レベルの武器は canActivate が false なのでここへは来ない
+    // （Round 12：最大での「切り替えのみ」は廃止。下の < MAX の判定は念のための保険）。武器の切り替えだけなら V キー／パッドY／切替ボタン
     case 2: if (P.double < DOUBLE_LV_MAX) P.double++; P.weapon = 2; break;
     case 3: if (P.laser < LASER_LV_MAX) P.laser++; P.weapon = 3; break;
     case 4: P.options++; break;
@@ -1359,62 +1370,50 @@ function useBomb() {
   sfx('bomb');
 }
 // カプセル取得でゲージが1周した（シールド→スピード）ときの自動ストック。
-// ボムが上限未満なら+1。上限なら周回を数え、RES_LAPS 回でリザレクション+1（ストックに上限はなく、所持中も数え続ける）。
-// 周回数はボムを使って上限未満になっても保持する（次に満タンの状態で周回したら続きから数える）
+// ボムが上限未満なら+1（従来どおりボム優先＝チャージは増えない）。上限なら ハイパーパワーアップのチャージ+1（P.hyper、上限 HYPER_CHARGE_MAX=5）。
+// 5 溜まると1回使える。すでに 5 のときに周回してもチャージは 5 のまま（1回分だけ。ストックは貯まらない＝何も起きない）。
+// チャージはボムを使って上限未満になっても保持する（旧 resLaps と同じ。次に満タンの状態で周回したら続きから数える）
 function onGaugeLap() {
   if (P.bombs < BOMB_MAX) {
     P.bombs++;
     addText(P.x, P.y - 26, 'ボムストック+1！', '#ffd27a');
     sfx('power');
-  } else {
-    P.resLaps++;
-    if (P.resLaps >= RES_LAPS) {
-      P.res++; P.resLaps = 0;
-      addText(P.x, P.y - 26, 'リザレクション獲得！', '#ff9cf0');
+  } else if (P.hyper < HYPER_CHARGE_MAX) {
+    P.hyper++;
+    if (P.hyper >= HYPER_CHARGE_MAX) {
+      addText(P.x, P.y - 26, 'ハイパーパワーアップ チャージ完了！', '#ff9cf0');
       rings.push({ x: P.x, y: P.y, r: 8, vr: 5, life: 26, max: 26, dead: false });
       sfx('resget');
     } else {
-      addText(P.x, P.y - 26, `リザレクションまで あと${RES_LAPS - P.resLaps}周`, '#e6b8ff');
+      addText(P.x, P.y - 26, `ハイパーパワーアップ あと${HYPER_CHARGE_MAX - P.hyper}回`, '#e6b8ff');
     }
   }
 }
-// リザレクション（消費アイテム）：ポーズ画面から好きなときに使う。最後に死んだ時の装備（P.deathSnap）に戻し、シールドを+2枚する。
-// ・スナップショットあり：スピード／ミサイル／ダブル／レーザー／オプションを「現在値とスナップショットの大きい方」にする（下げない）。
-//   装備中の武器は、スナップショットの weapon が 0 でなければそれに切り替える（0 なら今の装備のまま）
-// ・スナップショットなし（まだ死んでいない）：従来効果＝各項目を最低1段階まで引き上げる。通常弾だけ（weapon 0）ならダブルを装備
-// ・シールド：どちらの場合も gainShield() と同じ配分で+2枚（上限10）
-// ・ボムの個数・ゲージの位置は変えない
-// resGain：使えば何かが変わるか（今の装備が復元先以上でシールドも満タンなら、使ってもストックが減るだけなので使わせない）
-function resGain() {
-  if (shieldTotal() < SHIELD_TOTAL_MAX) return true;
-  const d = P.deathSnap;
-  if (!d) return P.speedLv < 1 || P.missile < 1 || P.double < 1 || P.laser < 1 || P.options < 1;
-  return P.speedLv < d.speedLv || P.missile < d.missile || P.double < d.double || P.laser < d.laser || P.options < d.options ||
-         (d.weapon !== 0 && d.weapon !== P.weapon);
+// ハイパーパワーアップ（旧リザレクション。消費型）：ポーズ画面から好きなときに使う。チャージが HYPER_CHARGE_MAX（5）溜まっていると1回使える。
+// 効果（Round 12）：スピード／ミサイル／ダブル／レーザー／オプションを全て最大（各 *_MAX）にし、シールドを前5・後5（合計 SHIELD_TOTAL_MAX=10）まで全開にする。
+// ・ボムの個数・ゲージの位置・装備中の武器 P.weapon は変えない（ただし weapon 0＝通常弾だけのときはダブル（2）を装備。旧「スナップショットなし」時と同じ判断）
+// ・使うとチャージは 0 に戻り、G.hyperUsed が立つ（隠しボスの出現条件は従来どおり「一度も使っていなければ出現」）
+// ・死んだ時の装備への復元（旧 deathSnap）は廃止
+// hyperGain：使えば何かが変わるか（全パワーアップが最大・シールドも前5後5・通常弾のままでもない、なら使っても消費するだけなので使わせない）
+function hyperGain() {
+  return P.speedLv < SPEED_LV_MAX || P.missile < MISSILE_LV_MAX || P.double < DOUBLE_LV_MAX || P.laser < LASER_LV_MAX || P.options < OPTION_MAX ||
+         P.shieldF < SHIELD_SIDE_MAX || P.shieldB < SHIELD_SIDE_MAX || P.weapon === 0;
 }
-// ポーズ画面でリザレクションを使える状態か：プレイ中・生存中でストックがあり、使えば何かが変わるとき。
+// ポーズ画面でハイパーパワーアップを使える状態か：プレイ中・生存中でチャージが満タン、かつ使えば何かが変わるとき。
 // 死亡演出中（やられている間）は使えない（復活後に使う。最後の1機でのミスは従来どおりゲームオーバー）
-function resReady() { return !!P && state === 'play' && P.alive && P.res > 0 && resGain(); }
-function useResurrection() {
-  if (!resReady()) return false;
-  P.res--; G.resUsed = true;   // 一度でも使うと、このプレイでは隠しボスが出ない
-  const d = P.deathSnap;
-  if (d) {
-    P.speedLv = Math.max(P.speedLv, d.speedLv); P.missile = Math.max(P.missile, d.missile);
-    P.double = Math.max(P.double, d.double); P.laser = Math.max(P.laser, d.laser); P.options = Math.max(P.options, d.options);
-    if (d.weapon !== 0) P.weapon = d.weapon;
-  } else {
-    P.speedLv = Math.max(P.speedLv, 1); P.missile = Math.max(P.missile, 1);
-    P.double = Math.max(P.double, 1); P.laser = Math.max(P.laser, 1); P.options = Math.max(P.options, 1);
-    if (P.weapon === 0) P.weapon = 2;   // 通常弾だけだったときはダブルを装備（オプションはダブルのフォーメーションへ滑らかに移る）
-  }
-  gainShield();
-  addText(P.x + 30, P.y - 26, d ? 'リザレクション！ 死んだ時の装備に戻った' : 'リザレクション！ 全パワーアップ Lv1以上', '#ff9cf0');
+function hyperReady() { return !!P && state === 'play' && P.alive && P.hyper >= HYPER_CHARGE_MAX && hyperGain(); }
+function useHyper() {
+  if (!hyperReady()) return false;
+  P.hyper = 0; G.hyperUsed = true;   // 一度でも使うと、このプレイでは隠しボスが出ない
+  P.speedLv = SPEED_LV_MAX; P.missile = MISSILE_LV_MAX; P.double = DOUBLE_LV_MAX; P.laser = LASER_LV_MAX; P.options = OPTION_MAX;
+  P.shieldF = SHIELD_SIDE_MAX; P.shieldB = SHIELD_SIDE_MAX;
+  if (P.weapon === 0) P.weapon = 2;   // 通常弾だけだったときはダブルを装備（オプションはダブルのフォーメーションへ滑らかに移る）
+  addText(P.x + 30, P.y - 26, 'ハイパーパワーアップ！ 全パワーアップ最大！', '#ff9cf0');
   rings.push({ x: P.x, y: P.y, r: 10, vr: 9, life: 34, max: 34, dead: false });
   sfx('res');
   return true;
 }
-// ポーズ画面のリザレクションボタン／リセットボタン（タッチ・マウス用の配置。ゲーム座標）
+// ポーズ画面のハイパーパワーアップボタン／リセットボタン（タッチ・マウス用の配置。ゲーム座標）
 function resBtnRect() { const w = 300, h = 56; return { x: (W - w) / 2, y: H / 2 + 64, w, h }; }
 function hitResBtn(p) { const b = resBtnRect(), m = 10; return p.x >= b.x - m && p.x <= b.x + b.w + m && p.y >= b.y - m && p.y <= b.y + b.h + m; }
 function resetBtnRect() { const w = 220, h = 46; return { x: (W - w) / 2, y: H / 2 + 150, w, h }; }
@@ -1438,7 +1437,7 @@ function updatePlayer() {
   if (!P.alive) {
     if (P.respawnT > 0) P.respawnT--;
     if (P.respawnT <= 0) {
-      // リザレクションの有無に関係なく従来どおり自動で復活（装備は killPlayer でリセット済み・ストックは持ち越し）
+      // ハイパーパワーアップのチャージの有無に関係なく従来どおり自動で復活（装備は killPlayer でリセット済み・チャージは持ち越し）
       if (G.lives > 0) respawn();
       // ボス撃破演出中ならゲームオーバーを保留し、toClear() でクリアを優先する
       else if (!(boss && boss.state === 'dying')) toGameOver();
@@ -1517,7 +1516,9 @@ const HOMING_ANG = 3 * Math.PI / 4;   // 打ち出しの向き：上＝-135°（
 const OPT_DMG_K = 0.5;
 // 発射元 src（0=自機、1〜=オプション）に応じた1発のダメージ
 function srcDmg(base, src) { return src === 0 ? base : base * OPT_DMG_K; }
-const LASER_CD = 4, LASER_V = 17, LASER_LEN = 70;   // 4F毎×17px=68px間隔 < 長さ70px なので途切れない一本のビームに見える
+// Round 12：長さを 70 → 140px（約2倍）に。4F毎×17px=68px間隔 < 長さ140px なので途切れない一本のビームに見える（間隔68pxは変わらず、むしろ重なりが増える）。
+// 区間の当たり判定・描画・切り詰め（laserStep）はどれも b.len／LASER_LEN 経由なので、見た目と当たりが一緒に伸びる。太さ・iv・dmg は変えない
+const LASER_CD = 4, LASER_V = 17, LASER_LEN = 140;
 const LASER_H = 5;          // レーザーの当たり判定の高さ（全レベル共通。太さの違いは見た目だけ）
 // レーザーのレベル表。iv＝同じ対象への再ヒット間隔（フレーム。発射元＝自機／オプションごと）、dmg＝1ヒットのダメージ（自機発。オプション発は OPT_DMG_K 倍）。
 // 全レベル iv=20（1秒に3ヒット）で、1ヒットを重くした「長く伸びる重い一撃」。通常弾の DPS は 1×60/14 ≒ 4.29/秒。対象別の倍率は付けない（全対象共通）。
@@ -1531,11 +1532,13 @@ const LASER_H = 5;          // レーザーの当たり判定の高さ（全レ�
 // これで砲口直前の部位を飛び越さず、砲口直近の通常敵にも毎フレーム重なるので、距離によらず iv 間隔で当たる。
 // ダメージ（×0.5 を含む）はどれも2進で正確に表せるので、HPの端数に誤差はたまらない
 // 見た目：色相は 210（青）で固定し、レベルは彩度・明度（Lv1=薄い水色 → Lv5=濃く鮮やかな青）と芯の太さ core（px）で表す
+// Round 12：芯の太さは Lv1=2px → Lv2=5 → Lv3=7 → Lv4=10 → Lv5=13px（Lv5 は従来のまま。Lv1〜Lv5 で 2→13 をほぼ均等な刻み＝約2.75pxずつ）。
+// 「1は細く、1から少しずつ太く、最大は今のまま」という要望による。当たり判定の高さは LASER_H（5px）のまま変えない
 const LASER_LV = [
   null,
-  { iv: 20, dmg: 1.5, core: 4,  name: 'レーザー装備！',       glow: 'hsla(210,80%,80%,0.30)',  col: 'hsl(210,75%,84%)' },
-  { iv: 20, dmg: 2,   core: 6,  name: 'パワーレーザー！',     glow: 'hsla(210,85%,70%,0.34)',  col: 'hsl(210,82%,72%)' },
-  { iv: 20, dmg: 2.5, core: 8,  name: 'ハイパーレーザー！',   glow: 'hsla(210,90%,60%,0.38)',  col: 'hsl(210,90%,62%)' },
+  { iv: 20, dmg: 1.5, core: 2,  name: 'レーザー装備！',       glow: 'hsla(210,80%,80%,0.30)',  col: 'hsl(210,75%,84%)' },
+  { iv: 20, dmg: 2,   core: 5,  name: 'パワーレーザー！',     glow: 'hsla(210,85%,70%,0.34)',  col: 'hsl(210,82%,72%)' },
+  { iv: 20, dmg: 2.5, core: 7,  name: 'ハイパーレーザー！',   glow: 'hsla(210,90%,60%,0.38)',  col: 'hsl(210,90%,62%)' },
   { iv: 20, dmg: 3,   core: 10, name: 'メガレーザー！',       glow: 'hsla(210,95%,52%,0.42)',  col: 'hsl(210,96%,53%)' },
   { iv: 20, dmg: 4,   core: 13, name: 'ウルトラレーザー！',   glow: 'hsla(210,100%,46%,0.48)', col: 'hsl(210,100%,45%)' },
 ];
@@ -1638,10 +1641,8 @@ function killPlayer() {
   // パワーアップはリセット。カプセルを1つ出す（死亡中は流さない。左端すぎると復帰後に回収できないので x>=150）
   const cx = Math.max(P.x, 150);
   dropCap(cx, clamp(P.y, ceilY(cx) + 16, groundY(cx) - 16), true);
-  // リセットの前に、この時点の装備を deathSnap に保存する（リザレクションの復元先。シールドは含まない。死ぬたびに上書き）
-  P.deathSnap = { speedLv: P.speedLv, missile: P.missile, double: P.double, laser: P.laser, options: P.options, weapon: P.weapon };
   // ミサイルLv・ダブルLv・レーザーLv・シールド（前・後ろとも0枚。次の取得で前2に戻る）も含めて全装備をリセット
-  // （ボム・リザレクションのストックと周回の進み resLaps は持ち越し）
+  // （ボムとハイパーパワーアップのチャージ P.hyper は持ち越し。Round 12 で「死んだ時の装備」の記録 deathSnap は廃止）
   P.speedLv = 0; P.missile = 0; P.double = 0; P.laser = 0; P.weapon = 0; P.options = 0; P.shieldF = 0; P.shieldB = 0; P.gauge = -1;
   G.lives--;
 }
@@ -1702,7 +1703,8 @@ function updatePBullets() {
     }
     // 画面外で消える。前下方ミサイルは下端 +20px、上方向ミサイルは上端 -20px まで残る（上下対称）
     if (b.x > W + (b.len || 0) + 10 || b.x < -20 || b.y < -20 || b.y > H + 20) { b.dead = true; continue; }
-    if (b.kind !== 'missile' && b.kind !== 'umis' && (b.y > groundY(b.x) || b.y < ceilY(b.x))) { b.dead = true; spark(b.x, b.y); continue; }
+    // 先端が地形内なら消える（ミサイルは上で個別処理済み。レーザーは区間全体で見るので laserStep の terrainFrontX が担当）
+    if (b.kind !== 'missile' && b.kind !== 'umis' && b.kind !== 'laser' && (b.y > groundY(b.x) || b.y < ceilY(b.x))) { b.dead = true; spark(b.x, b.y); continue; }
     if (b.kind === 'laser') { laserStep(b); continue; }
     hitEnemies(b);
     if (b.dead) { if (b.blast) explodeBlast(b.x, b.y); continue; }   // ブラスター弾：命中位置に専用爆発（Round 9。見た目と音だけ。範囲ダメージなし）
@@ -1957,6 +1959,13 @@ function laserMuzzleX(src) {
   const o = optPos(src - 1);
   return o ? o.x + 8 : null;
 }
+// 発射元 src の砲口のY（fireWeapons／drawLaserTips と同じ：自機は P.y、オプションは optPos の y）。もうない発射元なら null
+function laserMuzzleY(src) {
+  if (src === 0) return P.y;
+  if (src - 1 >= P.options) return null;
+  const o = optPos(src - 1);
+  return o ? o.y : null;
+}
 // 区間 b の当たり判定の後端X。撃ち続けている間の最新の区間（発射から LASER_CD 未満＝次の区間がまだ出ていない）は、
 // 砲口から区間の後端までの隙間も含める（ビームは砲口からつながっている）。区間は発射フレームに LASER_V 進んでから判定されるため、
 // これがないと砲口直前の部位を飛び越したり、砲口直近の通常敵に毎フレーム重ならず再ヒット間隔が伸びたりする。
@@ -2034,20 +2043,93 @@ function laserHitPart(hp, b) {
   }
   return 0;
 }
-// レーザー区間1つ分の当たり判定（移動・画面外・地形の処理は updatePBullets 側）
+// 区間 b の後端から先端までで、ビームの高さ b.y が最初に地形（地面／天井）に入る X（なければ null）。
+// 判定の述語は他の弾の地形判定と同じ（b.y > groundY(x) || b.y < ceilY(x)）。LASER_LEN を延ばしたぶん、先端だけで判定すると
+// 自機と地形の間にいる敵まで届かなくなるので、区間全体を後端側から調べて「最も手前の障害物」として扱う。
+// 後端から先端へ TER_STEP（2px）刻みで走査し、最初に真になった刻みの手前側（直前の偽の刻みとの間）を、幅が TER_EPS（0.25px）以下になるまで二分探索で詰める
+// （刻みを細かくして、細い地形の頂部が刻みの間に収まって見落とされたり、実際の境界とのずれで地形のわずか奥の部位に当たったりするのを防ぐ。
+// 刻み内で述語は1回しか切り替わらない前提）。後端がすでに地形内なら後端を返す
+const TER_STEP = 2, TER_EPS = 0.25;
+function terrainFrontX(b) {
+  const hit = x => b.y > groundY(x) || b.y < ceilY(x);
+  const x0 = laserBackX(b), x1 = b.x;
+  if (hit(x0)) return x0;
+  let lo = x0;
+  for (let x = x0 + TER_STEP; ; x += TER_STEP) {
+    const xx = Math.min(x, x1);
+    if (hit(xx)) {
+      let hi = xx;
+      while (hi - lo > TER_EPS) { const m = (lo + hi) / 2; if (hit(m)) hi = m; else lo = m; }
+      return hi;
+    }
+    if (xx >= x1) return null;
+    lo = xx;
+  }
+}
+// 地形で止めている区間の待機先（laserWait の待機対象に使う目印。地形は1つの対象として扱い、発射元ごとに待機できるのは1区間だけ）。
+// 待機の記録（TERRAIN_WAIT.lzW）は startStage で空に戻す
+const TERRAIN_WAIT = {}, TERRAIN_WAIT_MAX = 600;   // 待機の安全期限（フレーム）。通常は交代・発射停止が先に効く保険
+// 区間 b の先端を前面のX（fx）の2px奥で止める（重なりを保つため2px食い込ませる。奥へは進まない）。
+// 後端は発射元の砲口より後ろに出さない（区間を最大 LASER_LEN までの長さに切り詰める。自機が下がれば最大長まで戻る）
+function laserStopAt(b, fx) {
+  b.x = Math.min(b.x, fx + 2);
+  const mx = laserMuzzleX(b.src);
+  if (mx !== null) {
+    if (b.x <= mx) b.x = mx + 1;   // 発射元が前面に重なっている場合（オプションなど）でも長さを正に保つ
+    b.len = Math.min(LASER_LEN, b.x - mx);
+  }
+}
+// 区間 b が発射元の現在の砲口につながっているか（地形待機の維持・進入の条件）。砲口が取得でき、砲口Y が b.y と一致（許容 0.01）し、
+// 砲口X が地形接触点 tx 未満（tx が null のときは X は見ない）
+function terrainConnected(b, tx) {
+  const mx = laserMuzzleX(b.src), my = laserMuzzleY(b.src);
+  return !(mx === null || my === null || Math.abs(my - b.y) > 0.01 || (tx !== null && mx >= tx));
+}
+// レーザー区間1つ分の当たり判定（移動・画面外の処理は updatePBullets 側。地形は区間全体をここで見る）。
+// 区間に重なる障害物のうち最も手前のもの（構造物の部位 laserFront／地形の接触点 terrainFrontX）を有効な前面とし、
+// 通常敵への hitEnemies はその前面までに制限する。
+// 地形が最も手前のときは、部位のクールダウン待ちと同じ考え方で区間を地形の面で止める（laserWait の待機対象が TERRAIN_WAIT）。
+// 即座に消すと、更新→描画の順序上、地形が砲口の近くにあるときビーム本体が一度も描かれない。
+//   ・待機していない区間が面に届いた（交代制）：同じ発射元で待機中の区間（TERRAIN_WAIT.lzW[src]）がいればそれを消し、届いた区間が面に切り詰められて待機を引き継ぐ
+//     （いなければそのまま待機を始める。b.waitT に開始フレーム）。配列の処理順によらず、そのフレームの描画では引き継いだ区間が面に張り付いている
+//   ・待機中の区間：毎フレーム面に合わせて切り詰め直し（スクロールで面が迫れば追従）。消えるのは、交代されたとき／発射をやめたとき（G.t - P.lzFireT > LASER_CD）／
+//     安全期限（待機開始から TERRAIN_WAIT_MAX フレーム）を過ぎたとき（spark）。固定期限ではないので、面にはいつも1区間が張り付き、ビームは途切れず見える
+//   ・待機中に地形が後退した／部位の方が手前になった：待機を解除して通常処理に戻す（区間はそのまま残り、再び進む）
+//   ・待機中の区間は発射元（src）の砲口につながっている間だけ維持：砲口Yが b.y と異なる／砲口Xが接触点 tx 以上／発射元がない、のいずれかでそのフレームに消える
+//     （判定は命中処理の前。部位側の待機 laserWait にはこの条件はない）
+//   ・地形待機に入る時点（交代・新規待機）でも同じ接続確認（terrainConnected）を、交代処理より前に行う。つながっていない区間は待機に入らずそのフレームで消え、
+//     既存の待機区間は消さない・奪わない（旧高度の区間が遅れて面に届いても、つながっている待機区間は保持される）
+// （待機中の区間も毎フレームここで再判定される。部位が手前のときの命中・待機・吸収は従来どおり）
 function laserStep(b) {
-  const hp = laserFront(b);
-  hitEnemies(b, hp ? hp.x : Infinity);   // 通常敵は貫通。ただし最も手前の部位より奥の敵には届かない
+  const hp = laserFront(b), tx = terrainFrontX(b);
+  const terrainFront = tx !== null && (!hp || tx < hp.x);
+  // 発射元につながっていない区間は、地形待機にいられない（維持も、待機への進入＝交代・新規待機も同じ条件 terrainConnected）。
+  // そのフレームで区間だけを消す（待機中だった区間は待機を解除して消える）。命中処理（hitEnemies／laserStopAt）と交代処理（既存の待機区間を消す処理）より前に判定するので、
+  // 旧高度の区間が、つながっている既存の待機区間を奪うことも、旧高度で当たることもない（既存の待機は保持される）
+  if ((b.wait === TERRAIN_WAIT || terrainFront) && !terrainConnected(b, tx)) {
+    b.wait = null; b.dead = true; spark(tx !== null ? tx : b.x, b.y);
+    return;
+  }
+  if (terrainFront) {
+    hitEnemies(b, tx);   // 面の手前にいる通常敵には、待機中も当て続ける（間隔は laserReady の iv）
+    if (b.wait === TERRAIN_WAIT) {
+      // 待機中：発射をやめた（自機死亡・武器切り替えでも lzFireT が止まる）か、安全期限を過ぎたら消える。それ以外は面に追従
+      if (G.t - P.lzFireT > LASER_CD || G.t - b.waitT > TERRAIN_WAIT_MAX) { b.wait = null; b.dead = true; spark(tx, b.y); }
+      else laserStopAt(b, tx);
+    } else {   // 面に届いた：待機を引き継ぐ（交代）。同じ発射元の生きた待機区間がいればそれを消し、自分が面に張り付く
+      const q = TERRAIN_WAIT.lzW || (TERRAIN_WAIT.lzW = []), w = q[b.src];
+      if (w && w !== b && !w.dead && w.wait === TERRAIN_WAIT) { w.wait = null; w.dead = true; }
+      q[b.src] = b; b.wait = TERRAIN_WAIT;
+      b.waitT = G.t; laserStopAt(b, tx); spark(tx, b.y);
+    }
+    return;
+  }
+  if (b.wait === TERRAIN_WAIT) b.wait = null;   // 地形が後退した／部位の方が手前になった：待機を解除して通常処理へ
+  hitEnemies(b, hp ? hp.x : Infinity);   // 通常敵は貫通。ただし最も手前の障害物（部位）より奥の敵には届かない
   const r = hp ? laserHitPart(hp, b) : 0;
   if (r === 2) {
-    // 待機：区間の先端を部位の手前側の端に揃えて止める（重なりを保つため2px食い込ませる。奥の部位へは進まない）。
-    // 後端は発射元の砲口より後ろに出さない（区間を最大 LASER_LEN までの長さに切り詰める。自機が下がれば最大長まで戻る）
-    b.x = Math.min(b.x, hp.x + 2);
-    const mx = laserMuzzleX(b.src);
-    if (mx !== null) {
-      if (b.x <= mx) b.x = mx + 1;   // 発射元が部位に重なっている場合（オプションなど）でも長さを正に保つ
-      b.len = Math.min(LASER_LEN, b.x - mx);
-    }
+    // 待機：区間の先端を部位の手前側の端に揃えて止める（奥の部位へは進まない）
+    laserStopAt(b, hp.x);
   } else {
     b.wait = null;
     if (r === 1) b.dead = true;
@@ -2497,7 +2579,7 @@ const BOSSES = {
     }
   },
   // ---------- 隠しボス（2段チェーン）----------
-  //  リザレクションを一度も使わずに最終決戦艦ネメシスを倒すと 蝶（第一段階）→ マルバーツ（第二段階）→ エンディング。
+  //  ハイパーパワーアップを一度も使わずに最終決戦艦ネメシスを倒すと 蝶（第一段階）→ マルバーツ（第二段階）→ エンディング。
   //  原作「パパシューティング」のステージ6ボス（蝶 HP95）と隠しボス（紫 HP200）を、横スクロール用に左向きへ読み替えたもの。
   //  hidden:true のボスは、登場がゆっくり（右から漂って来る）で、弱点（コア）は常にダメージが通る（装甲・開閉・移動の仕掛けなし）。
   //  HP は HID_HP（基本値）× 周回・ステージの耐久倍率（他のボスと同じ d.hp × k）。bgm：専用のボス曲バリエーション（TRACKS.hidden1/2）
@@ -2702,10 +2784,10 @@ function updateHidden() {
   if (h.kind === 'malbarts' && h.t === 30) { shake = Math.max(shake, 6); for (let i = 0; i < 3; i++) spark(W / 2 + rand(-120, 120), 190 + rand(-20, 60), '#b46bff'); }
   if (h.t >= (h.kind === 'malbarts' ? HID_WARN_T : HID_CALM_T)) { G.hid = null; spawnBoss(h.kind); }
 }
-// 次に出す隠しボス（なければ null）：ネメシス（リザレクション未使用のとき）→ 蝶 → マルバーツ → なし
-// elig：ネメシス撃破の瞬間に確定した出現資格（destroyBoss が boss.hidElig に記録）。省略時は現在の G.resUsed で判定する
+// 次に出す隠しボス（なければ null）：ネメシス（ハイパーパワーアップ未使用のとき）→ 蝶 → マルバーツ → なし
+// elig：ネメシス撃破の瞬間に確定した出現資格（destroyBoss が boss.hidElig に記録）。省略時は現在の G.hyperUsed で判定する
 function hiddenNext(kind, elig) {
-  if (kind === 'nemesis') return (elig === undefined ? !G.resUsed : elig) ? 'butterfly' : null;
+  if (kind === 'nemesis') return (elig === undefined ? !G.hyperUsed : elig) ? 'butterfly' : null;
   if (kind === 'butterfly') return 'malbarts';
   return null;
 }
@@ -2771,7 +2853,7 @@ function updateBoss() {
     if (b.final && b.dieT % 3 === 0) explode(b.x + rand(e.x0, e.x1), b.y + rand(e.y0, e.y1), 1);
     if (b.dieT <= 0) {
       explode(b.x, b.y, 4); const name = b.name, kind = b.kind, hid = b.hidden; boss = null; shake = 20;
-      // 隠しボスのチェーン：ネメシス（リザレクション未使用）→ 蝶 → マルバーツ → エンディング。それ以外は従来どおりクリア
+      // 隠しボスのチェーン：ネメシス（ハイパーパワーアップ未使用）→ 蝶 → マルバーツ → エンディング。それ以外は従来どおりクリア
       const nx = hiddenNext(kind, b.hidElig);
       if (nx) startHidden(nx); else toClear(name, hid);
       return;
@@ -2782,7 +2864,7 @@ function updateBoss() {
 function destroyBoss() {
   const b = boss, c = b.lastCore || b.core;
   b.state = 'dying'; b.dieT = b.final ? 220 : 150;
-  b.hidElig = !G.resUsed;   // 隠しボスの出現資格は撃破の瞬間に確定する（撃破演出中に初めてリザレクションを使っても取り消さない）
+  b.hidElig = !G.hyperUsed;   // 隠しボスの出現資格は撃破の瞬間に確定する（撃破演出中に初めてハイパーパワーアップを使っても取り消さない）
   for (const k of b.cores) k.guard = false;
   addScore(b.score || (b.final ? 100000 : 20000 + 5000 * G.stage));
   b.beam = null; b.pw = null; b.cur = null;   // 隠しボスの攻撃の途中だった分（ビーム・壁・カーテン）は撃破で止める
@@ -2992,7 +3074,7 @@ function update() {
       if (PAUSE_TOGGLES.some(k => pressed[k])) {
         paused = !paused;
         // 手動ポーズでも未消費のドラッグ量・指よけ補正は捨てる。同じ更新に入っていた決定入力も捨てる
-        // （P＋Enter や START＋A の同時押しで、ポーズ画面を見ないままリザレクションを消費しないように）
+        // （P＋Enter や START＋A の同時押しで、ポーズ画面を見ないままハイパーパワーアップを消費しないように）
         if (paused) { discardTouchMove(); enterPause(); }
         sfx('pause');
       }
@@ -3001,10 +3083,10 @@ function update() {
         if (pressed.KeyR) resetToTitle();
         // resArmed：ポーズ画面が描画された後の新しい押下だけを数える（ポーズに入った更新・画面表示前の入力は数えない）
         else if (resArmed && (pressed.GpReset || pressed.TouchReset)) resetToTitle();
-        // リザレクションはポーズ画面からだけ使える（Enter / パッドA・X / 画面のボタン）。使ったらポーズを閉じてプレイに戻る
+        // ハイパーパワーアップはポーズ画面からだけ使える（Enter / パッドA・X / 画面のボタン）。使ったらポーズを閉じてプレイに戻る
         else if (resArmed && (pressed.Enter || pressed.NumpadEnter || pressed.GpRes || pressed.TouchRes)) {
-          if (useResurrection()) paused = false;
-          else if (P.res > 0) sfx('deny');   // ストックはあるが今は使えない（やられている間／すべて1段階以上でシールドも展開中）
+          if (useHyper()) paused = false;
+          else if (P.hyper >= HYPER_CHARGE_MAX) sfx('deny');   // チャージは満タンだが今は使えない（やられている間／全パワーアップ最大でシールドも前5後5）
         }
       }
       else stepGame();
@@ -3669,7 +3751,7 @@ function drawPLasers() {
   for (const b of pbul) {
     if (b.kind !== 'laser') continue;
     ctx.globalCompositeOperation = 'lighter';
-    // 色・芯の太さはレベル別（青で統一。Lv1=薄い水色4px → Lv5=濃い青13px）。当たり判定は全レベル LASER_H（5px）のまま、太さは見た目だけ
+    // 色・芯の太さはレベル別（青で統一。Lv1=薄い水色2px → Lv5=濃い青13px。LASER_LV の core）。当たり判定は全レベル LASER_H（5px）のまま、太さは見た目だけ
     // 外側の広いグロー → 内側のグロー → 芯 → 中心の明るい線、の順に重ねる（「重い一撃」に見えるようグローは芯より大きく広げる）
     const L = LASER_LV[b.lv] || LASER_LV[1], hc = L.core, x0 = b.x - b.len;
     ctx.fillStyle = L.glow; ctx.fillRect(x0, b.y - hc / 2 - 7, b.len, hc + 14);
@@ -3852,7 +3934,7 @@ function drawHUD() {
   const hudR = (touchUIOn() && state === 'play') ? tbtnLayout().pause.x - 12 : W - 16;
   ctx.textAlign = 'right';  outlinedText(`STAGE ${G.stage}　第${G.loop}周　残機 ${Math.max(0, G.lives)}`, hudR, 10, '#ffffff');
   // パワーアップゲージ
-  // 枠数は PW_LABELS.length（6枠）。右側にボム数・盾・リザレクションの表示を置く余白を残すため1枠の幅は 102
+  // 枠数は PW_LABELS.length（6枠）。右側にボム数・盾・ハイパーパワーアップの表示を置く余白を残すため1枠の幅は 102
   const NG = PW_LABELS.length, cw = 102, ch = 22, gx = (W - cw * NG) / 2, gy = H - ch - 6, gr = gx + cw * NG;
   ctx.fillStyle = 'rgba(4,8,24,0.72)'; ctx.fillRect(gx - 4, gy - 4, cw * NG + 8, ch + 8);
   ctx.font = 'bold 13px ' + FONT; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
@@ -3881,22 +3963,21 @@ function drawHUD() {
   ctx.textAlign = 'left';
   const bombTxt = 'ボム ×' + P.bombs;
   ctx.fillStyle = P.bombs > 0 ? '#ffd27a' : 'rgba(160,150,120,0.6)'; ctx.fillText(bombTxt, gr + 10, gy + ch / 2 + 1);
-  // ボム表示の1段上：リザレクション（所持中は「✚ リザレクション ×N」、ボム満タン後や進みがあるときは周回の進み ●○○ も並べる。
-  // ストックが無く、ボム満タン前で進みも無ければ出さない）。ストックは上限なしなので所持中も進みを出し続ける
-  if (P.res > 0 || P.bombs >= BOMB_MAX || P.resLaps > 0) {
+  // ボム表示の1段上：「⚡ ハイパーパワーアップ ●●●○○」（チャージの進みを HYPER_CHARGE_MAX=5 個の●○で示す）。
+  // チャージがあるか、ボム満タンで進みが見える状態（次の周回からチャージが溜まる）のときだけ出す。
+  // チャージが満タン（5）のときは使えることが分かるよう、明るい色で点滅させる（ポーズ画面から使う。文字列は変えず、右端の ●×5 も明るくする）
+  if (P.hyper > 0 || P.bombs >= BOMB_MAX) {
     ctx.font = 'bold 11px ' + FONT;
-    const prog = (P.bombs >= BOMB_MAX || P.resLaps > 0) ? '●'.repeat(P.resLaps) + '○'.repeat(RES_LAPS - P.resLaps) : '';
-    const rx = W - 6;
-    if (P.res > 0) {
-      const a = 0.75 + 0.25 * Math.sin(frameCount * 0.12), s = '✚ リザレクション ×' + P.res;
-      ctx.fillStyle = `rgba(255,156,240,${a})`;
-      // 右端に収まらない長さ（個数が大きい・進みも並ぶ）は横方向だけ縮めて描く
-      ctx.fillText(s, gr + 10, gy - 9, Math.max(40, rx - (gr + 10) - (prog ? 44 : 0)));
-      if (prog) { ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(230,184,255,0.8)'; ctx.fillText(prog, rx, gy - 9); ctx.textAlign = 'left'; }
-    } else {
-      ctx.fillStyle = 'rgba(230,184,255,0.8)';
-      ctx.fillText('リザレクション ' + prog, gr + 10, gy - 9);
-    }
+    const full = P.hyper >= HYPER_CHARGE_MAX, rx = W - 6;
+    const prog = '●'.repeat(P.hyper) + '○'.repeat(HYPER_CHARGE_MAX - P.hyper);
+    const s = '⚡ ハイパーパワーアップ';
+    if (full) {
+      const a = 0.55 + 0.45 * Math.sin(frameCount * 0.2);
+      ctx.fillStyle = `rgba(255,${200 + 40 * a | 0},250,${0.6 + 0.4 * a})`;
+    } else ctx.fillStyle = 'rgba(230,184,255,0.8)';
+    // 右端に進み（●○×5）を右揃えで置き、残りの幅に収まらない文字は横方向だけ縮めて描く
+    ctx.fillText(s, gr + 10, gy - 9, Math.max(40, rx - (gr + 10) - 56));
+    ctx.textAlign = 'right'; ctx.fillStyle = full ? '#ffe0fa' : 'rgba(230,184,255,0.8)'; ctx.fillText(prog, rx, gy - 9); ctx.textAlign = 'left';
     ctx.font = 'bold 12px ' + FONT;
   }
   // 盾：前ガード・後ろガードの枚数を「盾 前2 後1」の数値で表示（合計1枚以上のときだけ。どちらかが0枚なら「前0」のように出す）
@@ -4072,21 +4153,20 @@ function render() {
     ctx.font = '900 48px ' + FONT; outlinedText('ポーズ中', W / 2, H / 2 - 20, '#ffffff');
     ctx.font = 'bold 18px ' + FONT;
     outlinedText(touchUIOn() ? '右上の ▶ ボタン / P / START で再開' : 'P / START で再開', W / 2, H / 2 + 30, '#cfe0ff');
-    // ストックがあるときは「リザレクションを使う」ボタンを出す。使えるのは生存中で、使えば何かが上がるときだけ（それ以外は灰色＋理由）
-    if (P.res > 0) {
-      const b = resBtnRect(), on = resReady(), pl = 0.7 + 0.3 * Math.sin(frameCount * 0.15);
+    // チャージが満タン（HYPER_CHARGE_MAX）のときは「ハイパーパワーアップを使う」ボタンを出す。使えるのは生存中で、使えば何かが上がるときだけ（それ以外は灰色＋理由）
+    if (P.hyper >= HYPER_CHARGE_MAX) {
+      const b = resBtnRect(), on = hyperReady(), pl = 0.7 + 0.3 * Math.sin(frameCount * 0.15);
       ctx.fillStyle = on ? `rgba(200,60,180,${0.45 + 0.25 * pl})` : 'rgba(60,50,80,0.6)'; ctx.fillRect(b.x, b.y, b.w, b.h);
       ctx.strokeStyle = on ? '#ffd0f6' : 'rgba(190,170,210,0.6)'; ctx.lineWidth = 2.5; ctx.strokeRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2);
-      ctx.font = '900 20px ' + FONT; outlinedText(`✚ リザレクションを使う（×${P.res}）`, W / 2, b.y + 20, on ? '#ffffff' : 'rgba(210,200,225,0.7)');
+      ctx.font = '900 20px ' + FONT; outlinedText('⚡ ハイパーパワーアップを使う', W / 2, b.y + 20, on ? '#ffffff' : 'rgba(210,200,225,0.7)');
       ctx.font = 'bold 13px ' + FONT;
-      // 有効時：死んだ時の装備（スナップショット）があればそれに戻る＋シールド+2。なければ従来の全パワーアップ Lv1 以上＋シールド+2
-      const eff = P.deathSnap ? '死んだ時の装備に戻る＋シールド+2' : '全パワーアップ Lv1以上＋シールド+2';
-      const sub = on ? (touchUIOn() ? 'タップ / Enter で' : 'Enter / A で') + eff   // タッチ時は文言が長くならないよう短縮
+      // 有効時：全パワーアップ最大＋シールド全開（前5後5）。使えない理由：やられている間／すでに全パワーアップ最大でシールドも前5後5
+      const sub = on ? (touchUIOn() ? 'タップ / Enter で' : 'Enter / A で') + '全パワーアップ最大＋シールド全開'   // タッチ時は文言が長くならないよう短縮
                      : !P.alive ? '復活してから使えます'
-                     : P.deathSnap ? '装備は死んだ時以上・シールド満タン' : 'すべて1段階以上・シールド満タン';
+                     : 'すでに全パワーアップ最大・シールド満タン';
       outlinedText(sub, W / 2, b.y + 42, on ? '#ffe9fb' : 'rgba(210,200,225,0.7)');
     }
-    // リセット（タイトル画面へ戻る）。ストックの有無に関係なく常に出す
+    // リセット（タイトル画面へ戻る）。チャージの有無に関係なく常に出す
     {
       const b = resetBtnRect();
       ctx.fillStyle = 'rgba(70,24,36,0.72)'; ctx.fillRect(b.x, b.y, b.w, b.h);
