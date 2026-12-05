@@ -1519,12 +1519,15 @@ function srcDmg(base, src) { return src === 0 ? base : base * OPT_DMG_K; }
 // Round 17：レーザーを Round 12 型の「連射ストリーム」に戻した（長さと生成間隔だけ新しい値）。
 // 経緯：Round 13〜16 で離散ビーム型（長さ 350→700→400px、レベル別の隙間・時間ベースの発射ゲート・移動上限など）を試したが、
 // 実機フィードバックで「やっぱり昔の感じが良い」となり、Round 12 までの連射ストリーム型に戻した（Round 13〜16 で足したものは全て除去済み）。
-// 発射モデル：押し続けている間、P.shotCd <= 0 のたびに P.shotCd = LASER_CD（5F）として、発射元（自機・各オプション）ごとに長さ LASER_LEN=200px の区間を1つ生成する。
-// 区間は LASER_V=17px/F で右へ進み、先行の区間と重なり合いながら繋がって、一本のビームの連なり（ストリーム）に見える。
-// 生成間隔 5F は通常弾の発射間隔 SHOT_CD=14 の約 1/3（14/3 ≒ 4.67 → 5）。先端の間隔は 17×5 = 85px で、長さ 200px に対して重なり合い途切れない。
+// Round 18：実機フィードバックで「レーザーの発射速度を 1/3 に」。生成間隔 LASER_CD を 5F → 15F にした（iv・dmg・長さ・速さは変更なし）。
+// 発射モデル：押し続けている間、P.shotCd <= 0 のたびに P.shotCd = LASER_CD（15F）として、発射元（自機・各オプション）ごとに長さ LASER_LEN=200px の区間を1つ生成する。
+// 区間は LASER_V=17px/F で右へ進む。
+// 生成間隔 15F は Round 17 の 5F の 3 倍（発射レート 1/3）で、通常弾の発射間隔 SHOT_CD=14 とほぼ同じ。先端の間隔は 17×15 = 255px で長さ 200px を上回るため、
+// 区間同士は重ならず、間に 255−200 = 55px の隙間が空く（「脈動するビーム」の見た目。Round 12〜17 の途切れない連なりではなくなる）。
+// ただしこの 55px は砲口が静止している場合の値で、前進しながら撃つと砲口の移動ぶん隙間は狭まり、区間が重なることもある。
 // 長さ 200px は Round 16 の 400px の半分（Round 12 の 140px との中間）。当たり判定・描画・切り詰め（laserStep）は b.len／LASER_LEN 経由なので、見た目と当たりが一緒に伸びる。
 // 長さ・速さ・生成間隔・iv は全レベル共通（レベルで変わるのは太さ core と dmg だけ）。発射音は生成のたびにレーザー音を鳴らし、間引きは sfx 内部の 8F 間引きに任せる
-const LASER_CD = 5, LASER_V = 17, LASER_LEN = 200;
+const LASER_CD = 15, LASER_V = 17, LASER_LEN = 200;
 const LASER_H = 5;          // レーザーの当たり判定の高さ（全レベル共通。太さの違いは見た目だけ）
 // レーザーのレベル表。iv＝同じ対象への再ヒット間隔（フレーム。発射元＝自機／オプションごと）、dmg＝1ヒットのダメージ（自機発。オプション発は OPT_DMG_K 倍）。
 // 全レベル iv=20（1秒に3ヒット）で、1ヒットを重くした「長く伸びる重い一撃」。通常弾の DPS は 1×60/14 ≒ 4.29/秒。対象別の倍率は付けない（全対象共通）。
@@ -1534,8 +1537,9 @@ const LASER_H = 5;          // レーザーの当たり判定の高さ（全レ�
 //   Lv3 ハイパーレーザー：2.5 × 3 = 7.5/秒
 //   Lv4 メガレーザー    ：3   × 3 = 9.0/秒
 //   Lv5 ウルトラレーザー：4   × 3 = 12.0/秒
-// ストリーム型は押し続けている限り対象を覆い続けるので、持続DPS（静止した敵を撃ち続けたときの総ダメージ÷時間）もおおむね設計値に近い（実測は .harness/probe-round17.js）。
-// 区間は5F毎に届くので、ボス部位ではクールダウン中の区間を部位の表面で待たせ（laserWait）、明けたフレームで当てて iv 間隔を保つ。
+// Round 18（CD=15）では区間が 255px 間隔で届き、静止した対象を覆う割合は 200/255 ≒ 約78%（砲口付近は下の laserBackX でつながる）。
+// 区間の隙間のぶん、持続DPS（静止した敵を撃ち続けたときの総ダメージ÷時間）は上の接触中DPSより下がりうる（下がり幅は距離や iv との位相に依存する）。実測は .harness/probe-round18.js で行う。
+// 区間は15F毎に届くので、ボス部位ではクールダウン中の区間を部位の表面で待たせ（laserWait）、明けたフレームで当てて iv 間隔を保つ。
 // 撃ち続けている間、最新の区間（発射から LASER_CD 未満）の当たり判定は砲口までつながっている（laserBackX）。
 // これで砲口直前の部位を飛び越さず、砲口直近の通常敵にも毎フレーム重なるので、距離によらず iv 間隔で当たる。
 // ダメージ（×0.5 を含む）はどれも2進で正確に表せるので、HPの端数に誤差はたまらない
@@ -3762,11 +3766,12 @@ function drawPLasers() {
     ctx.globalCompositeOperation = 'lighter';
     // 色・芯の太さはレベル別（青で統一。Lv1=薄い水色2px → Lv5=濃い青13px。LASER_LV の core）。当たり判定は全レベル LASER_H（5px）のまま、太さは見た目だけ
     // 外側の広いグロー → 内側のグロー → 芯 → 中心の明るい線、の順に重ねる（「重い一撃」に見えるようグローは芯より大きく広げる）
-    const L = LASER_LV[b.lv] || LASER_LV[1], hc = L.core, x0 = b.x - b.len;
-    ctx.fillStyle = L.glow; ctx.fillRect(x0, b.y - hc / 2 - 7, b.len, hc + 14);
-    ctx.fillStyle = L.glow; ctx.fillRect(x0, b.y - hc / 2 - 3, b.len, hc + 6);
-    ctx.fillStyle = L.col;  ctx.fillRect(x0, b.y - hc / 2, b.len, hc);
-    ctx.fillStyle = '#eef7ff'; ctx.fillRect(x0, b.y - Math.max(0.6, hc * 0.12), b.len, Math.max(1.2, hc * 0.24));
+    // 描画範囲は当たり判定と同じ laserBackX(b)〜b.x（見た目と判定を一致させるため）。接続窓内の最新区間は砲口まで描かれ、それ以外は従来どおり [b.x - b.len, b.x]
+    const L = LASER_LV[b.lv] || LASER_LV[1], hc = L.core, x0 = laserBackX(b), w = b.x - x0;
+    ctx.fillStyle = L.glow; ctx.fillRect(x0, b.y - hc / 2 - 7, w, hc + 14);
+    ctx.fillStyle = L.glow; ctx.fillRect(x0, b.y - hc / 2 - 3, w, hc + 6);
+    ctx.fillStyle = L.col;  ctx.fillRect(x0, b.y - hc / 2, w, hc);
+    ctx.fillStyle = '#eef7ff'; ctx.fillRect(x0, b.y - Math.max(0.6, hc * 0.12), w, Math.max(1.2, hc * 0.24));
     ctx.globalCompositeOperation = 'source-over';
   }
   drawLaserTips();
