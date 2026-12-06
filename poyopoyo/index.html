@@ -113,7 +113,7 @@ const ERASE_PER_LEVEL = 20;           // 消した総数がこの個数増える
 const FALL_BASE = 45;                 // レベル1の落下間隔(フレーム/1マス)
 const FALL_STEP = 3;                  // レベルが1上がるごとに短くなるフレーム数
 const FALL_MIN = 5;                   // 最速の落下間隔
-const SOFT_INTERVAL = 2;              // ソフトドロップ時の落下間隔
+const SOFT_INTERVAL = 5;             // ソフトドロップ時の落下間隔
 const LOCK_DELAY = 24;                // 着地してから固定されるまでの猶予フレーム
 const SOFT_LOCK = 2;                  // ↓押下中の固定猶予
 const MAX_LOCK_RESETS = 8;            // 操作による猶予リセットの上限
@@ -130,13 +130,13 @@ const CPU_EASY_RANDOM = 0.5;             // やさしい: ランダムな合法�
 const CPU_TOP_N = 3;                     // ふつう: 上位何候補からランダムに選ぶか
 
 // ---- おじゃま ----
-const OJAMA_UNIT = 70;                // この得点ごとにおじゃま1個
+const OJAMA_UNIT = 40;               // この得点ごとにおじゃま1個
 const OJAMA_MAX_DROP = 30;            // 1回に落とす最大個数
 
 // ---- 演出タイミング ----
 const FRAME_MS = 1000 / 60;           // 1論理フレーム
 const SQUISH_FRAMES = 16;             // 着地で潰れる時間
-const CLEAR_FRAMES = 30;              // 消える前の点滅時間
+const CLEAR_FRAMES = 42;             // 消える前の点滅時間
 const GAMEOVER_LOCK = 45;             // ゲームオーバー直後の誤操作防止
 
 // ---- スコア ----
@@ -149,7 +149,7 @@ const GAMEOVER_LOCK = 45;             // ゲームオーバー直後の誤操作
  *                      k=1:0, 2:+3, 3:+6, 4:+12, 5以上:+24 (ぷよぷよ風)
  *   例) 4個を1連鎖で消す = 4×10×1 = 40点 / 5個なら 5×10×(1+1) = 100点
  *       赤4+青4を同時に消す = 8×10×(1+3) = 320点
- *   対戦では、この得点を70で割った個数(端数は繰り越し)のおじゃまを相手へ送る(おじゃまの巻き込み消しは得点に入らない)
+ *   対戦では、この得点を40で割った個数(端数は繰り越し)のおじゃまを相手へ送る(おじゃまの巻き込み消しは得点に入らない)
  */
 const CHAIN_MULT_CAP = 512;
 const chainMultiplier = c => Math.min(CHAIN_MULT_CAP, Math.pow(2, c - 1));
