@@ -20,19 +20,6 @@
   --hero-step:120px;
   --enemy-step:-100px;
 }
-:root{
-  --ink:#e9edff;
-  --muted:#8f9acb;
-  --panel:#171b38;
-  --panel2:#222850;
-  --edge:#3b4585;
-  --fire:#ff6a1a;
-  --gold:#ffc83a;
-  --cyan:#2fd4ff;
-  --font:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Meiryo","Noto Sans JP",system-ui,-apple-system,sans-serif;
-  --hero-step:120px;
-  --enemy-step:-100px;
-}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:#0b0e1f;font-family:var(--font);color:var(--ink);
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
@@ -63,14 +50,12 @@ button{font-family:inherit;cursor:pointer}
 .fill.low{background:linear-gradient(#ffd45a,#ff8a1a)}
 .gnum{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:clamp(10px,2.2vmin,16px);font-weight:900;color:#fff;
   text-shadow:0 0 3px #000,0 1px 2px #000;letter-spacing:.03em}
-.subbars{display:flex;gap:6px;margin-top:3px}
 .sbar{flex:1;height:clamp(12px,2.3vmin,17px);border-width:1.5px}
 .sbar .gnum{font-size:clamp(8px,1.7vmin,12px)}
 .sbar.xp .fill{background:linear-gradient(#ffe98a,#ffa81a)}
 .center-hud{display:flex;align-items:center;gap:8px;flex:0 0 auto;align-self:center}
 .pill{background:var(--panel);color:#ffd77a;border:2px solid var(--edge);border-radius:4px;padding:2px 11px;font-weight:900;
   font-size:clamp(12px,2.6vmin,20px);box-shadow:0 3px 0 #05060f}
-.pill-world{white-space:nowrap;font-size:clamp(11px,2.3vmin,17px);color:#bfc8ff}
 .round-btn{width:clamp(34px,6vmin,46px);height:clamp(34px,6vmin,46px);border-radius:6px;border:2px solid var(--edge);background:var(--panel);color:#cfd6ff;
   display:flex;align-items:center;justify-content:center;box-shadow:0 3px 0 #05060f;padding:0}
 .round-btn:active{transform:translateY(2px)}
@@ -257,8 +242,6 @@ button{font-family:inherit;cursor:pointer}
 }
 .buffs{position:absolute;left:8px;top:8px;display:flex;flex-direction:column;gap:4px;z-index:8;pointer-events:none}
 .chip{font-size:clamp(10px,2.2vmin,15px);font-weight:900;padding:2px 9px;border-radius:3px;background:rgba(8,10,28,.82);border-left:4px solid;white-space:nowrap}
-.chip.atk{border-color:#ff7a1a;color:#ffd0a0}
-.chip.def{border-color:#2fd4ff;color:#bff1ff}
 .lvup{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);z-index:9;text-align:center;pointer-events:none;opacity:0;width:96%}
 .lvup.show{animation:lvupPop 2.2s ease-out forwards}
 @keyframes lvupPop{
@@ -298,14 +281,7 @@ button{font-family:inherit;cursor:pointer}
   box-shadow:0 6px 0 #7a3a00,0 0 0 2px rgba(255,255,255,.3) inset,0 10px 14px rgba(0,0,0,.4);text-shadow:0 2px 0 rgba(90,30,0,.5);animation:btnBob 1.2s ease-in-out infinite}
 .chest-btn.show{display:block}
 .chest-btn:active{transform:translateY(5px);box-shadow:0 1px 0 #7a3a00;animation:none}
-.enemy-pos.tap{cursor:pointer}
-.enemy-pos.tap .enemy-body{filter:drop-shadow(0 0 10px #ffd45a)}
-.sbar.stone{background:#0a1220;border-color:#2d5a78}
-.sbar.stone .gnum{color:#9fe8ff;letter-spacing:.06em}
-.sbar.stone.full{border-color:#7fe6ff;box-shadow:0 0 0 1px #000,0 0 10px #4fe6ff;animation:stoneGlow 1s ease-in-out infinite alternate}
-@keyframes stoneGlow{to{box-shadow:0 0 0 1px #000,0 0 18px #aaf4ff}}
 .dmg.stone{top:58%;font-size:clamp(16px,4.4vmin,34px);-webkit-text-stroke:4px #1a6a8a;color:#c8f6ff;animation-delay:.3s}
-.chip.chg{border-color:#2fe08a;color:#c8ffe0}
 .slash.dark svg{filter:drop-shadow(0 0 6px #8a6aff) drop-shadow(0 0 12px #fff)}
 .slash.dark path{stroke:#e2d8ff}
 .slash.big svg{filter:drop-shadow(0 0 8px #ffd45a) drop-shadow(0 0 16px #fff)}
@@ -322,19 +298,16 @@ button{font-family:inherit;cursor:pointer}
 
 /* ---------- アイテム・装備（戦闘画面のボタン／ヒント欄／おみせ／ダイス） ---------- */
 .banner.item{background:linear-gradient(#7ae8c0,#16906a);color:#fff;box-shadow:0 0 0 3px #d8fff0 inset;font-size:clamp(15px,4.6vmin,34px)}
-.chip.itm{border-color:#ffd24a;color:#fff0b0}
-.item-btn,.shop-btn{--c1:#6a74c8;--c2:#3a4290;--c3:#141a48;position:relative;border:none;border-radius:7px;padding:.22em .45em .28em;color:#fff;text-align:left;
+.item-btn{--c1:#6a74c8;--c2:#3a4290;--c3:#141a48;position:relative;border:none;border-radius:7px;padding:.22em .45em .28em;color:#fff;text-align:left;
   font-weight:900;font-size:clamp(10px,2.1vmin,14px);line-height:1.2;display:flex;flex-direction:column;justify-content:center;min-height:clamp(32px,6.4vmin,46px);
   background:linear-gradient(var(--c1),var(--c2));box-shadow:0 3px 0 var(--c3),0 0 0 1.5px rgba(255,255,255,.16) inset;transition:transform .05s,filter .2s}
-.item-btn:active,.shop-btn:active{transform:translateY(3px);box-shadow:0 0 0 var(--c3),0 0 0 1.5px rgba(255,255,255,.16) inset}
-.item-btn .row,.shop-btn .row{display:flex;justify-content:space-between;gap:.4em;align-items:baseline}
-.item-btn .nm,.shop-btn .nm{flex:1;min-width:0;text-shadow:0 1px 0 rgba(0,0,0,.45)}
-.item-btn .ct,.shop-btn .ct{color:#ffe27a;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.5)}
-.item-btn .sub,.shop-btn .sub{font-size:.82em;font-weight:800;opacity:.92;text-shadow:0 1px 0 rgba(0,0,0,.45)}
-.item-btn.auto{cursor:default}
-.item-btn.nouse,.shop-btn.nouse{filter:grayscale(.85) brightness(.6)}
-.item-btn.on{box-shadow:0 3px 0 var(--c3),0 0 0 2px #fff6b0 inset,0 0 8px #ffe27a}
-.item-btn.deny,.shop-btn.deny{animation:deny .3s}
+.item-btn:active{transform:translateY(3px);box-shadow:0 0 0 var(--c3),0 0 0 1.5px rgba(255,255,255,.16) inset}
+.item-btn .row{display:flex;justify-content:space-between;gap:.4em;align-items:baseline}
+.item-btn .nm{flex:1;min-width:0;text-shadow:0 1px 0 rgba(0,0,0,.45)}
+.item-btn .ct{color:#ffe27a;white-space:nowrap;text-shadow:0 1px 0 rgba(0,0,0,.5)}
+.item-btn .sub{font-size:.82em;font-weight:800;opacity:.92;text-shadow:0 1px 0 rgba(0,0,0,.45)}
+.item-btn.nouse{filter:grayscale(.85) brightness(.6)}
+.item-btn.deny{animation:deny .3s}
 .dice-wrap{position:absolute;left:50%;top:34%;z-index:10;transform:translate(-50%,-50%);display:none;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
 .dice-wrap.show{display:flex}
 .dice{width:clamp(56px,16vmin,110px);aspect-ratio:1;border-radius:16%;background:linear-gradient(#fff,#d4d9f0);border:3px solid #1a1226;
@@ -379,21 +352,15 @@ button{font-family:inherit;cursor:pointer}
   background:linear-gradient(var(--c1),var(--c2));box-shadow:0 5px 0 var(--c3),0 0 0 2px rgba(255,255,255,.18) inset;transition:transform .05s,filter .2s}
 .spell:active{transform:translateY(4px);box-shadow:0 1px 0 var(--c3),0 0 0 2px rgba(255,255,255,.18) inset}
 .sp-name{display:block;font-weight:900;font-size:clamp(13px,3vmin,22px);line-height:1.15;text-shadow:0 1px 0 rgba(0,0,0,.4);padding-right:1.6em}
-.sp-name rt{font-size:.45em}
-.sp-meta{display:block;font-size:clamp(11px,2.3vmin,16px);font-weight:900;margin-top:2px;color:#e8fbff;text-shadow:0 1px 0 rgba(0,0,0,.5)}
-.sp-desc{display:block;font-size:clamp(8px,1.6vmin,11px);font-weight:700;opacity:.92;margin-top:1px;line-height:1.3;text-shadow:0 1px 0 rgba(0,0,0,.4)}
 .sp-key{position:absolute;right:5px;top:3px;font-size:clamp(8px,1.6vmin,11px);font-weight:900;background:rgba(0,0,0,.35);padding:0 5px;border-radius:3px}
 .spell.ready{animation:spReady 1.2s ease-in-out infinite}
 @keyframes spReady{50%{filter:brightness(1.3) drop-shadow(0 0 8px var(--c1))}}
-.spell.nostone{filter:grayscale(.7) brightness(.62)}
 .spell.deny{animation:deny .3s}
 @keyframes deny{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
 .pad{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(4,1fr);gap:clamp(8px,1.6vmin,14px);padding-bottom:7px}
 .key{border:none;border-radius:10px;background:linear-gradient(#46529c,#2b3370);color:#fff;font-weight:900;font-size:clamp(24px,6.4vmin,52px);
   box-shadow:0 7px 0 #121638,inset 0 2px 0 rgba(255,255,255,.2),0 10px 14px rgba(0,0,0,.4);transition:transform .05s,box-shadow .05s;padding:0;min-height:0}
 .key:active,.key.pressed{transform:translateY(6px);box-shadow:0 1px 0 #121638,inset 0 2px 0 rgba(255,255,255,.2)}
-.key.clear{background:linear-gradient(#a8355a,#6a1a36);box-shadow:0 7px 0 #36081a,inset 0 2px 0 rgba(255,255,255,.2),0 10px 14px rgba(0,0,0,.4);font-size:clamp(16px,3.8vmin,32px)}
-.key.clear:active,.key.clear.pressed{box-shadow:0 1px 0 #36081a}
 .key.ok{background:linear-gradient(#ffb347,#ff5a1a);color:#fff;box-shadow:0 7px 0 #8a2a00,inset 0 2px 0 rgba(255,255,255,.3),0 10px 14px rgba(0,0,0,.4);
   font-size:clamp(16px,3.8vmin,32px);text-shadow:0 2px 0 rgba(90,20,0,.5)}
 .key.ok:active,.key.ok.pressed{box-shadow:0 1px 0 #8a2a00}
@@ -465,25 +432,17 @@ button{font-family:inherit;cursor:pointer}
   .side{gap:5px}
   .pad{gap:6px;padding-bottom:5px}
   .key{box-shadow:0 5px 0 #121638,inset 0 2px 0 rgba(255,255,255,.2)}
-  .key.clear{box-shadow:0 5px 0 #36081a}
   .key.ok{box-shadow:0 5px 0 #8a2a00}
   .qpanel{padding:5px 12px 4px;gap:3px}
   .qrow{font-size:clamp(24px,9vh,48px)}
   .spell{min-height:44px}
-  .sp-desc{display:none}
   .intro{display:none}
 }
 
 /* =====================================================================
    リメイク版の追加・上書きスタイル
    ===================================================================== */
-.hud .hero-hud{flex:1.25}
 .gear{display:flex;gap:5px;margin-top:3px;flex-wrap:nowrap}
-.gchip{display:flex;align-items:center;gap:4px;min-width:0;flex:1;background:rgba(8,10,28,.72);border:1.5px solid #3b4585;border-radius:5px;
-  padding:1px 6px 1px 3px;font-weight:900;font-size:clamp(9px,1.9vmin,13px);color:#dfe6ff;white-space:nowrap;overflow:hidden}
-.gchip svg{height:clamp(16px,3.4vmin,26px);width:auto;flex:0 0 auto}
-.gchip span{overflow:hidden;text-overflow:ellipsis}
-.gchip.ring-none{opacity:.5}
 .pill-stage{white-space:nowrap;font-size:clamp(11px,2.3vmin,17px)}
 .quit-btn{height:clamp(34px,6vmin,46px);border-radius:6px;border:2px solid var(--edge);background:var(--panel);color:#cfd6ff;font-weight:900;
   font-size:clamp(10px,2vmin,14px);padding:0 9px;box-shadow:0 3px 0 #05060f}
@@ -517,7 +476,6 @@ button{font-family:inherit;cursor:pointer}
 .spell[data-type="mult"]{--c1:#ffb04a;--c2:#e0431a;--c3:#7a1d00}
 .spell[data-type="heal"]{--c1:#5be89a;--c2:#12a050;--c3:#06512a}
 .spell[data-type="nuke"]{--c1:#c89aff;--c2:#7a3ad0;--c3:#341670}
-.spell[data-type="solo"]{--c1:#ffd45a;--c2:#d08a1a;--c3:#6a3c00}
 .spell .sp-who{font-size:.8em;opacity:.85;font-weight:800;margin-right:.3em}
 .spell.active-sp{box-shadow:0 5px 0 var(--c3),0 0 0 3px #fff6b0 inset,0 0 12px #ffe27a}
 .items{grid-template-columns:repeat(2,1fr);max-height:none;overflow:visible}
@@ -542,8 +500,8 @@ button{font-family:inherit;cursor:pointer}
 .scard{position:relative;border:none;color:var(--ink);text-align:center;padding:clamp(5px,1.1vmin,9px);
   background:linear-gradient(#2a2e42,#171926);border-radius:10px;box-shadow:0 0 0 2px #4a5163,0 5px 0 #05060f;display:flex;flex-direction:column;gap:2px;align-items:center;
   transition:transform .08s,box-shadow .15s}
-.scard:not(.locked):hover,.scard:not(.locked):focus-visible{box-shadow:0 0 0 2px #4a5163,0 0 0 4px var(--gold),0 5px 0 #05060f}
-.scard:not(.locked):active{transform:translateY(4px)}
+.scard:hover,.scard:focus-visible{box-shadow:0 0 0 2px #4a5163,0 0 0 4px var(--gold),0 5px 0 #05060f}
+.scard:active{transform:translateY(4px)}
 .scard .s-num{font-weight:900;font-size:clamp(10px,2vmin,14px);color:#ffd77a;letter-spacing:.06em}
 .scard .s-art{height:clamp(46px,10vmin,84px);display:flex;justify-content:center}
 .scard .s-art svg{height:100%;aspect-ratio:1}
@@ -551,9 +509,6 @@ button{font-family:inherit;cursor:pointer}
 .scard .s-info{font-weight:800;font-size:clamp(8px,1.6vmin,11px);color:#cfd8ff;line-height:1.35}
 .scard.cleared{box-shadow:0 0 0 2px #4a5163,0 0 0 3px #3fe07a,0 5px 0 #05060f}
 .scard .s-mark{position:absolute;right:6px;top:4px;font-weight:900;font-size:clamp(9px,1.8vmin,13px);color:#6dffa0}
-.scard.locked{filter:grayscale(.9) brightness(.55);cursor:default}
-.scard.locked .s-art svg{filter:brightness(0) opacity(.8)}
-.scard.locked .s-mark{color:#aab}
 
 /* 仲間選択 */
 .pick-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(6px,1.4vmin,12px)}
@@ -565,11 +520,9 @@ button{font-family:inherit;cursor:pointer}
 .pcard .c-art{height:clamp(48px,11vmin,88px);display:flex;justify-content:center}
 .pcard .c-art svg{height:100%;aspect-ratio:1}
 .pcard .c-name{display:block;font-weight:900;font-size:clamp(14px,3.2vmin,22px);font-style:italic;color:#fff;text-shadow:0 2px 0 #000}
-.pcard .c-hire{display:inline-block;font-weight:900;font-size:clamp(10px,2.1vmin,15px);color:#9fe8ff;background:rgba(10,18,32,.8);border-radius:4px;padding:0 8px}
 .pcard .c-sp{display:block;margin-top:2px;padding-top:3px;border-top:1px dashed #4a5163;text-align:left;font-size:clamp(8px,1.6vmin,11px);font-weight:800;line-height:1.4;color:#cfd8ff}
 .pcard .c-sp b{color:#ffd77a}
 .pcard .c-sp i{font-style:normal;color:#9fe8ff}
-.pcard.poor{filter:grayscale(.9) brightness(.55);pointer-events:none}
 .sub-row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px}
 .ghost-btn{border:none;border-radius:8px;padding:.45em 1.4em;font-weight:900;font-size:clamp(13px,3vmin,22px);color:#fff;
   background:linear-gradient(#6a74c8,#3a4290);box-shadow:0 5px 0 #141a48,0 0 0 1.5px rgba(255,255,255,.16) inset}
@@ -608,7 +561,6 @@ button{font-family:inherit;cursor:pointer}
 .shop-herb .h-txt small{display:block;font-size:.8em;color:#9fe8c0;font-weight:700}
 .shop-note{font-weight:700;font-size:clamp(9px,1.9vmin,13px);color:#cfc4f0}
 .tip{font-size:clamp(10px,2.1vmin,14px);color:var(--muted);font-weight:700;margin-top:10px;line-height:1.6}
-.res-eq{display:flex;gap:8px;justify-content:center;margin:6px 0;flex-wrap:wrap}
 
 @media (max-aspect-ratio:1/1){
   .stage-grid,.pick-grid{grid-template-columns:repeat(2,1fr)}
@@ -621,6 +573,180 @@ button{font-family:inherit;cursor:pointer}
   .pcard .c-art{height:clamp(36px,13vh,60px)}
   .items{gap:3px}
 }
+
+/* =====================================================================
+   rev2 の追加・上書きスタイル
+   ===================================================================== */
+/* ---------- HUD：レベル・HP・魔石・攻撃・防御を大きく ---------- */
+.hud .hero-hud{flex:1.7}
+.unit-label{font-size:clamp(12px,2.6vmin,20px);gap:6px}
+.unit-label .lv-badge{font-size:clamp(17px,4.2vmin,32px);padding:0 .55em;line-height:1.15}
+.comp-chip{font-size:.62em;font-weight:900;background:rgba(255,255,255,.12);border:1.5px solid var(--edge);border-radius:999px;padding:0 .8em;color:#ffe9b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
+.bar.hero-hp{height:clamp(24px,5vmin,38px);border-width:2.5px}
+.bar.hero-hp .gnum{font-size:clamp(14px,3.3vmin,24px);letter-spacing:.04em}
+.bar.hero-hp[data-boost]{border-color:#ffd24a;box-shadow:0 0 0 1px #000,0 0 8px rgba(255,210,74,.6)}
+.statrow{display:flex;gap:6px;margin-top:5px}
+.stat-tile{position:relative;flex:1;min-width:0;display:flex;align-items:baseline;justify-content:space-between;gap:4px;padding:1px 8px 1px 7px;
+  background:rgba(8,10,28,.82);border:2px solid #3b4585;border-radius:6px}
+.stat-tile i{font-style:normal;font-weight:800;font-size:clamp(9px,1.9vmin,13px);color:#9fb0e8;white-space:nowrap}
+.stat-tile b{font-weight:900;font-size:clamp(17px,4.2vmin,32px);line-height:1.1;color:#fff;text-shadow:0 2px 0 #000}
+.st-stone b{color:#9fe8ff}.st-atk b{color:#ffcf8a}.st-def b{color:#a8c4ff}
+.stat-tile[data-boost]{border-color:#ffd24a;box-shadow:0 0 8px rgba(255,210,74,.55)}
+.stat-tile[data-boost]::after,.bar.hero-hp[data-boost]::after{content:attr(data-boost);position:absolute;right:4px;top:-8px;font-size:clamp(8px,1.6vmin,11px);font-weight:900;
+  background:#ffd24a;color:#3a2000;border-radius:3px;padding:0 4px;line-height:1.3}
+.bar.hero-hp[data-boost]::after{top:auto;bottom:1px;right:6px;z-index:2}
+.sbar.xp{margin-top:4px;height:clamp(12px,2.2vmin,17px)}
+.pause-btn{white-space:nowrap}
+.pause-btn b{color:#ffe27a;font-size:1.25em;margin-left:2px}
+.pause-btn:disabled{filter:grayscale(.9) brightness(.55);cursor:default}
+
+/* ---------- 戦闘背景：ステージごとのテーマ ---------- */
+.stage .bg{position:absolute;inset:0}
+.stage .bg svg{width:100%;height:100%;display:block}
+.stage .ember{display:none}
+.stage[data-theme="maze"] .ember,.stage[data-theme="volcano"] .ember{display:block}
+.stage[data-theme="volcano"] .ember{background:#ff7a2e}
+.stage{background:#14151f}
+
+/* ---------- 仲間（主人公の隣に常時表示） ---------- */
+.hero-pos{left:15%}
+.ally-pos{position:absolute;bottom:7%;left:1.5%;height:37%;aspect-ratio:1;z-index:2;transform-origin:50% 100%}
+.ally-pos svg{width:100%;height:100%;display:block;overflow:visible}
+.ally-idle{position:absolute;inset:0;transform-origin:50% 100%;animation:idle 2.6s ease-in-out infinite;animation-delay:-1.2s}
+.ally-pos.tired .ally-idle{animation-duration:4.6s;filter:saturate(.55) brightness(.9)}
+.ally-pos.cast{animation:heroCast .6s ease-out both}
+.ally-pos.revive{animation:lvGlow 1.4s ease-out both}
+.ally-name{position:absolute;left:50%;bottom:-4%;transform:translateX(-50%);z-index:6;font-size:clamp(8px,1.7vmin,11px);font-weight:900;
+  background:rgba(8,10,28,.72);border-radius:3px;padding:0 6px;white-space:nowrap;color:#e9edff}
+.ally-pos.tired .ally-name{color:#9ab0d8}
+.ally-pos.tired .ally-name::after{content:" ・つかれた";color:#8ab4e8}
+.ally-pos.down{filter:grayscale(.8) brightness(.7)}
+
+/* ---------- 戦闘画面のオーバーレイ（装備・アイテム） ---------- */
+.loadout{position:absolute;left:6px;top:6px;z-index:8;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;width:min(68%,480px);pointer-events:none}
+.loadout .gear,.loadout .items{display:contents}
+.loadout > *{pointer-events:auto}
+.loadout .items:empty{display:none}
+.lo-eq{display:flex;align-items:center;gap:5px;min-width:0;background:rgba(8,10,28,.76);border:2px solid #3b4585;border-radius:6px;padding:2px 6px 2px 3px;pointer-events:none}
+.lo-eq svg{height:clamp(24px,5.4vmin,40px);width:auto;flex:0 0 auto}
+.lo-t{display:flex;flex-direction:column;min-width:0;line-height:1.18}
+.lo-t b{font-size:clamp(10px,2.3vmin,16px);font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lo-t small{font-size:clamp(8px,1.8vmin,12px);font-weight:800;color:#ffe27a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lo-eq.r-rare{border-color:#5ab0ff}
+.lo-eq.r-super{border-color:#ff7ad8;box-shadow:0 0 7px #ff7ad8}
+.loadout .item-btn{min-height:clamp(34px,6.8vmin,50px);padding:.15em .45em;box-shadow:0 3px 0 var(--c3),0 0 0 1.5px rgba(255,255,255,.16) inset;pointer-events:auto}
+.loadout .item-btn .nm{font-size:clamp(10px,2.2vmin,15px)}
+.loadout .item-btn .ct{font-size:clamp(11px,2.4vmin,16px)}
+.loadout .item-btn .sub{font-size:clamp(8px,1.7vmin,11px)}
+.loadout .item-btn svg{height:clamp(20px,4.4vmin,32px)}
+.item-btn[data-kind="ring"][data-ally="1"]{--c1:#cdb0ff;--c2:#7a4ad0;--c3:#341670}
+.item-btn.nouse{filter:grayscale(.8) brightness(.62)}
+.buffs{left:auto;right:8px;top:8px;align-items:flex-end}
+.chip.guard{border-color:#9ab0ff;color:#dfe8ff}
+
+/* ---------- スペシャルボタン（小さめ） ---------- */
+.spells{gap:6px}
+.spell{min-height:clamp(40px,8.2vmin,58px);padding:.22em .6em .26em;border-radius:7px;box-shadow:0 4px 0 var(--c3),0 0 0 2px rgba(255,255,255,.18) inset}
+.sp-name{font-size:clamp(12px,2.7vmin,19px);padding-right:1.4em}
+.sp-name .sp-who{display:inline-block;font-size:.72em}
+.sp-short{display:block;font-size:clamp(8px,1.6vmin,11px);font-weight:800;opacity:.94;line-height:1.25;text-shadow:0 1px 0 rgba(0,0,0,.4)}
+.sp-status{display:block;font-size:clamp(9px,1.9vmin,13px);font-weight:900;color:#e8fbff;text-shadow:0 1px 0 rgba(0,0,0,.5)}
+.spell.tired{filter:grayscale(.8) brightness(.62)}
+.spell[data-type="bard"]{--c1:#ffd45a;--c2:#e07a1a;--c3:#6a3c00}
+.spell.active-sp{box-shadow:0 4px 0 var(--c3),0 0 0 3px #fff6b0 inset,0 0 12px #ffe27a}
+@media (max-height:480px) and (min-aspect-ratio:1/1){.sp-short{display:none}.spell{min-height:36px}}
+
+/* ---------- タイトル ---------- */
+.title-btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.big-btn small{display:block;font-size:.42em;font-style:normal;font-weight:800;letter-spacing:.02em;opacity:.95}
+.big-btn.alt{background:linear-gradient(#7ab0ff,#3a5ad0);box-shadow:0 7px 0 #14287a,0 0 0 2px rgba(255,255,255,.25) inset,0 12px 16px rgba(0,0,0,.4);animation:none}
+.big-btn.alt:active{box-shadow:0 1px 0 #14287a}
+.big-btn[hidden],.ghost-btn[hidden]{display:none}
+
+/* ---------- ステージ選択：空と草原の背景 ---------- */
+#ov-stages{background:linear-gradient(#59b8ff,#bfe8ff 55%,#8bd47a);-webkit-backdrop-filter:none;backdrop-filter:none}
+.sel-bg{position:absolute;inset:0;pointer-events:none}
+.sel-bg svg{width:100%;height:100%;display:block}
+#ov-stages .card{z-index:1}
+.card.glass .card-in{background:linear-gradient(rgba(18,30,78,.8),rgba(8,14,44,.86))}
+.sel-hero{display:flex;flex-wrap:wrap;gap:6px 12px;justify-content:center;font-weight:900;font-size:clamp(11px,2.4vmin,17px);color:#cfe0ff;margin:0 0 8px}
+.sel-hero span{background:rgba(8,10,28,.6);border:1.5px solid #3b4585;border-radius:999px;padding:0 .9em}
+.sel-hero b{color:#ffe27a}
+.scard.cleared .s-art{filter:none}
+
+/* ---------- 仲間選択（1画面に6人） ---------- */
+.pick-grid{grid-template-columns:repeat(3,1fr)}
+.pcard .c-art{height:clamp(44px,13vmin,100px)}
+.pcard .c-pass{display:inline-block;font-weight:900;font-size:clamp(10px,2.1vmin,15px);color:#3a2000;background:linear-gradient(#ffe27a,#ffb02e);border-radius:4px;padding:0 8px}
+.pcard .c-sp{font-size:clamp(8px,1.7vmin,12px)}
+.pcard.sel{box-shadow:0 0 0 2px #4a5163,0 0 0 5px #6dffa0,0 5px 0 #05060f}
+.pcard.sel::after{content:"いま えらんでいる";position:absolute;left:50%;top:-8px;transform:translateX(-50%);font-size:clamp(8px,1.6vmin,11px);font-weight:900;background:#6dffa0;color:#06361a;border-radius:3px;padding:0 6px;white-space:nowrap}
+@media (max-aspect-ratio:1/1){.pick-grid{grid-template-columns:repeat(3,1fr)}.pcard .c-sp{font-size:clamp(7px,2.1vmin,10px)}}
+@media (max-height:520px) and (min-aspect-ratio:1/1){.pcard .c-sp{display:block;font-size:8px}.pcard .c-art{height:clamp(30px,11vh,48px)}.pick-grid{gap:5px}}
+
+/* ---------- レア度タグ・店・比較画面 ---------- */
+.rar{display:inline-block;font-weight:900;font-size:clamp(8px,1.7vmin,12px);border-radius:3px;padding:0 6px;line-height:1.35;color:#1a1226;background:#c8cfe0}
+.rar.rare{background:linear-gradient(#8ad0ff,#4a9aff);color:#04204a}
+.rar.super{background:linear-gradient(#ffd0f0,#ff7ad8 50%,#ffd24a);color:#4a0a3a}
+.shop-item.r-rare{box-shadow:0 0 0 2px #5ab0ff,0 5px 0 #05060f}
+.shop-item.r-super{box-shadow:0 0 0 2px #ff7ad8,0 0 12px #ff7ad8,0 5px 0 #05060f}
+.shop-item .i-tag{min-height:1.3em}
+.cmp-grid{display:grid;grid-template-columns:1fr 1fr;gap:clamp(8px,2vmin,18px);margin:8px 0}
+.cmp-card{display:flex;flex-direction:column;align-items:center;gap:3px;background:linear-gradient(#2a2e42,#171926);border-radius:10px;padding:clamp(6px,1.4vmin,12px);box-shadow:0 0 0 2px #4a5163,0 6px 0 #05060f}
+.cmp-card.new{box-shadow:0 0 0 2px #4a5163,0 0 0 4px var(--gold),0 6px 0 #05060f}
+.cmp-card .e-tag{font-weight:900;font-size:clamp(10px,2.1vmin,15px);color:#1a1226;background:#9fb0ff;border-radius:3px;padding:0 10px}
+.cmp-card.new .e-tag{background:var(--gold)}
+.cmp-card .e-art{height:clamp(52px,13vmin,100px);display:flex;justify-content:center}
+.cmp-card .e-art svg{height:100%;width:auto}
+.cmp-card .e-name{font-weight:900;font-size:clamp(14px,3.3vmin,24px);color:#fff;text-shadow:0 2px 0 #000}
+.cmp-card .e-desc{font-weight:800;font-size:clamp(10px,2.1vmin,15px);color:#ffe27a;line-height:1.4;min-height:2.8em}
+.cmp-rows{display:flex;flex-direction:column;gap:3px;margin:4px 0 2px}
+.cmp-row{display:grid;grid-template-columns:1.3fr 1fr auto 1fr;gap:6px;align-items:center;background:rgba(8,10,28,.7);border-radius:5px;padding:2px 8px;font-weight:900;font-size:clamp(10px,2.2vmin,16px)}
+.cmp-row .lbl{text-align:left;color:#9fb0e8}
+.cmp-row .old{color:#cfd8ff}
+.cmp-row .arrow2{color:#8f9acb}
+.cmp-row .new{color:#fff}
+.cmp-row.up .new{color:#7dffa8}.cmp-row.up .new::after{content:" ▲"}
+.cmp-row.down .new{color:#ff9aa8}.cmp-row.down .new::after{content:" ▼"}
+.cmp-note{font-weight:800;font-size:clamp(10px,2vmin,14px);color:#ff9aa8;min-height:1.3em;margin-top:2px}
+#btn-cmp-buy.off{filter:grayscale(.8) brightness(.6);animation:none}
+#ov-compare{z-index:35}
+#ov-confirm{z-index:36}
+#ov-pause{z-index:40;background:rgba(6,8,22,.94)}
+.pause b{color:#ffe27a;font-size:1.3em}
+
+/* ---------- セーブ失敗の警告（どの画面でも前面に出る） ---------- */
+.save-warn{position:fixed;left:50%;top:6px;transform:translateX(-50%);z-index:60;width:max-content;max-width:min(94vw,640px);box-sizing:border-box;
+  background:linear-gradient(#ff7a5a,#b0102a);color:#fff;font-weight:900;font-size:clamp(10px,2.3vmin,15px);line-height:1.4;text-align:center;
+  border:2px solid #ffd0d0;border-radius:8px;padding:3px 12px;box-shadow:0 3px 0 #05060f;pointer-events:none}
+.save-warn[hidden]{display:none}
+
+/* ---------- ステージ選択：まだ会っていないトレジャーハンター ---------- */
+.trader-due{display:block;margin:0 auto 8px;border:none;border-radius:8px;padding:.35em 1.3em;font-weight:900;font-size:clamp(12px,2.8vmin,20px);color:#fff;
+  background:linear-gradient(#6ad08a,#1a8a4a);box-shadow:0 4px 0 #0a4a24,0 0 0 2px rgba(255,255,255,.2) inset;animation:btnBob 1.6s ease-in-out infinite}
+.trader-due:active{transform:translateY(3px);box-shadow:0 1px 0 #0a4a24;animation:none}
+.trader-due[hidden]{display:none}
+.st-card-extra{display:block;color:#ffe27a}
+
+/* ---------- 狭い画面（縦持ち 320px 幅など）：HUDを折り返して重なりを防ぐ ---------- */
+@media (max-width:560px){
+  .hud{flex-wrap:wrap;gap:4px 6px}
+  .hud .hero-hud,.hud .enemy-hud{flex:1 1 100%;order:2}
+  .hud .enemy-hud{order:3}
+  .center-hud{order:1;flex:1 1 100%;flex-wrap:wrap;justify-content:space-between;gap:4px;align-self:stretch}
+  .pill{padding:1px 7px;font-size:clamp(10px,3.4vw,14px)}
+  .pill-stage,.pause-btn{font-size:clamp(10px,3.2vw,13px)}
+  .quit-btn{height:30px;padding:0 6px;font-size:11px}
+  .round-btn{width:30px;height:30px}
+  .unit-label{font-size:clamp(11px,3.4vw,15px)}
+  .unit-label .lv-badge{font-size:clamp(14px,4.4vw,20px)}
+  .statrow{gap:4px}
+  .stat-tile{flex-wrap:wrap;padding:1px 5px;gap:0 3px}
+  .stat-tile i{font-size:9px}
+  .stat-tile b{font-size:clamp(13px,4.6vw,19px);white-space:nowrap}
+  .bar.hero-hp{height:clamp(20px,5.6vw,28px)}
+  .bar.hero-hp .gnum{font-size:clamp(12px,3.6vw,17px)}
+}
 </style>
 </head>
 <body>
@@ -628,17 +754,19 @@ button{font-family:inherit;cursor:pointer}
   <div class="main">
     <header class="hud">
       <div class="hp hero-hud">
-        <div class="unit-label"><span class="lv-badge" id="hero-lv">Lv 1</span><span id="hero-name">ゆうしゃ</span></div>
-        <div class="bar hero-hp"><div class="fill" id="hero-hp-fill"></div><span class="gnum" id="hero-hp-num"></span></div>
-        <div class="subbars">
-          <div class="bar sbar stone" id="stones-bar"><span class="gnum" id="stones-num">ませき ◆×0</span></div>
-          <div class="bar sbar xp"><div class="fill" id="xp-fill"></div><span class="gnum" id="xp-num"></span></div>
+        <div class="unit-label"><span class="lv-badge" id="hero-lv">Lv 1</span><span id="hero-name">ゆうしゃ</span><span class="comp-chip" id="comp-chip"></span></div>
+        <div class="bar hero-hp" id="hero-hp-bar"><div class="fill" id="hero-hp-fill"></div><span class="gnum" id="hero-hp-num"></span></div>
+        <div class="statrow" id="statrow">
+          <div class="stat-tile st-stone" id="tile-stones"><i>ませき</i><b id="st-stones">0</b></div>
+          <div class="stat-tile st-atk" id="tile-atk"><i>こうげき</i><b id="st-atk">0</b></div>
+          <div class="stat-tile st-def" id="tile-def"><i>ぼうぎょ</i><b id="st-def">0</b></div>
         </div>
-        <div class="gear" id="gear"></div>
+        <div class="bar sbar xp"><div class="fill" id="xp-fill"></div><span class="gnum" id="xp-num"></span></div>
       </div>
       <div class="center-hud">
         <span class="pill pill-stage" id="stage-label">ステージ1</span>
         <span class="pill" id="floor-count">フロア 1／10</span>
+        <button class="quit-btn pause-btn" id="pause-btn" type="button" tabindex="-1" aria-label="いちじ ていし">⏸ ていし <b id="pause-left">3</b></button>
         <button class="round-btn" id="mute-btn" type="button" aria-label="おとのオンオフ" tabindex="-1">
           <svg class="on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>
           <svg class="off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M17 9l5 6M22 9l-5 6"/></svg>
@@ -651,51 +779,17 @@ button{font-family:inherit;cursor:pointer}
       </div>
     </header>
 
-    <section class="stage" id="stage">
-      <svg class="ground" viewBox="0 0 800 400" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-        <defs>
-          <pattern id="brk" width="64" height="32" patternUnits="userSpaceOnUse">
-            <rect width="64" height="32" fill="#2b2e40"/>
-            <rect x="1" y="1" width="30" height="14" rx="2" fill="#4c516b"/><rect x="33" y="1" width="30" height="14" rx="2" fill="#454a63"/>
-            <rect x="-15" y="17" width="30" height="14" rx="2" fill="#454a63"/><rect x="17" y="17" width="30" height="14" rx="2" fill="#50556f"/><rect x="49" y="17" width="30" height="14" rx="2" fill="#464b64"/>
-            <path d="M3 3 H29 M35 3 H61 M19 19 H45" stroke="#6a7090" stroke-width="1.5" opacity=".5" fill="none"/>
-          </pattern>
-          <radialGradient id="torchG"><stop offset="0" stop-color="#ffb04a" stop-opacity=".62"/><stop offset=".45" stop-color="#ff8a2a" stop-opacity=".22"/><stop offset="1" stop-color="#ff7a1a" stop-opacity="0"/></radialGradient>
-          <linearGradient id="wallShade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05060d" stop-opacity=".78"/><stop offset=".55" stop-color="#05060d" stop-opacity=".15"/><stop offset="1" stop-color="#05060d" stop-opacity=".35"/></linearGradient>
-        </defs>
-        <rect x="0" y="0" width="800" height="300" fill="url(#brk)"/>
-        <rect x="0" y="0" width="800" height="300" fill="url(#wallShade)"/>
-        <path d="M322 300 V196 Q322 128 400 128 Q478 128 478 196 V300Z" fill="#0b0c14" stroke="#23263a" stroke-width="8" stroke-linejoin="round"/>
-        <path d="M336 300 V200 Q336 144 400 144 Q464 144 464 200 V300Z" fill="#06070c"/>
-        <g stroke="#2a2d40" stroke-width="4" fill="none"><path d="M358 150 V300 M382 144 V300 M406 144 V300 M430 148 V300 M346 214 H454 M342 262 H458"/></g>
-        <rect x="300" y="0" width="18" height="300" fill="#2a2d40" opacity=".5"/><rect x="482" y="0" width="18" height="300" fill="#2a2d40" opacity=".5"/>
-        <polygon points="0,290 800,290 800,400 0,400" fill="#3a3c4e"/>
-        <polygon points="0,290 800,290 800,300 0,300" fill="#23253a"/>
-        <g stroke="#242638" stroke-width="3" fill="none" stroke-linecap="round">
-          <path d="M0 300 H800 M0 322 H800 M0 352 H800 M0 388 H800"/>
-          <path d="M-200 400 L123 290 M-40 400 L212 290 M120 400 L301 290 M280 400 L367 290 M440 400 L433 290 M600 400 L499 290 M760 400 L588 290 M920 400 L677 290 M1080 400 L766 290"/>
-        </g>
-        <g fill="#4a4d62" opacity=".5"><polygon points="90,322 150,322 142,352 78,352"/><polygon points="520,352 600,352 612,388 510,388"/><polygon points="250,300 312,300 318,322 244,322"/></g>
-        <rect x="0" y="290" width="800" height="110" fill="url(#wallShade)" opacity=".5"/>
-        <path d="M200 362 L226 372 L244 366 M600 316 L620 326" stroke="#1c1e2e" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-        <polygon points="650,368 666,358 684,364 680,376 656,378" fill="#5a5e76" stroke="#1c1e2e" stroke-width="2.5" stroke-linejoin="round"/>
-        <polygon points="60,372 74,362 92,368 88,380 66,382" fill="#4e5268" stroke="#1c1e2e" stroke-width="2.5" stroke-linejoin="round"/>
-        <g transform="translate(150 150)">
-          <circle class="tglow" r="170" fill="url(#torchG)"/>
-          <polygon points="-8,26 8,26 6,70 -6,70" fill="#4a3a2a" stroke="#1a1226" stroke-width="3"/>
-          <polygon points="-15,22 15,22 11,40 -11,40" fill="#8a6a3a" stroke="#1a1226" stroke-width="3" stroke-linejoin="round"/>
-          <g class="tflame"><path d="M0 24 C-22 18 -18 -8 -4 -30 C-2 -12 6 -12 4 -38 C22 -18 28 8 14 20 C10 24 4 24 0 24Z" fill="#ff8a1a" stroke="#c0300a" stroke-width="2"/><path d="M0 22 C-12 18 -10 2 -2 -10 C0 0 6 0 7 -12 C14 0 14 14 8 20 C5 22 2 22 0 22Z" fill="#ffe27a"/></g>
-        </g>
-        <g transform="translate(650 150)">
-          <circle class="tglow t2" r="170" fill="url(#torchG)"/>
-          <polygon points="-8,26 8,26 6,70 -6,70" fill="#4a3a2a" stroke="#1a1226" stroke-width="3"/>
-          <polygon points="-15,22 15,22 11,40 -11,40" fill="#8a6a3a" stroke="#1a1226" stroke-width="3" stroke-linejoin="round"/>
-          <g class="tflame t2"><path d="M0 24 C-22 18 -18 -8 -4 -30 C-2 -12 6 -12 4 -38 C22 -18 28 8 14 20 C10 24 4 24 0 24Z" fill="#ff8a1a" stroke="#c0300a" stroke-width="2"/><path d="M0 22 C-12 18 -10 2 -2 -10 C0 0 6 0 7 -12 C14 0 14 14 8 20 C5 22 2 22 0 22Z" fill="#ffe27a"/></g>
-        </g>
-      </svg>
+    <section class="stage" id="stage" data-theme="maze">
+      <div class="bg" id="stage-bg"></div>
       <div class="ember e1"></div><div class="ember e2"></div><div class="ember e3"></div>
       <div class="ember e4"></div><div class="ember e5"></div><div class="ember e6"></div>
 
+      <div class="ally-pos" id="ally-pos">
+        <div class="shadow"></div>
+        <div class="ally-idle" id="ally-idle"></div>
+        <div class="fx" id="ally-fx"></div>
+        <div class="ally-name" id="ally-name"></div>
+      </div>
       <div class="hero-pos" id="hero-pos">
         <div class="shadow"></div>
         <div class="hero-idle" id="hero-idle"></div>
@@ -707,6 +801,7 @@ button{font-family:inherit;cursor:pointer}
         <div class="fx" id="enemy-fx"></div>
       </div>
       <div class="flash" id="flash"></div>
+      <div class="loadout" id="loadout"><div class="gear" id="gear"></div><div class="items" id="items"></div></div>
       <div class="msg" id="msg"></div>
       <div class="buffs" id="buffs"></div>
       <div class="lvup" id="lvup"></div>
@@ -723,7 +818,6 @@ button{font-family:inherit;cursor:pointer}
   </div>
   <aside class="side">
     <div class="spells" id="spells"></div>
-    <div class="items" id="items"></div>
     <div class="pad" id="pad"></div>
   </aside>
 
@@ -734,28 +828,44 @@ button{font-family:inherit;cursor:pointer}
       <p class="tagline">ワールド1　<b>たしざんの めいきゅう</b></p>
       <div class="title-art" id="title-art"></div>
       <p class="intro">ちかの めいきゅうに、たしざんの モンスターが まちかまえている…！<br>けいさんで モンスターを たおし、ぶきや たてを あつめて ドラゴンを めざそう！</p>
-      <button class="big-btn" id="btn-start" type="button">ぼうけんスタート</button>
-      <p class="tip">はやく こたえるほど つよい こうげき！　なかまを えらんで スペシャルを つかおう<br>キーボードの すうじキー・Enter でも あそべるよ</p>
+      <div class="title-btns">
+        <button class="big-btn" id="btn-continue" type="button">つづきから<small id="continue-sub"></small></button>
+        <button class="big-btn alt" id="btn-new" type="button">さいしょから</button>
+      </div>
+      <div class="sub-row"><button class="ghost-btn" id="btn-comp-change" type="button">なかまを かえる</button></div>
+      <p class="tip">はやく こたえるほど つよい こうげき！　レベルや もちものは じどうで セーブされるよ<br>キーボードの すうじキー・Enter でも あそべるよ</p>
     </div></div>
   </div>
   <!-- ステージ選択 -->
   <div class="overlay" id="ov-stages">
-    <div class="card wide"><div class="card-in">
+    <div class="sel-bg" id="sel-bg"></div>
+    <div class="card wide glass"><div class="card-in">
       <h2 class="sec-title">ステージを えらべ！</h2>
-      <p class="sec-sub">クリアすると つぎの ステージが ひらくよ（ステージごとに レベルも もちものも はじめから）</p>
+      <p class="sec-sub">すきな ステージから あそべるよ。レベル・ぶき・もちものは ずっと ひきつがれるよ（じどうセーブ）</p>
+      <div class="sel-hero" id="sel-hero"></div>
+      <div id="trader-list" hidden></div>
       <div class="stage-grid" id="stage-grid"></div>
+      <div class="sub-row"><button class="ghost-btn" id="btn-stage-title" type="button">タイトルへ もどる</button></div>
     </div></div>
   </div>
-  <!-- 仲間選択 -->
+  <!-- 仲間選択（新規開始：必ず1人えらぶ／タイトルからの変更） -->
   <div class="overlay" id="ov-companion">
     <div class="card wide"><div class="card-in">
       <h2 class="sec-title" id="comp-title">なかまを えらべ！</h2>
-      <p class="sec-sub">ませき ◆100 から やとうひようを はらうよ。なかまの ちからは スペシャル（ボタンで はつどう・ませきを つかう）だけ</p>
+      <p class="sec-sub" id="comp-sub">なかまは かならず 1にん。ひよう なし！ いつも ちからを かしてくれるよ。スペシャルは 1ステージに 1かいだけ</p>
       <div class="pick-grid" id="comp-grid"></div>
       <div class="sub-row"><button class="ghost-btn" id="btn-comp-back" type="button">もどる</button></div>
     </div></div>
   </div>
-  <!-- 装備選択 -->
+  <!-- さいしょから の確認 -->
+  <div class="overlay" id="ov-confirm">
+    <div class="card"><div class="card-in">
+      <h2 class="sec-title">さいしょから はじめる？</h2>
+      <p class="sub">いままでの レベルや もちものが きえて、さいしょから やりなおしになるよ。</p>
+      <div class="sub-row"><button class="big-btn" id="btn-confirm-yes" type="button" style="font-size:clamp(14px,3.4vmin,26px)">さいしょから する</button><button class="ghost-btn" id="btn-confirm-no" type="button">やめる</button></div>
+    </div></div>
+  </div>
+  <!-- 装備選択（宝箱で見つけたとき） -->
   <div class="overlay" id="ov-equip">
     <div class="card"><div class="card-in">
       <h2 class="sec-title" id="equip-title">どちらを つかう？</h2>
@@ -763,14 +873,31 @@ button{font-family:inherit;cursor:pointer}
       <div class="eq-grid" id="equip-grid"></div>
     </div></div>
   </div>
-  <!-- トレジャーハンター -->
+  <!-- トレジャーハンター（ステージクリア後のみ） -->
   <div class="overlay" id="ov-shop">
     <div class="card wide"><div class="card-in">
       <div class="shop-head"><h2 class="sec-title" style="margin:0">トレジャーハンター</h2><span class="shop-stones" id="shop-stones"></span></div>
-      <p class="shop-note" id="shop-note">とくべつな しなものは どれか 1つだけ かえるよ。やくそうは いくつでも！</p>
+      <p class="shop-note" id="shop-note">ステージクリア ごほうびに おみせを ひらいたよ！ とくべつな しなものは どれか 1つだけ（えらぶと くらべる がめんが でるよ）。やくそうは 1かいに 3こまで！</p>
       <div class="shop-grid" id="shop-grid"></div>
       <div class="shop-herb" id="shop-herb"></div>
-      <div class="sub-row"><button class="big-btn" id="btn-shop-leave" type="button" style="font-size:clamp(14px,3.4vmin,26px);margin-top:4px">かわない</button></div>
+      <div class="sub-row"><button class="big-btn" id="btn-shop-leave" type="button" style="font-size:clamp(14px,3.4vmin,26px);margin-top:4px">ステージせんたくへ</button></div>
+    </div></div>
+  </div>
+  <!-- 購入前の比較（今の装備 ↔ 買う装備） -->
+  <div class="overlay" id="ov-compare">
+    <div class="card"><div class="card-in">
+      <h2 class="sec-title" id="cmp-title">くらべてみよう</h2>
+      <div class="cmp-grid" id="cmp-grid"></div>
+      <div class="cmp-rows" id="cmp-rows"></div>
+      <div class="sub-row"><button class="big-btn" id="btn-cmp-buy" type="button" style="font-size:clamp(14px,3.4vmin,26px)">かう</button><button class="ghost-btn" id="btn-cmp-cancel" type="button">やめる</button></div>
+    </div></div>
+  </div>
+  <!-- 一時停止 -->
+  <div class="overlay pause" id="ov-pause">
+    <div class="card"><div class="card-in">
+      <h2 class="result-title">⏸ いちじ ていし</h2>
+      <p class="sub">のこりの ていしは あと <b id="pause-left2">0</b> かい（1ステージに 3かいまで）</p>
+      <div class="sub-row"><button class="big-btn" id="btn-resume" type="button">さいかい</button></div>
     </div></div>
   </div>
   <!-- クリア -->
@@ -781,7 +908,7 @@ button{font-family:inherit;cursor:pointer}
       <p class="sub" id="clear-sub"></p>
       <div class="stars" id="clear-stars"></div>
       <div class="stats" id="clear-stats"></div>
-      <div class="sub-row"><button class="big-btn" id="btn-next-stage" type="button">つぎの ステージへ</button><button class="ghost-btn" id="btn-clear-select" type="button">ステージせんたく</button></div>
+      <div class="sub-row"><button class="big-btn" id="btn-clear-next" type="button">トレジャーハンターに あう</button></div>
     </div></div>
   </div>
   <!-- ゲームオーバー -->
@@ -793,38 +920,43 @@ button{font-family:inherit;cursor:pointer}
       <div class="sub-row"><button class="big-btn" id="btn-over-select" type="button">ステージせんたくへ</button></div>
     </div></div>
   </div>
+  <!-- セーブ失敗の警告（どの画面でも見える。保存に成功すると自動で消える） -->
+  <div class="save-warn" id="save-warn" role="alert" hidden>⚠ セーブできませんでした！ いまの すすみぐあいは のこらないかも（ブラウザの ほぞんが ゆるされているか たしかめてね）</div>
 </div>
 
 <script>
 'use strict';
 /* =====================================================================
-   算数クエスト1 ― ワールド1（たしざん）全面リメイク版
+   算数クエスト1 ― ワールド1（たしざん）改訂版 rev2
    ※ 数値の調整は下の定数だけで済むようにしてあります。
-     BALANCE（成長・報酬・確率） / COMPANIONS（仲間とスペシャル） / MONSTERS（モンスター）
-     ITEMS（薬草・指輪） / EQUIP（武器・盾） / STAGES（フロア数・登場敵・ボス・問題帯）
+     BALANCE（成長・報酬・確率・ポーズ・セーブ） / COMPANIONS（仲間の常時倍率とスペシャル） / MONSTERS（モンスター）
+     ITEMS（薬草・指輪） / EQUIP（武器・盾：レア度・価格・店ティア） / STAGES（フロア数・登場敵・ボス・問題帯・背景）
+   rev2 の主な仕様：全ステージ最初から選択可 ／ 強さは継続＋自動セーブ ／ 仲間は必須・無料・常時倍率 ／
+                    スペシャルは1ステージ1回 ／ ポーズは1ステージ3回 ／ 宝箱は低確率 ／ トレジャーハンターはクリア後のみ
    ===================================================================== */
 
 /* ---------- BALANCE：成長・報酬・確率 ---------- */
 const BALANCE = {
-  startStones: 100,                       // ステージ開始時の魔石
+  startStones: 100,                       // 新規開始時の魔石（継続設計なのでステージ開始ではリセットしない）
+  defaultCompanion: 'knight',             // テスト・初期状態用の仮の仲間（実際のゲームでは必ず自分で選ぶ）
   inputMax: 4,                            // 答えの最大桁数（最大 999+999=1998）
   hero: {
     maxHp: 100, attack: 10, defense: 2,   // 勇者の基礎ステータス（Lv1）
     growth: { maxHp: 6, attack: 1.2, defense: 0.5 },   // レベルが1上がるごとの上昇（最大HP・攻撃は切り捨て／防御は小数のまま保持し、表示だけ四捨五入）
     levelCap: 50
   },
-  xp: { base: 20, step: 6 },              // Lv n → n+1 に必要な経験値 = base + step×(n−1)
-  levelUpHealRate: 0.25,                  // レベルアップ時：最大HP増加分 + 最大HPのこの割合を回復
+  xp: { base: 40, step: 18 },             // Lv n → n+1 に必要な経験値 = base + step×(n−1)（rev2調整：継続設計に合わせ成長を緩やかに）
+  levelUpHealRate: 0.10,                  // レベルアップ時：最大HP増加分 + 最大HPのこの割合を回復（rev2調整：回復しすぎ防止）
   speed: { min: 0.7, max: 1.5 },          // 速さ倍率：残り時間の割合 0→min、1→max（直線）
   hpPerBook: 6,                           // ゲーム内HP = 本の体力 × これ
-  attackBase: 3, attackPerBook: 0.9,      // 敵の攻撃力 = attackBase + attackPerBook × 本の体力
+  attackBase: 3, attackPerBook: 1.25,     // 敵の攻撃力 = attackBase + attackPerBook × 本の体力（rev2調整：勇者の防御成長に合わせ引き上げ）
   floorInflation: 0.12,                   // 登場順インデックスごとの HP・攻撃・経験値の上乗せ係数
   boss: { hp: 2.2, attack: 2.2 },         // ボスの別枠倍率（インフレ係数は掛けない）
   enemySpecialEvery: 3,                   // 敵のスペシャルは敵の攻撃◯回ごと
-  slowFactor: 0.75,                       // 「じかんをちぢめる」系スペシャルを受けた次の1問の制限時間倍率
+  slowFactor: 0.75,                       // 「じかんをちぢめる」系の敵スペシャルを受けた次の1問の制限時間倍率
   drainRate: 0.5,                         // 吸収技：与えたダメージのこの割合を敵が回復
-  rewardXp:     { weak: 10, normal: 15, strong: 25, boss: 50 },   // 倒したときの経験値（基本値）
-  rewardStones: { weak: 10, normal: 15, strong: 25, boss: 50 },   // 倒したときの魔石
+  rewardXp:     { weak: 8, normal: 12, strong: 20, boss: 40 },   // 倒したときの経験値（基本値。rev2調整：序盤の稼ぎ効率を下げる）
+  rewardStones: { weak: 10, normal: 15, strong: 25, boss: 50 },   // 倒したときの魔石（基本値。メイジ同行で×1.5）
   metal: {                                // はぐれメタル枠（メタルミラージ）
     chance: 0.03,                         // 通常フロアごとの出現確率（通常敵と差し替え）
     bandUp: 2,                            // 問題の難易度帯を上げる段数
@@ -832,64 +964,113 @@ const BALANCE = {
     rewardMult: 5,                        // 経験値・魔石の倍率
     timeMult: 0.9                         // 制限時間の基準（ステージ本来の帯）に掛ける倍率。通常より延ばさない（1以下）
   },
-  chest: {                                // 宝箱
-    chance: { weak: 0.10, normal: 0.10, strong: 0.15, boss: 0.20 },
-    soloBonus: 0.10,                      // 「なし」のスペシャル中の加算（+10pt）
-    herbs: 5, stones: 100                 // 目1（薬草）・目2（魔石）の量。ミミック撃破報酬も同じ
+  /* 宝箱（rev2：大幅に低確率）
+     狙い：1ステージ（10〜15フロア）を通して「約25%で1回出る」程度。
+     フロア数 n のステージで、フロアごとの出現確率 p を p = 1 − (1 − 0.25)^(1/n) にすると、
+     n回の判定で1回以上出る確率がちょうど 1 − (1 − p)^n = 0.25 になる。
+     n=10 → 約2.84% ／ n=15 → 約1.90% ／ 全ステージ平均で約2.3%（fallbackBase はフロア数不明時の定数）。
+     バード同行時は p × 1.5（COMPANIONS.bard.passive）。ミミックは宝箱のダイス目6として同じ頻度に含まれる。 */
+  chest: {
+    perStageProb: 0.25,                   // 1ステージを通して宝箱が1回以上出る確率の目安
+    fallbackBase: 0.023,                  // フロア数が分からないときの定数（約2.3%）
+    herbs: 5, stones: 100                 // ダイス目1（薬草）・目2（魔石）の量。ミミック撃破報酬も同じ。薬草は所持上限でキャップ
   },
-  trader: {                               // トレジャーハンター
-    fromFloor: 5, chance: 0.20, soloBonus: 0.10, offers: 4
+  // レア度の重み付け抽選（宝箱の武器／盾・ミミック報酬・トレジャーハンターの品揃え）
+  rarity: {
+    order: ['normal', 'rare', 'super'],
+    weights: { normal: 70, rare: 25, super: 5 },      // ふつう70% ／ レア25% ／ 超レア5%
+    names: { normal: 'ふつう', rare: 'レア', super: '超レア' }
   },
-  herbMax: 999,                           // 薬草の所持上限（報酬が黙って欠けない大きさ）
-  herbHealRate: 0.30,                  // 薬草：最大HPのこの割合を回復（ITEMS.herb.healRate が優先）
-  reviveHealRate: 0.50                    // 復活の指輪：最大HPのこの割合で復活（ITEMS.revive_ring.healRate が優先）
+  // トレジャーハンター：ステージクリア（ボス撃破）後にだけ登場。品揃えはステージ番号（1〜12）で段階分け
+  trader: {
+    afterClearChance: 1,                  // クリア後に登場する確率（1 = 必ず）
+    offers: 4,                            // 並べる装備・指輪の数（1回の訪問で買えるのは1つまで）
+    herbPerVisit: 3,                      // 薬草は1回の訪問で最大3個
+    tiers: [                              // fromStage 以降のステージでは、shopTier ≦ maxTier の品が並ぶ
+      { fromStage: 1, maxTier: 1 },       //   ステージ1〜4：弱め・安めの品のみ
+      { fromStage: 5, maxTier: 2 },       //   ステージ5〜8：中位まで
+      { fromStage: 9, maxTier: 3 }        //   ステージ9〜12：強めの品（ひかりのつるぎ等）も並ぶ
+    ]
+  },
+  herbMax: 5,                             // 薬草の所持上限（上限なら買えない・宝箱でも増えない）
+  herbHealRate: 0.30,                     // 薬草：最大HPのこの割合を回復（ITEMS.herb.healRate が優先）
+  reviveHealRate: 0.50,                   // 復活の指輪：最大HPのこの割合で復活（ITEMS.revive_ring.healRate が優先）
+  pause: { perStage: 3 },                 // 一時停止は1ステージ3回まで
+  save: { key: 'sq1_save_v2', version: 2 },   // localStorage のキー（他と衝突しない名前）
+  roundEps: 1e-9                          // 仲間の常時倍率を切り上げるときの浮動小数点ガード
 };
 
 /* ---------- ITEMS：薬草・指輪 ---------- */
+// rarity / shopTier：店の品揃え・宝箱ダイス目5／ミミック報酬の抽選用（武器・盾と同じレア度の重み付け）
 const ITEMS = {
-  herb:        { id: 'herb', type: 'consumable', name: 'やくそう', price: 20, healRate: 0.30, desc: 'HPを さいだいHPの 30%かいふく' },
-  power_ring:  { id: 'power_ring',  type: 'ring', name: 'ちからの指輪',     price: 40, kind: 'power',  mult: 3, questions: 1, color: '#ff7a3a', desc: 'つぎの1もん、せいかいで ダメージ3ばい' },
-  heal_ring:   { id: 'heal_ring',   type: 'ring', name: 'かいふくの指輪',   price: 50, kind: 'heal',   color: '#4fe08a', desc: 'HPが ぜんかいふく' },
-  time_ring:   { id: 'time_ring',   type: 'ring', name: '時間の指輪',       price: 50, kind: 'time',   sec: 60, questions: 3, color: '#4fd6ff', desc: 'せいげんじかん+60びょう（3もん）' },
-  guard_ring:  { id: 'guard_ring',  type: 'ring', name: 'まもりの指輪',     price: 60, kind: 'guard',  questions: 3, color: '#ffd24a', desc: '3もんのあいだ ダメージむこう（ぼうぎょむしには きかない）' },
-  revive_ring: { id: 'revive_ring', type: 'ring', name: '復活の指輪',       price: 80, kind: 'revive', healRate: 0.50, color: '#ff6aa8', passive: true, desc: 'もっているだけで HP0のとき じどうでふっかつ（こわれる）' }
+  herb:        { id: 'herb', type: 'consumable', name: 'やくそう', price: 30, healRate: 0.30, desc: 'HPを さいだいHPの 30%かいふく' },
+  power_ring:  { id: 'power_ring',  type: 'ring', name: 'ちからの指輪',     price: 70,  rarity: 'normal', shopTier: 1, kind: 'power',  mult: 3, questions: 1, color: '#ff7a3a', desc: 'つぎの1もん、せいかいで ダメージ3ばい' },
+  heal_ring:   { id: 'heal_ring',   type: 'ring', name: 'かいふくの指輪',   price: 90,  rarity: 'normal', shopTier: 2, kind: 'heal',   color: '#4fe08a', desc: 'HPが ぜんかいふく' },
+  time_ring:   { id: 'time_ring',   type: 'ring', name: '時間の指輪',       price: 90,  rarity: 'normal', shopTier: 1, kind: 'time',   sec: 60, questions: 3, color: '#4fd6ff', desc: 'せいげんじかん+60びょう（3もん）' },
+  guard_ring:  { id: 'guard_ring',  type: 'ring', name: 'まもりの指輪',     price: 110, rarity: 'rare',   shopTier: 2, kind: 'guard',  questions: 3, color: '#ffd24a', desc: '3もんのあいだ ダメージむこう（ぼうぎょむしには きかない）' },
+  revive_ring: { id: 'revive_ring', type: 'ring', name: '復活の指輪',       price: 150, rarity: 'rare',   shopTier: 3, kind: 'revive', healRate: 0.50, color: '#ff6aa8', passive: true, desc: 'もっているだけで HP0のとき じどうでふっかつ（こわれる）' },
+  genki_ring:  { id: 'genki_ring',  type: 'ring', name: 'げんきの指輪',     price: 90,  rarity: 'normal', shopTier: 2, kind: 'ally',   color: '#b88aff', desc: 'つかれた なかまが げんきに！ スペシャルが もう1かい つかえる' }
 };
-const RING_IDS = ['power_ring', 'heal_ring', 'time_ring', 'guard_ring', 'revive_ring'];
+const RING_IDS = ['power_ring', 'heal_ring', 'time_ring', 'guard_ring', 'revive_ring', 'genki_ring'];
 
 /* ---------- EQUIP：武器・盾 ---------- */
 // dmgFlat: 与ダメ加算 / dmgRate: 与ダメ倍率 / extraChance・extraRate: 追加ダメージ判定 / timeBonus: 制限時間(秒) / reduce: 被ダメ軽減
+// rarity: normal / rare / super ／ shopTier: 店に並ぶ段階（BALANCE.trader.tiers）／ price: 店の購入価格
 const EQUIP = {
-  wood_stick:    { id: 'wood_stick',    slot: 'weapon', name: '木の棒',         price: 0,   starter: true, desc: 'こうかなし（はじめの ぶき）' },
-  bronze_sword:  { id: 'bronze_sword',  slot: 'weapon', name: 'どうのつるぎ',   price: 30,  dmgFlat: 3,  desc: 'ダメージ +3' },
-  iron_sword:    { id: 'iron_sword',    slot: 'weapon', name: 'てつのつるぎ',   price: 60,  dmgFlat: 6,  desc: 'ダメージ +6' },
-  wind_sword:    { id: 'wind_sword',    slot: 'weapon', name: 'かぜのつるぎ',   price: 70,  timeBonus: 5, desc: 'せいげんじかん +5びょう' },
-  thunder_sword: { id: 'thunder_sword', slot: 'weapon', name: 'いなずまのつるぎ', price: 90, extraChance: 0.20, extraRate: 0.5, desc: 'せいかいで 20%で ついかダメージ（こうげきの はんぶん）' },
-  flame_sword:   { id: 'flame_sword',   slot: 'weapon', name: 'ほのおのつるぎ', price: 100, dmgRate: 1.3, desc: 'ダメージ 1.3ばい' },
-  light_sword:   { id: 'light_sword',   slot: 'weapon', name: 'ひかりのつるぎ', price: 150, dmgRate: 1.5, desc: 'ダメージ 1.5ばい' },
+  wood_stick:    { id: 'wood_stick',    slot: 'weapon', name: '木の棒',         price: 0,   rarity: 'normal', starter: true, desc: 'こうかなし（はじめの ぶき）' },
+  bronze_sword:  { id: 'bronze_sword',  slot: 'weapon', name: 'どうのつるぎ',   price: 45,  rarity: 'normal', shopTier: 1, dmgFlat: 3,  desc: 'ダメージ +3' },
+  iron_sword:    { id: 'iron_sword',    slot: 'weapon', name: 'てつのつるぎ',   price: 90,  rarity: 'normal', shopTier: 1, dmgFlat: 6,  desc: 'ダメージ +6' },
+  twin_sword:    { id: 'twin_sword',    slot: 'weapon', name: 'ふたごのつるぎ', price: 100, rarity: 'normal', shopTier: 2, dmgFlat: 4, timeBonus: 3, desc: 'ダメージ +4 ／ せいげんじかん +3びょう' },
+  wind_sword:    { id: 'wind_sword',    slot: 'weapon', name: 'かぜのつるぎ',   price: 120, rarity: 'normal', shopTier: 2, timeBonus: 5, desc: 'せいげんじかん +5びょう' },
+  silver_sword:  { id: 'silver_sword',  slot: 'weapon', name: 'ぎんのつるぎ',   price: 150, rarity: 'rare',   shopTier: 2, dmgFlat: 9,  desc: 'ダメージ +9' },
+  hourglass_sword: { id: 'hourglass_sword', slot: 'weapon', name: 'すなどけいのつるぎ', price: 150, rarity: 'rare', shopTier: 3, timeBonus: 10, desc: 'せいげんじかん +10びょう' },
+  thunder_sword: { id: 'thunder_sword', slot: 'weapon', name: 'いなずまのつるぎ', price: 160, rarity: 'rare', shopTier: 2, extraChance: 0.20, extraRate: 0.5, desc: 'せいかいで 20%で ついかダメージ（こうげきの はんぶん）' },
+  flame_sword:   { id: 'flame_sword',   slot: 'weapon', name: 'ほのおのつるぎ', price: 180, rarity: 'rare',   shopTier: 3, dmgRate: 1.3, desc: 'ダメージ 1.3ばい' },
+  light_sword:   { id: 'light_sword',   slot: 'weapon', name: 'ひかりのつるぎ', price: 280, rarity: 'super',  shopTier: 3, dmgRate: 1.5, desc: 'ダメージ 1.5ばい' },
 
-  wood_shield:    { id: 'wood_shield',    slot: 'shield', name: '木のたて',       price: 0,   starter: true, desc: 'こうかなし（はじめの たて）' },
-  leather_shield: { id: 'leather_shield', slot: 'shield', name: 'かわのたて',     price: 30,  reduce: 2, desc: 'うけるダメージ −2' },
-  iron_shield:    { id: 'iron_shield',    slot: 'shield', name: 'てつのたて',     price: 60,  reduce: 5, desc: 'うけるダメージ −5' },
-  gale_shield:    { id: 'gale_shield',    slot: 'shield', name: 'はやてのたて',   price: 80,  timeBonus: 10, desc: 'せいげんじかん +10びょう' },
-  water_shield:   { id: 'water_shield',   slot: 'shield', name: 'みずのたて',     price: 90,  reduce: 3, timeBonus: 5, desc: 'うけるダメージ −3 ／ せいげんじかん +5びょう' },
-  dragon_shield:  { id: 'dragon_shield',  slot: 'shield', name: 'ドラゴンのたて', price: 120, reduce: 8, desc: 'うけるダメージ −8' }
+  wood_shield:    { id: 'wood_shield',    slot: 'shield', name: '木のたて',       price: 0,   rarity: 'normal', starter: true, desc: 'こうかなし（はじめの たて）' },
+  leather_shield: { id: 'leather_shield', slot: 'shield', name: 'かわのたて',     price: 45,  rarity: 'normal', shopTier: 1, reduce: 2, desc: 'うけるダメージ −2' },
+  bronze_shield:  { id: 'bronze_shield',  slot: 'shield', name: 'どうのたて',     price: 60,  rarity: 'normal', shopTier: 1, reduce: 3, desc: 'うけるダメージ −3' },
+  iron_shield:    { id: 'iron_shield',    slot: 'shield', name: 'てつのたて',     price: 90,  rarity: 'normal', shopTier: 1, reduce: 5, desc: 'うけるダメージ −5' },
+  gale_shield:    { id: 'gale_shield',    slot: 'shield', name: 'はやてのたて',   price: 140, rarity: 'normal', shopTier: 2, timeBonus: 10, desc: 'せいげんじかん +10びょう' },
+  water_shield:   { id: 'water_shield',   slot: 'shield', name: 'みずのたて',     price: 160, rarity: 'rare',   shopTier: 2, reduce: 3, timeBonus: 5, desc: 'うけるダメージ −3 ／ せいげんじかん +5びょう' },
+  silver_shield:  { id: 'silver_shield',  slot: 'shield', name: 'ぎんのたて',     price: 170, rarity: 'rare',   shopTier: 3, reduce: 6, timeBonus: 4, desc: 'うけるダメージ −6 ／ せいげんじかん +4びょう' },
+  cloud_shield:   { id: 'cloud_shield',   slot: 'shield', name: 'くものたて',     price: 190, rarity: 'rare',   shopTier: 3, timeBonus: 15, desc: 'せいげんじかん +15びょう' },
+  dragon_shield:  { id: 'dragon_shield',  slot: 'shield', name: 'ドラゴンのたて', price: 230, rarity: 'super',  shopTier: 3, reduce: 8, desc: 'うけるダメージ −8' }
 };
 const WEAPON_IDS = Object.keys(EQUIP).filter(k => EQUIP[k].slot === 'weapon');
 const SHIELD_IDS = Object.keys(EQUIP).filter(k => EQUIP[k].slot === 'shield');
 const START_WEAPON = 'wood_stick', START_SHIELD = 'wood_shield';
 
-/* ---------- COMPANIONS：仲間とスペシャル ---------- */
-// hire: 雇う魔石 / cost: スペシャル発動の魔石 / kind と questions（継続問数）でスペシャルの中身が決まる
+/* ---------- COMPANIONS：仲間（必須・無料）の常時倍率とスペシャル ----------
+   passive.kind：defense＝防御力 / time＝制限時間 / attack＝攻撃力 / maxHp＝最大HP / stones＝魔石獲得 / chest＝宝箱の出現率
+   スペシャルは 1ステージ1回・コストなし（使うと仲間が「疲れる」。げんきの指輪かステージ開始で回復）
+     guard：ステージの間ずっと、受けるダメージを count 回まで無効（防御無視には効かない）
+     time ：今の敵との戦闘中、制限時間 timeMult 倍
+     mult ：今の敵との戦闘中、ダメージ mult 倍 ＋ 与えたダメージの drain 割を吸収してHP回復
+     bard ：今の敵との戦闘中、制限時間 timeMult 倍 ＆ ダメージ mult 倍
+     heal ：HP完全回復 ／ nuke：今の敵に現在HPの rate 割ダメージ（最低1・メタルの軽減は受けない） */
 const COMPANIONS = {
-  ninja:  { id: 'ninja',  name: 'ニンジャ',   hire: 50,  color: '#3a3f6a', color2: '#d11f3b', sp: { name: 'かげぶんしん', kind: 'time',  cost: 50,  sec: 30,  questions: 5, desc: 'せいげんじかん +30びょう（5もん）' } },
-  knight: { id: 'knight', name: 'ナイト',     hire: 60,  color: '#8aa0c8', color2: '#4a5f90', sp: { name: 'ガード',       kind: 'guard', cost: 50,  questions: 5, desc: 'うけるダメージ むこう（5もん）※ぼうぎょむしには きかない' } },
-  hunter: { id: 'hunter', name: 'ハンター',   hire: 70,  color: '#4f8a3a', color2: '#2a5a22', sp: { name: 'ねらいうち',   kind: 'mult',  cost: 50,  mult: 1.5, questions: 5, desc: 'あたえるダメージ 1.5ばい（5もん）' } },
-  priest: { id: 'priest', name: 'プリースト', hire: 80,  color: '#f4f0ff', color2: '#c8a8ff', sp: { name: 'いやしのいのり', kind: 'heal', cost: 70, desc: 'HPが ぜんかいふく（すぐに）' } },
-  bard:   { id: 'bard',   name: 'バード',     hire: 80,  color: '#e8a030', color2: '#9a5a1a', sp: { name: 'ちからのうた', kind: 'mult',  cost: 100, mult: 2, questions: 5, desc: 'あたえるダメージ 2ばい（5もん）' } },
-  mage:   { id: 'mage',   name: 'メイジ',     hire: 100, color: '#7a4ad0', color2: '#4a2a90', sp: { name: 'ビッグバン',   kind: 'nuke',  cost: 80,  rate: 0.8, desc: 'てきの いまのHPの 80%の ダメージ（すぐに）' } },
-  solo:   { id: 'solo',   name: 'なし',       hire: 0,   color: '#ffc83a', color2: '#c8801a', sp: { name: 'ゆうしゃのいきおい', kind: 'solo', cost: 50, questions: 5, xpMult: 1.5, chestBonus: 0.10, traderBonus: 0.10, desc: 'けいけんち 1.5ばい・たからばこ／トレジャーハンターが でやすい（5もん）' } }
+  knight: { id: 'knight', name: 'ナイト',     color: '#8aa0c8', color2: '#4a5f90', passive: { kind: 'defense', mult: 1.2, label: 'ぼうぎょ ×1.2' },
+            sp: { name: 'ガード', kind: 'guard', count: 3, short: 'ステージちゅう 3かい ダメージむこう',
+                  desc: 'ステージの あいだ ずっと、うけるダメージを 3かいまで むこうにする（ぼうぎょむしには きかない）' } },
+  ninja:  { id: 'ninja',  name: 'ニンジャ',   color: '#3a3f6a', color2: '#d11f3b', passive: { kind: 'time', mult: 1.2, label: 'せいげんじかん ×1.2' },
+            sp: { name: 'かげぶんしん', kind: 'time', timeMult: 2, short: 'この てきの あいだ じかん 2ばい',
+                  desc: 'いまの てきと たたかう あいだ、せいげんじかんが 2ばい' } },
+  hunter: { id: 'hunter', name: 'ハンター',   color: '#4f8a3a', color2: '#2a5a22', passive: { kind: 'attack', mult: 1.2, label: 'こうげき ×1.2' },
+            sp: { name: 'ねらいうち', kind: 'mult', mult: 1.5, drain: 0.3, short: 'この てきの あいだ 1.5ばい＋HPきゅうしゅう',
+                  desc: 'いまの てきと たたかう あいだ、ダメージ 1.5ばい。あたえた ダメージの 30%を HPにして かいふく' } },
+  mage:   { id: 'mage',   name: 'メイジ',     color: '#7a4ad0', color2: '#4a2a90', passive: { kind: 'stones', mult: 1.5, label: 'ませき ×1.5' },
+            sp: { name: 'ビッグバン', kind: 'nuke', rate: 0.8, short: 'てきの いまのHPの 80%ダメージ',
+                  desc: 'いまの てきに、いまの HPの 80%の ダメージ（さいてい1）' } },
+  priest: { id: 'priest', name: 'プリースト', color: '#f4f0ff', color2: '#c8a8ff', passive: { kind: 'maxHp', mult: 1.2, label: 'さいだいHP ×1.2' },
+            sp: { name: 'いやしのいのり', kind: 'heal', short: 'HPが ぜんかいふく',
+                  desc: 'HPが ぜんかいふく（すぐに）' } },
+  bard:   { id: 'bard',   name: 'バード',     color: '#e8a030', color2: '#9a5a1a', passive: { kind: 'chest', mult: 1.5, label: 'たからばこ ×1.5' },
+            sp: { name: 'ちからのうた', kind: 'bard', mult: 2, timeMult: 0.8, short: 'この てきの あいだ ダメージ2ばい・じかん0.8ばい',
+                  desc: 'いまの てきと たたかう あいだ、ダメージ 2ばい。そのかわり せいげんじかんは 0.8ばい' } }
 };
-const COMPANION_ORDER = ['ninja', 'knight', 'hunter', 'priest', 'bard', 'mage', 'solo'];
+const COMPANION_ORDER = ['knight', 'ninja', 'hunter', 'mage', 'priest', 'bard'];
 
 /* ---------- MONSTERS ----------
    book: 本の体力（ゲーム内HP = book × hpPerBook）。tier: weak/normal/strong（ボスは別枠）。
@@ -943,21 +1124,23 @@ const PROBLEM_BANDS = [
 ];
 
 /* ---------- STAGES：フロア数・登場敵・ボス ----------
-   enemies = 通常フロアの敵（登場順。弱い順にだんだん強く）。最後にboss。フロア数 = enemies.length + 1 */
-function stageDef(name, band, enemies, boss) { return { name, band, enemies, boss, floors: enemies.length + 1 }; }
+   enemies = 通常フロアの敵（登場順。弱い順にだんだん強く）。最後にboss。フロア数 = enemies.length + 1
+   ※ミミックはここに入れない（宝箱イベントのダイス目6でだけ出る）
+   theme = 戦闘背景（SVGで描く。bgSvg(theme) を参照） */
+function stageDef(name, band, enemies, boss, theme) { return { name, band, enemies, boss, theme, floors: enemies.length + 1 }; }
 const STAGES = [
-  stageDef('はじまりの もり',     0, ['almiraj', 'slime', 'almiraj', 'slime', 'red_slime', 'almiraj', 'slime', 'red_slime', 'almiraj'], 'big_almiraj'),
-  stageDef('ぷるぷるの ほらあな', 1, ['slime', 'almiraj', 'red_slime', 'poison_slime', 'slime', 'mimic', 'poison_slime', 'red_slime', 'mimic'], 'king_slime'),
-  stageDef('いしの めいろ',       2, ['almiraj', 'poison_slime', 'red_slime', 'mimic', 'slime', 'minotaur', 'poison_slime', 'mimic', 'minotaur', 'red_slime'], 'minotaur'),
-  stageDef('かぜの たにま',       3, ['red_slime', 'poison_slime', 'mimic', 'minotaur', 'griffin', 'poison_slime', 'minotaur', 'griffin', 'mimic', 'minotaur'], 'griffin'),
-  stageDef('つきあかりの もり',   4, ['poison_slime', 'mimic', 'minotaur', 'griffin', 'werewolf', 'minotaur', 'griffin', 'werewolf', 'mimic', 'griffin', 'werewolf'], 'werewolf'),
-  stageDef('まよいの とうげ',     5, ['mimic', 'minotaur', 'griffin', 'werewolf', 'vapula', 'minotaur', 'werewolf', 'vapula', 'griffin', 'werewolf', 'vapula'], 'vapula'),
-  stageDef('どくの さばく',       6, ['minotaur', 'griffin', 'werewolf', 'vapula', 'manticore', 'griffin', 'werewolf', 'manticore', 'vapula', 'manticore', 'werewolf', 'vapula'], 'manticore'),
-  stageDef('そらの ほこら',       7, ['griffin', 'werewolf', 'vapula', 'manticore', 'hippogriff', 'bigeye', 'werewolf', 'hippogriff', 'manticore', 'bigeye', 'vapula', 'hippogriff'], 'hippogriff'),
-  stageDef('へびの しんでん',     8, ['werewolf', 'vapula', 'manticore', 'hippogriff', 'lamia', 'bigeye', 'dark_griffin', 'lamia', 'hippogriff', 'cockatrice', 'bigeye', 'lamia', 'cockatrice'], 'lamia'),
-  stageDef('かみなりの うみ',     9, ['vapula', 'manticore', 'hippogriff', 'lamia', 'cockatrice', 'bigeye', 'squid', 'werelion', 'frost_manticore', 'lamia', 'squid', 'cockatrice', 'werelion'], 'werelion'),
-  stageDef('やみの ざんぞう',    10, ['manticore', 'hippogriff', 'lamia', 'cockatrice', 'bigeye', 'squid', 'dark_griffin', 'werelion', 'frost_manticore', 'ghost_squid', 'squid', 'bigeye', 'werelion', 'cockatrice'], 'chimera'),
-  stageDef('ドラゴンの すみか',   11, ['hippogriff', 'lamia', 'cockatrice', 'bigeye', 'squid', 'dark_griffin', 'werelion', 'frost_manticore', 'ghost_squid', 'chimera', 'bigeye', 'squid', 'werelion', 'chimera'], 'dragon')
+  stageDef('はじまりの もり',     0, ['almiraj', 'slime', 'almiraj', 'slime', 'red_slime', 'almiraj', 'slime', 'red_slime', 'almiraj'], 'big_almiraj', 'forest'),
+  stageDef('ぷるぷるの ほらあな', 1, ['slime', 'almiraj', 'red_slime', 'poison_slime', 'slime', 'big_almiraj', 'poison_slime', 'red_slime', 'big_almiraj'], 'king_slime', 'cave'),
+  stageDef('いしの めいろ',       2, ['almiraj', 'poison_slime', 'red_slime', 'big_almiraj', 'slime', 'minotaur', 'poison_slime', 'king_slime', 'minotaur', 'red_slime'], 'minotaur', 'maze'),
+  stageDef('かぜの たにま',       3, ['red_slime', 'poison_slime', 'big_almiraj', 'minotaur', 'griffin', 'poison_slime', 'minotaur', 'griffin', 'king_slime', 'minotaur'], 'griffin', 'snow'),
+  stageDef('つきあかりの もり',   4, ['poison_slime', 'king_slime', 'minotaur', 'griffin', 'werewolf', 'minotaur', 'griffin', 'werewolf', 'minotaur', 'griffin', 'werewolf'], 'werewolf', 'night'),
+  stageDef('まよいの とうげ',     5, ['big_almiraj', 'minotaur', 'griffin', 'werewolf', 'vapula', 'minotaur', 'werewolf', 'vapula', 'griffin', 'werewolf', 'vapula'], 'vapula', 'pass'),
+  stageDef('どくの さばく',       6, ['minotaur', 'griffin', 'werewolf', 'vapula', 'manticore', 'griffin', 'werewolf', 'manticore', 'vapula', 'manticore', 'werewolf', 'vapula'], 'manticore', 'desert'),
+  stageDef('そらの ほこら',       7, ['griffin', 'werewolf', 'vapula', 'manticore', 'hippogriff', 'bigeye', 'werewolf', 'hippogriff', 'manticore', 'bigeye', 'vapula', 'hippogriff'], 'hippogriff', 'sky'),
+  stageDef('へびの しんでん',     8, ['werewolf', 'vapula', 'manticore', 'hippogriff', 'lamia', 'bigeye', 'dark_griffin', 'lamia', 'hippogriff', 'cockatrice', 'bigeye', 'lamia', 'cockatrice'], 'lamia', 'temple'),
+  stageDef('かみなりの うみ',     9, ['vapula', 'manticore', 'hippogriff', 'lamia', 'cockatrice', 'bigeye', 'squid', 'werelion', 'frost_manticore', 'lamia', 'squid', 'cockatrice', 'werelion'], 'werelion', 'sea'),
+  stageDef('やみの ざんぞう',    10, ['manticore', 'hippogriff', 'lamia', 'cockatrice', 'bigeye', 'squid', 'dark_griffin', 'werelion', 'frost_manticore', 'ghost_squid', 'squid', 'bigeye', 'werelion', 'cockatrice'], 'chimera', 'castle'),
+  stageDef('ドラゴンの すみか',   11, ['hippogriff', 'lamia', 'cockatrice', 'bigeye', 'squid', 'dark_griffin', 'werelion', 'frost_manticore', 'ghost_squid', 'chimera', 'bigeye', 'squid', 'werelion', 'chimera'], 'dragon', 'volcano')
 ];
 const METAL_ID = 'metal_almiraj';
 
@@ -973,27 +1156,53 @@ function chance(p) { return rand01() < p; }
 function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
 
 /* =====================================================================
-   勇者・成長
+   勇者・成長・仲間の常時倍率
    ===================================================================== */
-function heroStatsAt(level) {
+// 仲間の常時倍率は「切り上げ」で整数化する（×1.2 が小さい数でも必ず効くように）。倍率1のときは何もしない（防御の小数を壊さない）
+function applyMult(v, m) { return m === 1 ? v : Math.ceil(v * m - BALANCE.roundEps); }
+function passiveMult(companionId, kind) {
+  const c = own(COMPANIONS, companionId) ? COMPANIONS[companionId] : null;
+  return c && c.passive && c.passive.kind === kind ? c.passive.mult : 1;
+}
+function heroStatsAt(level) {   // 仲間の倍率を含まない基礎値
   const h = BALANCE.hero, g = h.growth, n = Math.max(0, level - 1);
   return { maxHp: Math.floor(h.maxHp + g.maxHp * n), attack: Math.floor(h.attack + g.attack * n), defense: h.defense + g.defense * n };   // 防御は小数のまま（戦闘計算に使う）
 }
+// 仲間の常時倍率を適用した実効ステータス（HP・攻撃・防御）。画面にもこの数値を出す
+function effectiveStats(level, companionId) {
+  const b = heroStatsAt(level);
+  return { maxHp: applyMult(b.maxHp, passiveMult(companionId, 'maxHp')), attack: applyMult(b.attack, passiveMult(companionId, 'attack')),
+           defense: applyMult(b.defense, passiveMult(companionId, 'defense')) };
+}
 function displayDefense(v) { return Math.round(Number(v) || 0); }   // 防御の表示用（整数）
 function xpNeeded(level) { return BALANCE.xp.base + BALANCE.xp.step * Math.max(0, (level | 0) - 1); }
+// 自前プロパティかどうか（"constructor" など継承プロパティを有効なIDとして通さない）
+const own = (obj, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(obj, k);
+function equipOf(id) { return own(EQUIP, id) ? EQUIP[id] : null; }
+function defOf(kind, id) { return kind === 'ring' ? (own(ITEMS, id) ? ITEMS[id] : undefined) : (own(EQUIP, id) ? EQUIP[id] : undefined); }
+// 画面表示用：こうげき＝（仲間倍率後の攻撃＋武器の加算）×武器の倍率（速さ倍率1.0のときの値）／ ぼうぎょ＝（仲間倍率後の防御＋盾の軽減）
+function shownAttack(hero) { hero = hero || state.hero; const w = equipOf(hero.weapon) || {}; return Math.round((hero.attack + (w.dmgFlat || 0)) * (w.dmgRate || 1)); }
+function shownDefense(hero) { hero = hero || state.hero; const s = equipOf(hero.shield) || {}; return displayDefense(hero.defense) + (s.reduce || 0); }
 
 function createHero(companionId) {
-  const s = heroStatsAt(1);
+  const cid = own(COMPANIONS, companionId) ? companionId : BALANCE.defaultCompanion;
+  const s = effectiveStats(1, cid);
   return {
     level: 1, xp: 0, hp: s.maxHp, maxHp: s.maxHp, attack: s.attack, defense: s.defense,
     stones: BALANCE.startStones, weapon: START_WEAPON, shield: START_SHIELD, ring: null, herbs: 0,
-    companion: COMPANIONS[companionId] ? companionId : 'solo', buffs: []
+    companion: cid, buffs: []
   };
+}
+// レベル・仲間から HP・攻撃・防御を作り直す（仲間変更・読み込み時）
+function applyCompanionStats(hero) {
+  const s = effectiveStats(hero.level, hero.companion);
+  hero.maxHp = s.maxHp; hero.attack = s.attack; hero.defense = s.defense;
+  hero.hp = Math.min(Math.max(hero.hp, 0), hero.maxHp);
 }
 function levelUpHero(hero) {
   const before = { maxHp: hero.maxHp, attack: hero.attack, defense: hero.defense };
   hero.level += 1;
-  const s = heroStatsAt(hero.level);
+  const s = effectiveStats(hero.level, hero.companion);
   hero.maxHp = s.maxHp; hero.attack = s.attack; hero.defense = s.defense;
   const hpGain = hero.maxHp - before.maxHp;
   const heal = hpGain + Math.round(hero.maxHp * BALANCE.levelUpHealRate);
@@ -1015,26 +1224,149 @@ function gainXp(amount, hero) {
   if (hero.level >= BALANCE.hero.levelCap) hero.xp = 0;
   return { gained: n, levelUps, level: hero.level };
 }
+// 魔石の獲得（メイジ同行で×1.5・切り上げ）。戻り値は実際に増えた量
+function gainStones(amount, hero) {
+  hero = hero || state.hero;
+  const v = applyMult(Math.max(0, Math.round(Number(amount) || 0)), passiveMult(hero.companion, 'stones'));
+  hero.stones += v;
+  return v;
+}
 
 /* =====================================================================
    ステート（参照は常に同じオブジェクト。中身だけ入れ替える）
+   hero（レベル・経験値・装備・魔石・薬草・指輪・仲間）と progress は継続・セーブ対象。
+   run（スペシャル使用済み・ガード残り・ポーズ残り）はステージごとにリセットされる。
    ===================================================================== */
 const state = {};
 function freshStats() { return { correct: 0, wrong: 0, timeout: 0, total: 0, defeated: 0, chests: 0, maxLevel: 1 }; }
-function resetState(keepProgress) {
-  const progress = keepProgress && state.progress ? state.progress : { unlocked: 1, cleared: [] };
+function freshRun() { return { tired: false, guards: 0, pauses: BALANCE.pause.perStage }; }
+function resetState(keepHero) {
+  const progress = keepHero && state.progress ? state.progress : { cleared: [], shopDue: [], shopSession: null };   // shopDue：クリア済みでまだ買い物をしていないステージ番号の配列（複数保持）／ shopSession：いま開いている店の保存済みセッション（なければ null）
+  const hero = keepHero && state.hero ? state.hero : createHero(BALANCE.defaultCompanion);
+  const active = keepHero ? !!state.active : false;
   Object.keys(state).forEach(k => delete state[k]);
   Object.assign(state, {
-    phase: 'title',          // title / stageSelect / companion / battle / chest / shop / equip / stageClear / gameOver
+    phase: 'title',          // title / stageSelect / battle / chest / shop / equip / stageClear / gameOver
     stageIndex: null, floorIndex: 0, floorCount: 0,
-    hero: createHero('solo'), enemy: null, problem: null, input: '',
-    timeLeft: 0, timeLimit: 0, slowNext: false, locked: false,
+    hero, enemy: null, problem: null, input: '',
+    timeLeft: 0, timeLimit: 0, slowNext: false, curSlow: false, locked: false, paused: false,
     chest: null, shop: null, pending: null, queue: [], resume: null, mimicFight: false,
     bossDefeated: false,     // ボス撃破でステージクリア確定（その後のミミック戦で倒れてもクリア）
-    stats: freshStats(), progress
+    run: freshRun(), stats: freshStats(), progress, active
   });
 }
 resetState(false);
+
+/* =====================================================================
+   セーブ（localStorage・自動）
+   保存対象：レベル・経験値・魔石・武器・盾・薬草・指輪・仲間・クリア済みステージ（記録用）
+   保存タイミング：autoSave() を状態が変わるたびに呼ぶ（戦闘後・スペシャル・薬草・指輪・宝箱・装備変更・買い物・仲間変更・クリア・ゲームオーバー…）
+   ===================================================================== */
+function getStore() {
+  try { return (typeof localStorage !== 'undefined' && localStorage) ? localStorage : null; } catch (e) { return null; }
+}
+function serializeSave() {
+  const h = state.hero;
+  return { v: BALANCE.save.version, level: h.level, xp: h.xp, stones: h.stones, weapon: h.weapon, shield: h.shield,
+    herbs: h.herbs, ring: h.ring || null, companion: h.companion, cleared: state.progress.cleared.slice(),
+    shopDue: state.progress.shopDue.slice(), shopSession: state.progress.shopSession ? JSON.parse(JSON.stringify(state.progress.shopSession)) : null };
+}
+const isInt = v => typeof v === 'number' && Number.isInteger(v);
+// セーブの成否（画面の警告用）。保存を試みて失敗したら failed=true、成功したら false に戻る。state には入れない（リセットで消えないように）
+const saveStatus = { failed: false };
+function saveFailed() { return saveStatus.failed; }
+// 壊れたデータなら null。正常なら正規化したオブジェクト
+function validateSave(o) {
+  if (!o || typeof o !== 'object' || Array.isArray(o) || o.v !== BALANCE.save.version) return null;
+  if (!isInt(o.level) || o.level < 1 || o.level > BALANCE.hero.levelCap) return null;
+  if (!isInt(o.xp) || o.xp < 0 || (o.level < BALANCE.hero.levelCap && o.xp >= xpNeeded(o.level))) return null;
+  if (!isInt(o.stones) || o.stones < 0 || o.stones > 99999999) return null;
+  // ID は必ず自前プロパティで確認する（"constructor" / "__proto__" などの継承プロパティを通さない）
+  if (!own(EQUIP, o.weapon) || EQUIP[o.weapon].slot !== 'weapon' || !own(EQUIP, o.shield) || EQUIP[o.shield].slot !== 'shield') return null;
+  if (!isInt(o.herbs) || o.herbs < 0 || o.herbs > BALANCE.herbMax) return null;
+  if (o.ring !== null && (typeof o.ring !== 'string' || RING_IDS.indexOf(o.ring) < 0 || !own(ITEMS, o.ring) || ITEMS[o.ring].type !== 'ring')) return null;
+  if (!own(COMPANIONS, o.companion)) return null;
+  if (!Array.isArray(o.cleared) || o.cleared.some(n => !isInt(n) || n < 0 || n >= STAGES.length)) return null;
+  const cleared = o.cleared.filter((n, i, a) => a.indexOf(n) === i).sort((a, b) => a - b);
+  // shopDue（買い物がまだのクリア済みステージ番号の配列）。古いセーブ：無い → []／数値1つ → [数値]。
+  // 変換できない項目・クリア記録にないステージは、その項目だけ捨てる（セーブ全体は活かす）
+  const shopDue = [];
+  if (o.shopDue !== undefined && o.shopDue !== null) {
+    (Array.isArray(o.shopDue) ? o.shopDue : [o.shopDue]).forEach(n => {
+      if (isInt(n) && n >= 0 && n < STAGES.length && cleared.indexOf(n) >= 0 && shopDue.indexOf(n) < 0) shopDue.push(n);
+    });
+    shopDue.sort((a, b) => a - b);
+  }
+  const shopSession = validateShopSession(o.shopSession, shopDue);   // 不正ならセッションだけ捨てる（null）
+  return { level: o.level, xp: o.xp, stones: o.stones, weapon: o.weapon, shield: o.shield, herbs: o.herbs, ring: o.ring, companion: o.companion, cleared, shopDue, shopSession };
+}
+// 店のセッション（対象ステージ・品揃え・購入済み・薬草の購入数）の検証。正常なら正規化したコピー、不正なら null
+function validateShopSession(s, shopDue) {
+  if (!s || typeof s !== 'object' || Array.isArray(s)) return null;
+  if (!isInt(s.stage) || shopDue.indexOf(s.stage) < 0) return null;
+  if (!Array.isArray(s.offers) || s.offers.length > BALANCE.trader.offers) return null;
+  const seen = {}, offers = [];
+  for (const x of s.offers) {
+    if (!x || typeof x !== 'object' || (x.kind !== 'weapon' && x.kind !== 'shield' && x.kind !== 'ring') || typeof x.id !== 'string') return null;
+    const d = defOf(x.kind, x.id);
+    if (!d || (x.kind === 'ring' ? d.type !== 'ring' : d.slot !== x.kind)) return null;
+    if (!isInt(x.price) || x.price !== d.price || typeof x.sold !== 'boolean' || seen[x.kind + ':' + x.id]) return null;
+    seen[x.kind + ':' + x.id] = true;
+    offers.push({ kind: x.kind, id: x.id, price: x.price, rarity: d.rarity || 'normal', sold: x.sold });
+  }
+  const soldN = offers.filter(x => x.sold).length;
+  if (soldN > 1 || typeof s.boughtMain !== 'boolean') return null;
+  if (!isInt(s.herbsBought) || s.herbsBought < 0 || s.herbsBought > BALANCE.trader.herbPerVisit) return null;
+  if (!isInt(s.herbPrice) || s.herbPrice < 0 || !isInt(s.tier) || s.tier < 1) return null;
+  return { stage: s.stage, offers, herbPrice: s.herbPrice, boughtMain: s.boughtMain || soldN > 0, herbsBought: s.herbsBought, tier: s.tier };
+}
+function readSave() {
+  const s = getStore(); if (!s) return null;
+  try { const raw = s.getItem(BALANCE.save.key); return raw == null ? null : validateSave(JSON.parse(raw)); } catch (e) { return null; }
+}
+function hasSave() { return readSave() !== null; }
+function saveGame() {
+  const s = getStore(); if (!s) { saveStatus.failed = true; return false; }
+  try { s.setItem(BALANCE.save.key, JSON.stringify(serializeSave())); saveStatus.failed = false; return true; } catch (e) { saveStatus.failed = true; return false; }
+}
+function autoSave() { return state.active ? saveGame() : false; }
+// 起動時の確認：保存先が使えない（無効・書き込み拒否）なら、最初のタイトル画面から警告を出せるよう失敗扱いにしておく（成功しても failed は変えない）
+function probeStore() {
+  const s = getStore(); if (!s) { saveStatus.failed = true; return false; }
+  const k = BALANCE.save.key + '_probe';
+  try { s.setItem(k, '1'); s.removeItem(k); return true; } catch (e) { saveStatus.failed = true; return false; }
+}
+function deleteSave() { const s = getStore(); if (s) { try { s.removeItem(BALANCE.save.key); } catch (e) {} } }
+// セーブから再開（壊れていたら ok:false → 呼び出し側は「さいしょから」へ）
+function loadGame() {
+  const d = readSave();
+  if (!d) return { ok: false, reason: safeGet() == null ? 'none' : 'corrupt' };
+  resetState(false);
+  const h = createHero(d.companion);
+  Object.assign(h, { level: d.level, xp: d.xp, stones: d.stones, weapon: d.weapon, shield: d.shield, herbs: d.herbs, ring: d.ring });
+  applyCompanionStats(h); h.hp = h.maxHp;
+  state.hero = h; state.progress = { cleared: d.cleared, shopDue: d.shopDue.slice(), shopSession: d.shopSession }; state.active = true;
+  return { ok: true, level: h.level, companion: h.companion };
+}
+function safeGet() { try { return getStore().getItem(BALANCE.save.key); } catch (e) { return null; } }
+// 新規開始（Lv1・魔石100・木の棒・木の盾・薬草0）。仲間は必ず選ぶ
+function newGame(companionId) {
+  if (!own(COMPANIONS, companionId)) return { ok: false, reason: 'companion' };
+  resetState(false);
+  state.hero = createHero(companionId); state.active = true;
+  saveGame();
+  return { ok: true, companion: companionId };
+}
+// 仲間の変更（タイトル／ステージ選択でのみ。魔石は使わない）
+function setCompanion(companionId) {
+  if (!own(COMPANIONS, companionId)) return { ok: false, reason: 'companion' };
+  if (state.phase !== 'title' && state.phase !== 'stageSelect') return { ok: false, reason: 'phase' };
+  const h = state.hero;
+  h.companion = companionId; applyCompanionStats(h);
+  state.run = freshRun();
+  autoSave();
+  return { ok: true, companion: companionId };
+}
 
 /* =====================================================================
    問題（足し算のみ）
@@ -1089,32 +1421,44 @@ function generateProblem(bandIdx, prevKey) {
 /* =====================================================================
    戦闘の計算式
    ===================================================================== */
-function equipOf(id) { return EQUIP[id] || null; }
 function heroBuffs(hero, kind) { return (hero || state.hero).buffs.filter(b => b.kind === kind); }
 function hasBuff(kind, hero) { return heroBuffs(hero, kind).length > 0; }
 
 // 制限時間（秒）。順序に依存しない一意の式：
-//   max(5, round((基準時間 + 武器・盾の常時延長) × 短縮倍率)) + 時間系バフ（スペシャル・指輪）の延長秒数
+//   ① 基準時間 + 武器・盾の常時延長 → ② ニンジャ同行の常時倍率（切り上げ）→ ③ スペシャルの倍率（ニンジャ2倍・バード0.8倍）
+//   → ④ 敵スペシャル（じかんをちぢめる）の短縮 → ⑤ 四捨五入（最低5秒）→ ⑥ 時間の指輪の延長秒数
 // メタルは問題の帯だけ上がり、時間の基準はステージ本来の帯 × metal.timeMult（通常より延ばさない）。
-// slow = true で敵スペシャル（じかんをちぢめる）の短縮倍率を掛ける。敵オブジェクトを渡せる
+// 基準時間に武器・盾の常時延長 → 仲間の常時倍率（切り上げ）を掛けた値（バフ・敵スペシャル前）
+function passiveTime(base, hero) {
+  let t = base;
+  const w = equipOf(hero.weapon), s = equipOf(hero.shield);
+  if (w && w.timeBonus) t += w.timeBonus;
+  if (s && s.timeBonus) t += s.timeBonus;
+  return applyMult(t, passiveMult(hero.companion, 'time'));
+}
+// ステージ選択画面用：そのステージの通常の敵の制限時間（仲間の倍率・武器・盾の延長を反映した、実際の戦闘と同じ値）
+function stageTimeLimit(stageIndex, hero) {
+  hero = hero || state.hero;
+  const st = STAGES[stageIndex]; if (!st) return 0;
+  return Math.max(5, Math.round(passiveTime(PROBLEM_BANDS[st.band].time, hero)));
+}
 function getTimeLimit(enemy, hero, slow) {
   const e = (enemy && typeof enemy === 'object') ? enemy : state.enemy;
   hero = hero || state.hero;
   let t = PROBLEM_BANDS[bandIndexFor(e, true)].time;
   if (e && e.metal) t = Math.round(t * BALANCE.metal.timeMult);
-  const w = equipOf(hero.weapon), s = equipOf(hero.shield);
-  if (w && w.timeBonus) t += w.timeBonus;
-  if (s && s.timeBonus) t += s.timeBonus;
+  t = passiveTime(t, hero);
+  hero.buffs.forEach(b => { if (b.timeMult) t *= b.timeMult; });
   if (slow) t *= BALANCE.slowFactor;
   t = Math.max(5, Math.round(t));
-  heroBuffs(hero, 'time').forEach(b => { t += b.sec || 0; });
+  hero.buffs.forEach(b => { if (b.sec) t += b.sec; });
   return t;
 }
 function calcSpeedMult(timeLeft, timeLimit) {
   const r = clamp(timeLimit > 0 ? timeLeft / timeLimit : 0, 0, 1);
   return BALANCE.speed.min + (BALANCE.speed.max - BALANCE.speed.min) * r;
 }
-// 勇者が与えるダメージ（メタル等の敵側軽減の前）。武器・バフ込み
+// 勇者が与えるダメージ（メタル等の敵側軽減の前）。仲間倍率後の攻撃＋武器・バフ込み
 function calcHeroDamage(timeLeft, timeLimit, hero) {
   hero = hero || state.hero;
   const w = equipOf(hero.weapon) || {};
@@ -1126,14 +1470,16 @@ function applyEnemyReduction(dmg, enemy) {
   const m = enemy && enemy.damageTakenMult != null ? enemy.damageTakenMult : 1;
   return Math.max(1, Math.round(dmg * m));
 }
-// 勇者が受けるダメージ。opts: { mult（技倍率）, pierce（防御無視：防御・盾・ガード・まもりの指輪すべて無効） }
+// 勇者が受けるダメージ。opts: { mult（技倍率）, pierce（防御無視：防御・盾・ガード・ナイトの無効・まもりの指輪すべて無効） }
+// ※ナイトのスペシャル（無効回数）の消費は enemyAttacks が行う（ここは計算だけ）
 function calcDamageTaken(enemyAttack, hero, opts) {
   hero = hero || state.hero; opts = opts || {};
   const atk = Math.round((Number(enemyAttack) || 0) * (opts.mult || 1));
   if (opts.pierce) return Math.max(1, atk);
   if (hasBuff('guard', hero)) return 0;
+  if (state.run && state.run.guards > 0) return 0;
   const sh = equipOf(hero.shield) || {};
-  return Math.max(1, Math.round(atk - hero.defense - (sh.reduce || 0)));
+  return Math.max(1, atk - displayDefense(hero.defense) - (sh.reduce || 0));   // 防御は表示と同じ四捨五入した整数で引く（表示値＝実際の軽減量）
 }
 
 /* =====================================================================
@@ -1176,28 +1522,27 @@ function spawnFloorEnemy(i) {
 /* =====================================================================
    ステージ進行
    ===================================================================== */
+// ステージ開始：HP全回復・バフ解除・スペシャル/ガード/ポーズを初期化（仲間は元気に戻る）。レベル・装備・魔石はそのまま
+// companionId を渡したときは仲間を切り替えてから始める（テスト・簡易用。通常はタイトルで選ぶ）
 function startStage(stageIndex, companionId) {
   const si = Number(stageIndex);
   if (!Number.isInteger(si) || si < 0 || si >= STAGES.length) return { ok: false, reason: 'stage' };
-  const cid = (companionId == null || companionId === 'none') ? 'solo' : companionId;
-  const c = COMPANIONS[cid];
-  if (!c) return { ok: false, reason: 'companion' };
-  if (BALANCE.startStones < c.hire) return { ok: false, reason: 'stones' };
+  if (companionId != null && !own(COMPANIONS, companionId)) return { ok: false, reason: 'companion' };
   resetState(true);
+  state.active = true;
+  const hero = state.hero;
+  if (companionId != null && companionId !== hero.companion) { hero.companion = companionId; }
+  applyCompanionStats(hero);
+  hero.hp = hero.maxHp; hero.buffs = [];
   state.stageIndex = si; state.floorCount = STAGES[si].floors;
-  state.hero = createHero(cid);
-  state.hero.stones -= c.hire;
   enterFloor(0);
-  return { ok: true, stageIndex: si, companion: cid, stones: state.hero.stones, floorCount: state.floorCount, phase: state.phase };
+  autoSave();
+  return { ok: true, stageIndex: si, companion: hero.companion, stones: hero.stones, floorCount: state.floorCount, phase: state.phase };
 }
 function enterFloor(i) {
   state.floorIndex = i; state.mimicFight = false; state.chest = null; state.shop = null;
+  clearEnemyBuffs();
   state.enemy = spawnFloorEnemy(i);
-  const tr = BALANCE.trader;
-  if (i + 1 >= tr.fromFloor) {
-    const solo = hasBuff('solo') ? COMPANIONS.solo.sp.traderBonus : 0;
-    if (chance(tr.chance + solo)) { enterShop(); return; }
-  }
   beginBattle();
 }
 function beginBattle() { state.phase = 'battle'; startQuestion(); }
@@ -1205,7 +1550,8 @@ function startQuestion() {
   const hero = state.hero;
   state.problem = generateProblem(bandIndexFor(state.enemy));
   state.input = '';
-  const limit = getTimeLimit(state.enemy, hero, state.slowNext);
+  state.curSlow = state.slowNext;            // 今の問題が「じかんちぢみ」を受けているか（途中で制限時間を再計算するときに使う）
+  const limit = getTimeLimit(state.enemy, hero, state.curSlow);
   state.slowNext = false;
   state.timeLimit = limit; state.timeLeft = limit;
 }
@@ -1213,23 +1559,78 @@ function proceed() {
   state.chest = null; state.mimicFight = false;
   if (state.floorIndex >= state.floorCount - 1) clearStage(); else enterFloor(state.floorIndex + 1);
 }
-function clearStage() {
-  state.phase = 'stageClear'; state.problem = null; state.input = '';
+// クリア記録を確定してセーブする。ボスを倒した時点（宝箱を開く前）に呼ぶ。dueShop=true のときは「トレジャーハンターにまだ会っていない」印（progress.shopDue）も付ける。
+// 何度呼んでも重複しない。宝箱・ミミック戦の途中で中断・再読み込みしても、クリア記録とトレジャーハンターへの導線は残る
+function recordClear(stageIndex, dueShop) {
   const p = state.progress;
-  if (p.cleared.indexOf(state.stageIndex) < 0) p.cleared.push(state.stageIndex);
-  p.unlocked = Math.max(p.unlocked, Math.min(STAGES.length, state.stageIndex + 2));
+  if (!Number.isInteger(stageIndex) || stageIndex < 0 || stageIndex >= STAGES.length) return;
+  if (p.cleared.indexOf(stageIndex) < 0) { p.cleared.push(stageIndex); p.cleared.sort((a, b) => a - b); }
+  // 新しいクリア（dueShop=true）は新しい買い物機会：そのステージの未消化の店セッションを破棄する（購入済みの所持品・装備は取り消さない）。再読み込み復元は再クリアを挟まないときだけ
+  if (dueShop && p.shopSession && p.shopSession.stage === stageIndex) p.shopSession = null;
+  if (dueShop && BALANCE.trader.afterClearChance > 0 && p.shopDue.indexOf(stageIndex) < 0) { p.shopDue.push(stageIndex); p.shopDue.sort((a, b) => a - b); }   // 別ステージの未訪問分は消さない（重複なし）
+  autoSave();
+}
+function clearStage() {
+  state.phase = 'stageClear'; state.problem = null; state.input = ''; state.paused = false;
+  recordClear(state.stageIndex, false);       // ボス撃破時に記録済み（念のため再確認。shopDue は触らない）
+}
+// クリア画面から先へ：トレジャーハンターに会う（afterClearChance）→ 買い物 → ステージ選択
+function afterClear() {
+  if (state.phase !== 'stageClear') return { ok: false, reason: 'phase' };
+  if (chance(BALANCE.trader.afterClearChance)) { enterShop(); return { ok: true, phase: state.phase }; }
+  clearShopDue(state.stageIndex);             // 今回は登場しない（確率が1未満のとき）→ このステージの導線を消す
+  toStageSelect(); return { ok: true, phase: state.phase };
+}
+// このステージの「買い物がまだ」印と、そのステージ用の店のセッションを消す（ほかのステージの分は残す）。保存は呼び出し側
+function clearShopDue(stageIndex) {
+  const p = state.progress, i = p.shopDue.indexOf(stageIndex);
+  if (i >= 0) p.shopDue.splice(i, 1);
+  if (p.shopSession && p.shopSession.stage === stageIndex) p.shopSession = null;
+}
+// ステージ選択から、クリア済みなのに まだ買い物をしていないトレジャーハンターに会いに行く（宝箱の途中で中断した・再読み込みした・別ステージを先にクリアしたときの導線）
+// stageIndex を省略すると、買い物がまだの最初のステージ
+function visitTrader(stageIndex) {
+  if (state.phase !== 'stageSelect') return { ok: false, reason: 'phase' };
+  const p = state.progress, list = p.shopDue.filter(n => p.cleared.indexOf(n) >= 0);
+  const due = stageIndex === undefined ? list[0] : stageIndex;
+  if (!Number.isInteger(due) || list.indexOf(due) < 0) return { ok: false, reason: 'none' };
+  state.stageIndex = due;                     // 品揃えのティアはそのステージで決まる
+  enterShop();
+  return { ok: true, stageIndex: due, phase: state.phase };
 }
 function toStageSelect() {
-  state.phase = 'stageSelect'; state.problem = null; state.input = ''; state.enemy = null;
-  return { ok: true, unlocked: state.progress.unlocked };
+  state.phase = 'stageSelect'; state.problem = null; state.input = ''; state.enemy = null; state.paused = false;
+  state.shop = null; state.chest = null; state.pending = null; state.queue = [];
+  autoSave();
+  return { ok: true, cleared: state.progress.cleared.slice() };
 }
-function gameOver() { state.phase = 'gameOver'; state.problem = null; state.input = ''; }
+function toTitle() {
+  state.phase = 'title'; state.problem = null; state.input = ''; state.enemy = null; state.paused = false;
+  state.shop = null; state.chest = null; state.pending = null; state.queue = [];
+  autoSave();
+  return { ok: true };
+}
+function gameOver() { state.phase = 'gameOver'; state.problem = null; state.input = ''; state.paused = false; autoSave(); }   // 経験値・魔石・アイテムは保持したまま
+
+/* ---------- 一時停止（1ステージ3回まで） ---------- */
+function pauseGame() {
+  if (state.phase !== 'battle' || !state.problem) return { ok: false, reason: 'phase' };
+  if (state.paused) return { ok: false, reason: 'paused' };
+  if (state.run.pauses <= 0) return { ok: false, reason: 'none' };
+  state.run.pauses -= 1; state.paused = true;
+  return { ok: true, left: state.run.pauses };
+}
+function resumeGame() {
+  if (!state.paused) return { ok: false, reason: 'notPaused' };
+  state.paused = false;
+  return { ok: true, left: state.run.pauses };
+}
 
 /* =====================================================================
    入力
    ===================================================================== */
 function inputDigit(d) {
-  if (state.phase !== 'battle' || !state.problem) return { ok: false, reason: 'phase' };
+  if (state.phase !== 'battle' || !state.problem || state.paused) return { ok: false, reason: 'phase' };
   const ch = String(d);
   if (!/^[0-9]$/.test(ch)) return { ok: false, reason: 'digit' };
   if (state.input.length >= BALANCE.inputMax) return { ok: false, reason: 'full', input: state.input };
@@ -1248,13 +1649,13 @@ function parseAnswer(v) {
   return /^\d+$/.test(s) ? Number(s) : NaN;
 }
 function submitAnswer(v) {
-  if (state.phase !== 'battle' || !state.enemy || !state.problem) return { ok: false, reason: 'phase' };
+  if (state.phase !== 'battle' || !state.enemy || !state.problem || state.paused) return { ok: false, reason: 'phase' };
   const n = parseAnswer(v === undefined ? state.input : v);
   if (isNaN(n)) return { ok: false, reason: 'empty' };
   return resolveQuestion(n === state.problem.answer ? 'correct' : 'wrong');
 }
 function tick(dt) {
-  if (state.phase !== 'battle' || state.locked || !state.problem) return null;
+  if (state.phase !== 'battle' || state.locked || state.paused || !state.problem) return null;
   dt = (isFinite(dt) && dt > 0) ? dt : 0;
   state.timeLeft -= dt;
   if (state.timeLeft <= 0) { state.timeLeft = 0; return resolveQuestion('timeout'); }
@@ -1269,7 +1670,7 @@ function newEvent(kind) {
     timeLeft: state.timeLeft, timeLimit: state.timeLimit,
     enemyId: enemy.id, enemyName: enemy.name,
     heroHpBefore: hero.hp, heroHpAfter: hero.hp, enemyHpBefore: enemy.hp, enemyHpAfter: enemy.hp,
-    damage: 0, extraDamage: 0, lightning: false, multiplier: 1,
+    damage: 0, extraDamage: 0, lightning: false, multiplier: 1, drained: 0,
     enemyAttack: null, defeated: false, heroDown: false, revived: false,
     xp: 0, stones: 0, levelUps: [], chest: false, expired: [], phaseAfter: null
   };
@@ -1288,33 +1689,41 @@ function resolveQuestion(kind) {
     ev.multiplier = base;
     const total = applyEnemyReduction(base + extra, enemy);
     ev.damage = applyEnemyReduction(base, enemy); ev.extraDamage = total - ev.damage;
+    const dealt = Math.min(enemy.hp, total);
     enemy.hp = Math.max(0, enemy.hp - total);
     ev.enemyHpAfter = enemy.hp;
+    // ハンターのスペシャル：与えたダメージの一部を吸収してHP回復（最大HPを超えない）
+    const drain = hero.buffs.reduce((s, b) => s + (b.drain || 0), 0);
+    if (drain > 0) {
+      const before = hero.hp;
+      hero.hp = Math.min(hero.maxHp, hero.hp + Math.round(dealt * drain));
+      ev.drained = hero.hp - before; ev.heroHpAfter = hero.hp;
+    }
     if (enemy.hp <= 0) defeatEnemy(ev);
   } else {
     if (kind === 'timeout') state.stats.timeout += 1; else state.stats.wrong += 1;
     enemyAttacks(ev);
   }
-  // 勇者ソロのバフ（経験値・宝箱・店）は撃破に紐づく判定（次フロアのトレジャーハンター判定まで）に効かせるため、
-  // 撃破時はソロだけ continueAfterDefeat の後に減算する（他のバフは次の問題の制限時間に影響するので先に減算）
   if (ev.defeated) {
-    ev.expired = tickBuffs(b => b.kind !== 'solo');
+    ev.expired = tickBuffs();
     continueAfterDefeat(ev);
-    ev.expired = ev.expired.concat(tickBuffs(b => b.kind === 'solo'));
   } else {
     ev.expired = tickBuffs();
     if (state.phase === 'battle') startQuestion();
   }
   ev.phaseAfter = state.phase;
+  autoSave();
   return ev;
 }
 
+// 問題数で切れるバフ（指輪など）を1つ進める。「今の敵の間」バフ（scope:'enemy'）は問題数では切れない
 function tickBuffs(pred) {
   const expired = [];
-  state.hero.buffs.forEach(b => { if (pred && !pred(b)) return; b.remaining -= 1; if (b.remaining <= 0) expired.push(b.id); });
-  state.hero.buffs = state.hero.buffs.filter(b => b.remaining > 0);
+  state.hero.buffs.forEach(b => { if (b.scope === 'enemy' || (pred && !pred(b))) return; b.remaining -= 1; if (b.remaining <= 0) expired.push(b.id); });
+  state.hero.buffs = state.hero.buffs.filter(b => b.scope === 'enemy' || b.remaining > 0);
   return expired;
 }
+function clearEnemyBuffs() { state.hero.buffs = state.hero.buffs.filter(b => b.scope !== 'enemy'); }
 
 // 敵の攻撃（不正解・時間切れ）。敵のスペシャルは攻撃3回ごと
 function enemyAttacks(ev) {
@@ -1323,8 +1732,11 @@ function enemyAttacks(ev) {
   const special = enemy.attackCount % BALANCE.enemySpecialEvery === 0;
   const sp = enemy.special || {};
   const pierce = special && !!sp.pierce;
+  const viaBuff = !pierce && hasBuff('guard', hero);                         // まもりの指輪
+  const viaKnight = !pierce && !viaBuff && state.run.guards > 0;            // ナイトのスペシャル（無効回数）
   const dmg = calcDamageTaken(enemy.attack, hero, { mult: special ? (sp.mult || 1) : 1, pierce });
-  const atk = { special, name: special ? sp.name : 'こうげき', damage: dmg, pierce, blocked: dmg === 0, drain: 0, slow: false };
+  if (viaKnight && dmg === 0) state.run.guards -= 1;
+  const atk = { special, name: special ? sp.name : 'こうげき', damage: dmg, pierce, blocked: dmg === 0, knightGuard: viaKnight && dmg === 0, guardsLeft: state.run.guards, drain: 0, slow: false };
   ev.enemyAttack = atk;
   if (special && dmg > 0) {
     if (sp.drain) { const heal = Math.round(dmg * BALANCE.drainRate); const before = enemy.hp; enemy.hp = Math.min(enemy.maxHp, enemy.hp + heal); atk.drain = enemy.hp - before; ev.enemyHpAfter = enemy.hp; }
@@ -1352,36 +1764,44 @@ function damageHero(dmg, ev) {
   if (ev) ev.heroHpAfter = hero.hp;
 }
 
-// 敵を倒しきったとき：経験値・魔石 → 宝箱判定（ここまで撃破時のバフで計算）
+// 宝箱の出現確率（敵を倒すたびに判定）：ステージのフロア数から計算 × バード同行の倍率
+function chestBaseChance(floors) {
+  const n = Number(floors);
+  if (!(n >= 1)) return BALANCE.chest.fallbackBase;
+  return 1 - Math.pow(1 - BALANCE.chest.perStageProb, 1 / n);
+}
+function chestChance(hero, floors) {
+  hero = hero || state.hero;
+  return chestBaseChance(floors == null ? state.floorCount : floors) * passiveMult(hero.companion, 'chest');
+}
+
+// 敵を倒しきったとき：経験値・魔石 → 宝箱判定。「今の敵の間」バフはここで終わる
 function defeatEnemy(ev) {
   const hero = state.hero, enemy = state.enemy;
   ev.defeated = true; state.stats.defeated += 1;
-  if (enemy.isBoss && !state.mimicFight) state.bossDefeated = true;
-  let xp = enemy.xp;
-  if (hasBuff('solo', hero)) xp = Math.round(xp * COMPANIONS.solo.sp.xpMult);
-  ev.xp = xp; ev.stones = enemy.stones;
-  hero.stones += enemy.stones;
-  const g = gainXp(xp, hero);
+  if (enemy.isBoss && !state.mimicFight) { state.bossDefeated = true; recordClear(state.stageIndex, true); }   // クリア記録はボスを倒した時点で確定（宝箱より前）
+  ev.xp = enemy.xp;
+  ev.stones = gainStones(enemy.stones, hero);
+  const g = gainXp(ev.xp, hero);
   ev.levelUps = g.levelUps; state.stats.maxLevel = Math.max(state.stats.maxLevel, hero.level);
   ev.heroHpAfter = hero.hp;
+  clearEnemyBuffs();
   ev.chest = false;
-  if (!state.mimicFight) {
-    const solo = hasBuff('solo', hero) ? COMPANIONS.solo.sp.chestBonus : 0;
-    ev.chest = chance(BALANCE.chest.chance[enemy.tier] + solo);
-  }
+  if (!state.mimicFight) ev.chest = chance(chestChance(hero));
 }
 function continueAfterDefeat(ev) {
   state.problem = null; state.input = '';
   if (state.mimicFight) {
     const hero = state.hero;
-    hero.herbs = Math.min(BALANCE.herbMax, hero.herbs + BALANCE.chest.herbs);
-    hero.stones += BALANCE.chest.stones;
+    const herbGain = Math.max(0, Math.min(BALANCE.chest.herbs, BALANCE.herbMax - hero.herbs));
+    hero.herbs += herbGain;
+    const stoneGain = gainStones(BALANCE.chest.stones, hero);
     state.mimicFight = false;
     state.queue = [];
-    queueGain('weapon', pickOne(chestPool('weapon')));
-    queueGain('shield', pickOne(chestPool('shield')));
-    queueGain('ring', pickOne(RING_IDS));
-    ev.mimicRewards = { herbs: BALANCE.chest.herbs, stones: BALANCE.chest.stones };
+    queueGain('weapon', rollEquipId('weapon'));
+    queueGain('shield', rollEquipId('shield'));
+    queueGain('ring', rollRingId());
+    ev.mimicRewards = { herbs: herbGain, stones: stoneGain };
     state.resume = 'proceed'; resolveQueue();
   } else if (ev.chest) {
     state.chest = { opened: false, face: null, result: null }; state.phase = 'chest';
@@ -1390,79 +1810,111 @@ function continueAfterDefeat(ev) {
 }
 
 /* =====================================================================
-   スペシャル・薬草・指輪
+   スペシャル（1ステージ1回・コストなし）・薬草・指輪
    ===================================================================== */
 function addBuff(b) { state.hero.buffs.push(b); return b; }
-function extendCurrentTime(sec) { if (state.phase === 'battle' && state.problem) { state.timeLeft += sec; state.timeLimit += sec; } }
+// 時間に関わるバフ（時間の指輪・スペシャルの倍率）を付け外ししたあと、今の問題の制限時間を getTimeLimit() で再計算し、
+// 「残り時間の割合」を保ったまま新しい制限時間に反映する。指輪とスペシャルのどちらを先に使っても結果が同じになる
+function refreshCurrentTime() {
+  if (state.phase !== 'battle' || !state.problem || !state.enemy) return;
+  const r = state.timeLimit > 0 ? clamp(state.timeLeft / state.timeLimit, 0, 1) : 0;
+  const lim = getTimeLimit(state.enemy, state.hero, state.curSlow);
+  state.timeLimit = lim; state.timeLeft = lim * r;
+}
 
 function castSpecial() {
   const hero = state.hero, enemy = state.enemy;
   const fail = reason => ({ ok: false, reason });
-  if (state.phase !== 'battle' || !enemy || !state.problem) return fail('phase');
+  if (state.phase !== 'battle' || !enemy || !state.problem || state.paused) return fail('phase');
   const c = COMPANIONS[hero.companion], sp = c.sp;
-  if (sp.questions && hero.buffs.some(b => b.source === 'special')) return fail('active');
+  if (state.run.tired) return fail('used');
   if (sp.kind === 'heal' && hero.hp >= hero.maxHp) return fail('full');
-  if (hero.stones < sp.cost) return fail('stones');
-  hero.stones -= sp.cost;
-  const ev = { ok: true, kind: sp.kind, name: sp.name, companion: c.id, cost: sp.cost, heroHpBefore: hero.hp, heroHpAfter: hero.hp,
-    enemyHpBefore: enemy.hp, enemyHpAfter: enemy.hp, damage: 0, defeated: false, xp: 0, stones: 0, levelUps: [], chest: false };
-  const buff = extra => addBuff(Object.assign({ id: c.id, source: 'special', name: sp.name, remaining: sp.questions }, extra));
+  state.run.tired = true;
+  const ev = { ok: true, kind: sp.kind, name: sp.name, companion: c.id, heroHpBefore: hero.hp, heroHpAfter: hero.hp,
+    enemyHpBefore: enemy.hp, enemyHpAfter: enemy.hp, damage: 0, defeated: false, xp: 0, stones: 0, levelUps: [], chest: false, guards: 0 };
+  // げんきの指輪で再発動したとき、前のスペシャルのバフが重ならないよう先に取り除く（ガード残り回数は下で代入＝リセット）
+  hero.buffs = hero.buffs.filter(b => b.source !== 'special');
+  const buff = extra => addBuff(Object.assign({ id: c.id, source: 'special', scope: 'enemy', name: sp.name }, extra));
   switch (sp.kind) {
-    case 'time':  buff({ kind: 'time', sec: sp.sec }); extendCurrentTime(sp.sec); break;
-    case 'guard': buff({ kind: 'guard' }); break;
-    case 'mult':  buff({ kind: 'mult', mult: sp.mult }); break;
-    case 'solo':  buff({ kind: 'solo' }); break;
+    case 'guard': state.run.guards = sp.count; ev.guards = sp.count; break;
+    case 'time':  buff({ kind: 'time', timeMult: sp.timeMult }); refreshCurrentTime(); break;
+    case 'mult':  buff({ kind: 'mult', mult: sp.mult, drain: sp.drain || 0 }); break;
+    case 'bard':  buff({ kind: 'mult', mult: sp.mult, timeMult: sp.timeMult }); refreshCurrentTime(); break;
     case 'heal':  hero.hp = hero.maxHp; ev.heroHpAfter = hero.hp; break;
     case 'nuke': {
-      ev.damage = Math.max(1, Math.floor(enemy.hp * sp.rate));   // 割合ダメージはメタルの軽減を受けない
+      ev.damage = Math.max(1, Math.floor(enemy.hp * sp.rate));   // 割合ダメージはメタルの軽減を受けない（現行どおり）
       enemy.hp = Math.max(0, enemy.hp - ev.damage); ev.enemyHpAfter = enemy.hp;
       if (enemy.hp <= 0) { defeatEnemy(ev); continueAfterDefeat(ev); }
       break;
     }
   }
   ev.phaseAfter = state.phase;
+  autoSave();
   return ev;
 }
 
 function useHerb() {
   const hero = state.hero;
   const fail = reason => ({ ok: false, reason });
-  if (['battle', 'shop', 'chest'].indexOf(state.phase) < 0) return fail('phase');
+  if (['battle', 'shop', 'chest'].indexOf(state.phase) < 0 || state.paused) return fail('phase');
   if (hero.herbs <= 0) return fail('none');
   if (hero.hp >= hero.maxHp) return fail('full');
   const rate = ITEMS.herb.healRate != null ? ITEMS.herb.healRate : BALANCE.herbHealRate;
   const before = hero.hp;
   hero.hp = Math.min(hero.maxHp, hero.hp + Math.max(1, Math.round(hero.maxHp * rate)));
   hero.herbs -= 1;
+  autoSave();
   return { ok: true, healed: hero.hp - before, heroHpBefore: before, heroHpAfter: hero.hp, herbs: hero.herbs };
 }
 
 function useRing() {
   const hero = state.hero;
   const fail = reason => ({ ok: false, reason });
-  if (state.phase !== 'battle' || !state.problem) return fail('phase');
+  if (state.phase !== 'battle' || !state.problem || state.paused) return fail('phase');
   if (!hero.ring) return fail('none');
   const r = ITEMS[hero.ring];
   if (r.passive) return fail('passive');
   if (r.kind === 'heal' && hero.hp >= hero.maxHp) return fail('full');
+  if (r.kind === 'ally' && !state.run.tired) return fail('notTired');   // 仲間が疲れていないときは使えない（指輪は残る）
   const ev = { ok: true, ringId: r.id, kind: r.kind, name: r.name, heroHpBefore: hero.hp, heroHpAfter: hero.hp };
   const buff = extra => addBuff(Object.assign({ id: r.id, source: 'ring', name: r.name, remaining: r.questions }, extra));
   switch (r.kind) {
     case 'power': buff({ kind: 'power', mult: r.mult }); break;
     case 'heal':  hero.hp = hero.maxHp; ev.heroHpAfter = hero.hp; break;
-    case 'time':  buff({ kind: 'time', sec: r.sec }); extendCurrentTime(r.sec); break;
+    case 'time':  buff({ kind: 'time', sec: r.sec }); refreshCurrentTime(); break;
     case 'guard': buff({ kind: 'guard' }); break;
+    case 'ally':  state.run.tired = false; ev.restored = true; break;   // 仲間が元気になり、スペシャルがもう1回使える
   }
   hero.ring = null;
+  autoSave();
   return ev;
 }
 
 /* =====================================================================
-   装備・指輪の入手と選択（「今の／新しい」）
+   装備・指輪の入手と選択（宝箱：「今の／新しい」）／レア度の重み付け抽選
    ===================================================================== */
 function chestPool(kind) {
   if (kind === 'ring') return RING_IDS;
   return (kind === 'weapon' ? WEAPON_IDS : SHIELD_IDS).filter(id => !EQUIP[id].starter);
+}
+// entries: [{id, rarity, ...}] からレア度の重み（70/25/5）で抽選 → 同レア度内は均等。該当レア度の品がなければ、残ったレア度の重みで再配分
+function pickByRarity(entries) {
+  if (!entries.length) return null;
+  const w = BALANCE.rarity.weights;
+  const avail = BALANCE.rarity.order.filter(r => entries.some(e => e.rarity === r));
+  if (!avail.length) return pickOne(entries);
+  const total = avail.reduce((s, r) => s + w[r], 0);
+  let x = rand01() * total, pick = avail[avail.length - 1];
+  for (const r of avail) { if (x < w[r]) { pick = r; break; } x -= w[r]; }
+  return pickOne(entries.filter(e => e.rarity === pick));
+}
+function rollEquipId(kind) {
+  const hit = pickByRarity(chestPool(kind).map(id => ({ id, rarity: EQUIP[id].rarity })));
+  return hit.id;
+}
+// 指輪も武器・盾と同じレア度の重み付け（宝箱ダイス目5・ミミック報酬）。該当レア度の指輪がなければ残りのレア度に重みを再配分
+function rollRingId() {
+  return pickByRarity(RING_IDS.map(id => ({ id, rarity: ITEMS[id].rarity || 'normal' }))).id;
 }
 // 入手処理。選択が要るものは pending キューへ。戻り値：'auto'（そのまま装備）/ 'same'（同じ物で変化なし）/ 'choose'
 function queueGain(kind, id) {
@@ -1488,6 +1940,7 @@ function equipChoice(keepNew) {
   const done = { ok: true, kind: p.kind, keptNew: !!keepNew, kept, discarded: keepNew ? p.oldId : p.newId };
   resolveQueue();
   done.phase = state.phase;
+  autoSave();
   return done;
 }
 const chestChoice = equipChoice;
@@ -1495,7 +1948,7 @@ const chestChoice = equipChoice;
 /* =====================================================================
    宝箱
    ===================================================================== */
-// サイコロ：1=薬草×5 / 2=魔石+100 / 3=武器 / 4=盾 / 5=指輪 / 6=ミミック。face を渡すと目を固定（テスト用）
+// サイコロ：1=薬草×5（所持上限でキャップ） / 2=魔石+100 / 3=武器 / 4=盾 / 5=指輪 / 6=ミミック。face を渡すと目を固定（テスト用）
 function openChest(face) {
   if (state.phase !== 'chest' || !state.chest || state.chest.opened) return { ok: false, reason: 'phase' };
   const hero = state.hero;
@@ -1504,43 +1957,69 @@ function openChest(face) {
   const ev = { ok: true, face: f, kind: null, amount: 0, itemId: null, mimic: false };
   state.queue = []; state.resume = 'proceed';
   switch (f) {
-    case 1: hero.herbs = Math.min(BALANCE.herbMax, hero.herbs + BALANCE.chest.herbs); ev.kind = 'herb'; ev.amount = BALANCE.chest.herbs; break;
-    case 2: hero.stones += BALANCE.chest.stones; ev.kind = 'stones'; ev.amount = BALANCE.chest.stones; break;
+    case 1: {
+      const gain = Math.max(0, Math.min(BALANCE.chest.herbs, BALANCE.herbMax - hero.herbs));
+      hero.herbs += gain; ev.kind = 'herb'; ev.amount = gain; ev.full = gain < BALANCE.chest.herbs; break;
+    }
+    case 2: ev.kind = 'stones'; ev.amount = gainStones(BALANCE.chest.stones, hero); break;
     case 3: case 4: case 5: {
       const kind = f === 3 ? 'weapon' : f === 4 ? 'shield' : 'ring';
-      ev.kind = kind; ev.itemId = pickOne(chestPool(kind)); ev.outcome = queueGain(kind, ev.itemId);
+      ev.kind = kind; ev.itemId = kind === 'ring' ? rollRingId() : rollEquipId(kind); ev.outcome = queueGain(kind, ev.itemId);
       break;
     }
     case 6:
       ev.kind = 'mimic'; ev.mimic = true;
-      state.mimicFight = true; state.enemy = createEnemy('mimic', state.floorIndex, false);
+      state.mimicFight = true; clearEnemyBuffs(); state.enemy = createEnemy('mimic', state.floorIndex, false);
       state.resume = null; beginBattle();
       break;
   }
   state.chest.result = ev;
   if (!ev.mimic) resolveQueue();
   ev.phase = state.phase;
+  autoSave();
   return ev;
 }
 
 /* =====================================================================
-   トレジャーハンター（店）
+   トレジャーハンター（ステージクリア後のみ）
    ===================================================================== */
+function traderTierFor(stageIndex) {
+  const n = (Number(stageIndex) || 0) + 1;
+  let t = BALANCE.trader.tiers[0].maxTier;
+  BALANCE.trader.tiers.forEach(r => { if (n >= r.fromStage) t = r.maxTier; });
+  return t;
+}
+// 店を開く。保存済みのセッション（同じステージ）があれば品揃え・購入済み・薬草の購入数をそのまま復元し、再抽選しない。
+// 別ステージのセッションが残っていたら新しく作る（旧セッションで何か買っていたら、そのステージの買い物は済んだ扱いにして、再抽選で買い直せないようにする）
 function enterShop() {
-  const hero = state.hero;
+  const p = state.progress, stage = state.stageIndex;
+  if (p.shopSession && p.shopSession.stage === stage && p.shopDue.indexOf(stage) >= 0) {
+    state.shop = p.shopSession;
+    state.phase = 'shop'; state.problem = null; state.input = ''; state.paused = false;
+    autoSave();
+    return;
+  }
+  const old = p.shopSession;
+  if (old && (old.boughtMain || old.herbsBought > 0)) clearShopDue(old.stage);
+  p.shopSession = null;
+  if (Number.isInteger(stage) && p.shopDue.indexOf(stage) < 0) { p.shopDue.push(stage); p.shopDue.sort((a, b) => a - b); }   // セッションは「買い物がまだ」のステージにだけ付く
+  const hero = state.hero, maxTier = traderTierFor(stage);
   const pool = [];
-  chestPool('weapon').forEach(id => { if (id !== hero.weapon) pool.push({ kind: 'weapon', id }); });
-  chestPool('shield').forEach(id => { if (id !== hero.shield) pool.push({ kind: 'shield', id }); });
-  RING_IDS.forEach(id => { if (id !== hero.ring) pool.push({ kind: 'ring', id }); });
+  const add = (kind, id) => { const d = defOf(kind, id); if ((d.shopTier || 1) <= maxTier) pool.push({ kind, id, rarity: d.rarity || 'normal' }); };
+  chestPool('weapon').forEach(id => { if (id !== hero.weapon) add('weapon', id); });
+  chestPool('shield').forEach(id => { if (id !== hero.shield) add('shield', id); });
+  RING_IDS.forEach(id => { if (id !== hero.ring) add('ring', id); });
   const offers = [];
   for (let n = 0; n < BALANCE.trader.offers && pool.length; n++) {
-    const it = pool.splice(Math.min(pool.length - 1, Math.floor(rand01() * pool.length)), 1)[0];
-    const def = it.kind === 'ring' ? ITEMS[it.id] : EQUIP[it.id];
-    offers.push({ kind: it.kind, id: it.id, price: def.price, sold: false });
+    const it = pickByRarity(pool);
+    pool.splice(pool.indexOf(it), 1);
+    offers.push({ kind: it.kind, id: it.id, price: defOf(it.kind, it.id).price, rarity: it.rarity, sold: false });
   }
-  state.shop = { offers, herbPrice: ITEMS.herb.price, boughtMain: false, herbsBought: 0 };
-  state.phase = 'shop'; state.problem = null; state.input = '';
+  state.shop = p.shopSession = { stage, offers, herbPrice: ITEMS.herb.price, boughtMain: false, herbsBought: 0, tier: maxTier };   // 同じオブジェクト＝購入のたびにセーブされる
+  state.phase = 'shop'; state.problem = null; state.input = ''; state.paused = false;
+  autoSave();
 }
+// 購入：その場で自動装備（古い装備・指輪は手放す＝各1つ）。確認（比較画面）は画面側で行う
 function shopBuy(index) {
   const hero = state.hero, shop = state.shop;
   if (state.phase !== 'shop' || !shop) return { ok: false, reason: 'phase' };
@@ -1550,22 +2029,26 @@ function shopBuy(index) {
   if (shop.boughtMain) return { ok: false, reason: 'limit' };
   if (hero.stones < o.price) return { ok: false, reason: 'stones' };
   hero.stones -= o.price; o.sold = true; shop.boughtMain = true;
-  state.queue = []; state.resume = 'shop';
-  const outcome = queueGain(o.kind, o.id);
-  resolveQueue();
-  return { ok: true, kind: o.kind, itemId: o.id, price: o.price, outcome, phase: state.phase };
+  const replaced = o.kind === 'ring' ? hero.ring : hero[o.kind];
+  if (o.kind === 'ring') hero.ring = o.id; else hero[o.kind] = o.id;
+  autoSave();
+  return { ok: true, kind: o.kind, itemId: o.id, price: o.price, replaced, phase: state.phase };
 }
+// 薬草：1回の訪問で最大3個・所持上限5個
 function shopBuyHerb() {
   const hero = state.hero, shop = state.shop;
   if (state.phase !== 'shop' || !shop) return { ok: false, reason: 'phase' };
   if (hero.herbs >= BALANCE.herbMax) return { ok: false, reason: 'max' };
+  if (shop.herbsBought >= BALANCE.trader.herbPerVisit) return { ok: false, reason: 'limit' };
   if (hero.stones < shop.herbPrice) return { ok: false, reason: 'stones' };
   hero.stones -= shop.herbPrice; hero.herbs += 1; shop.herbsBought += 1;
+  autoSave();
   return { ok: true, price: shop.herbPrice, herbs: hero.herbs };
 }
 function shopLeave() {
   if (state.phase !== 'shop') return { ok: false, reason: 'phase' };
-  state.shop = null; beginBattle();
+  clearShopDue(state.shop ? state.shop.stage : state.stageIndex); state.shop = null;   // 会い終えた → このステージの導線とセッションを消す（toStageSelect がセーブする）
+  toStageSelect();
   return { ok: true, phase: state.phase };
 }
 
@@ -1656,7 +2139,6 @@ const Sound = {
   },
   setMuted(m) { this.muted = !!m; }
 };
-
 /* =====================================================================
    SVG 部品
    ===================================================================== */
@@ -1933,9 +2415,49 @@ function enemySvg(e) {
 }
 
 /* =====================================================================
-   勇者（武器・盾の見た目が装備で変わる）
+   勇者・仲間（rev2：やさしい目つき／疲れた仲間の差し替え）
    ===================================================================== */
 const SKIN = '#ffd9b8';
+const BROW = '#6a4426';
+
+/* ---------- やさしい顔の部品 ----------
+   目：丸い黒目＋小さなハイライト（吊り目・睨みなし）。平常 eyes-n ／ 被弾 eyes-h（×印）が CSS で切り替わる
+   疲れた顔：半目＋八の字の眉＋ゆれる口＋汗 */
+function eyeHitMarks(lx, rx, cy, r, stroke) {
+  return `<g class="eyes-h" fill="none" stroke="${stroke}" stroke-width="3" stroke-linecap="round">` +
+    `<path d="M${lx - r} ${cy - r} L${lx + r} ${cy + r} M${lx + r} ${cy - r} L${lx - r} ${cy + r}"/>` +
+    `<path d="M${rx - r} ${cy - r} L${rx + r} ${cy + r} M${rx + r} ${cy - r} L${rx - r} ${cy + r}"/></g>`;
+}
+function gentleEyes(lx, rx, cy, r, hitStroke, tired) {
+  let n;
+  if (tired) {
+    const rr = r * 1.2;
+    const half = x => `<path d="M${x + rr} ${cy - 1} A${rr} ${r} 0 0 1 ${x - rr} ${cy - 1}Z" fill="${OL}"/><path d="M${x - rr - 1} ${cy - 1} L${x + rr + 1} ${cy - 1}" stroke="${OL}" stroke-width="2.6" stroke-linecap="round" fill="none"/>`;
+    n = half(lx) + half(rx);
+  } else {
+    const eye = x => `<ellipse cx="${x}" cy="${cy}" rx="${r}" ry="${r * 1.12}" fill="${OL}"/>` +
+      `<circle cx="${x - r * 0.32}" cy="${cy - r * 0.4}" r="${r * 0.4}" fill="#fff"/><circle cx="${x + r * 0.36}" cy="${cy + r * 0.36}" r="${r * 0.18}" fill="#fff" opacity=".85"/>`;
+    n = eye(lx) + eye(rx);
+  }
+  return `<g class="eyes-n">${n}</g>` + eyeHitMarks(lx, rx, cy, r, hitStroke);
+}
+function gentleBrows(lx, rx, y, tired) {
+  const st = `fill="none" stroke="${BROW}" stroke-width="2.4" stroke-linecap="round"`;
+  if (tired) return `<path d="M${lx - 6} ${y + 3} L${lx + 5} ${y - 2}" ${st}/><path d="M${rx - 5} ${y - 2} L${rx + 6} ${y + 3}" ${st}/>`;
+  return `<path d="M${lx - 6} ${y + 1} Q${lx} ${y - 3} ${lx + 6} ${y + 1}" ${st}/><path d="M${rx - 6} ${y + 1} Q${rx} ${y - 3} ${rx + 6} ${y + 1}" ${st}/>`;
+}
+function gentleMouth(cx, y, tired) {
+  if (tired) return `<path d="M${cx - 5} ${y + 2} Q${cx - 2} ${y - 1} ${cx} ${y + 2} T${cx + 5} ${y + 2}" fill="none" stroke="#a8643a" stroke-width="2.4" stroke-linecap="round"/>`;
+  return `<path d="M${cx - 5} ${y} Q${cx} ${y + 5.5} ${cx + 5} ${y}" fill="none" stroke="#a8643a" stroke-width="2.5" stroke-linecap="round"/>`;
+}
+function cheeks(lx, rx, cy) {
+  return `<circle cx="${lx - 5}" cy="${cy + 7}" r="3.4" fill="#ff8a7a" opacity=".38"/><circle cx="${rx + 5}" cy="${cy + 7}" r="3.4" fill="#ff8a7a" opacity=".38"/>`;
+}
+function sweatDrop(x, y, s) {
+  s = s || 1;
+  return `<path d="M${x} ${y} Q${x + 6 * s} ${y + 9 * s} ${x} ${y + 13 * s} Q${x - 6 * s} ${y + 9 * s} ${x} ${y}Z" fill="#bfeaff" stroke="#3a8fc0" stroke-width="2"/>`;
+}
+
 // 武器：つかが (160,150)、つばが y≈124〜132、刃が上向き（x=155〜165）
 function weaponShape(id) {
   const grip = poly('155,132 165,132 165,150 155,150', '#6b3d14', 2.5) + circ(160, 154, 4.5, GOLD, 2);
@@ -1943,13 +2465,23 @@ function weaponShape(id) {
   switch (id) {
     case 'bronze_sword':
       return poly('154,126 154,66 160,50 166,66 166,126', '#d8a060') + line('M160 70 L160 122', '#f4cf94', 2.5) + guard('#9a6a22') + grip;
+    case 'twin_sword':
+      return poly('148,126 148,60 154,40 160,60 160,126', '#c8e0f0') + poly('160,126 160,52 166,32 172,52 172,126', '#e4f2fb') +
+        line('M154 62 L154 122 M166 54 L166 122', '#7aa8c8', 2.2) + guard('#4a7aa8') + circ(160, 128, 4, '#ffd24a', 1.5) + grip;
     case 'iron_sword':
       return poly('154,126 154,46 160,24 166,46 166,126', '#e4eaf2') + line('M160 48 L160 122', '#9fb0c4', 2.5) + guard('#4a5568') + grip;
+    case 'silver_sword':
+      return `<polygon points="153,126 153,38 160,14 167,38 167,126" fill="none" stroke="#9ad0ff" stroke-width="8" opacity=".3"/>` +
+        poly('153,126 153,38 160,14 167,38 167,126', '#f2f6ff') + line('M160 40 L160 122', '#8aa0c8', 2.5) + line('M156 60 L156 118', '#fff', 2, .8) +
+        poly('142,124 178,124 174,134 146,134', '#8a9ac0', 2.5) + circ(160, 129, 4.5, '#4fa8ff', 1.5) + grip;
     case 'wind_sword':
       return `<polygon points="154,126 154,50 160,22 166,50 166,126" fill="none" stroke="#7af0cc" stroke-width="9" opacity=".3"/>` +
         poly('154,126 154,50 160,22 166,50 166,126', '#c8fbe8') + line('M160 48 L160 122', '#5fd8b0', 2.5) +
         path('M146 128 Q128 118 130 100 Q144 108 158 124Z', '#7af0cc', 2.5) + path('M174 128 Q192 118 190 100 Q176 108 162 124Z', '#7af0cc', 2.5) + guard('#2a9a80') + grip +
         line('M142 70 Q132 60 142 50 M180 84 Q192 74 182 62', '#8fe8d0', 3, .8);
+    case 'hourglass_sword':
+      return poly('154,118 154,58 160,36 166,58 166,118', '#f4dc9a') + line('M160 60 L160 114', '#d8a83a', 2.5) +
+        poly('146,106 174,106 160,122 174,138 146,138 160,122', '#ffe9a0', 2.5) + `<polygon points="154,112 166,112 160,120" fill="#e0a030"/><polygon points="154,134 166,134 160,126" fill="#e0a030"/>` + grip;
     case 'thunder_sword':
       return `<polygon points="154,126 156,84 150,72 158,62 154,48 162,22 166,52 172,60 164,70 168,84 166,126" fill="none" stroke="#fff27a" stroke-width="9" opacity=".3"/>` +
         poly('154,126 156,84 150,72 158,62 154,48 162,22 166,52 172,60 164,70 168,84 166,126', '#ffe65a') + line('M160 46 L158 66 M162 80 L161 120', '#fff', 2.5, .8) + guard('#6a3ab0') + grip;
@@ -1971,6 +2503,8 @@ function shieldShape(id) {
   switch (id) {
     case 'leather_shield':
       return path('M44 114 L80 114 L78 150 L62 174 L46 150Z', '#c89a5a') + path('M50 120 L74 120 L72 148 L62 164 L52 148Z', '#a07a3a', 2) + line('M62 122 L62 162 M52 134 L72 134', '#f0d4a0', 2, .7);
+    case 'bronze_shield':
+      return circ(62, 142, 27, '#c8884a', 3) + circ(62, 142, 21, '#e0a868', 2) + circ(62, 142, 7, '#9a6430', 2) + line('M62 122 L62 133 M62 151 L62 162 M42 142 L53 142 M71 142 L82 142', '#9a6430', 2.5) + hl('M46 136 Q50 126 58 122');
     case 'iron_shield':
       return path('M44 112 L80 112 L80 146 L62 174 L44 146Z', '#aab4c4') + path('M50 118 L74 118 L74 144 L62 164 L50 144Z', '#d4dce8', 2.5) + poly('59,120 65,120 65,134 73,134 73,140 65,140 65,160 59,160 59,140 51,140 51,134 59,134', '#5a6a82', 1.5) + circ(50, 118, 2.5, '#fff', 1) + circ(74, 118, 2.5, '#fff', 1);
     case 'gale_shield':
@@ -1979,6 +2513,12 @@ function shieldShape(id) {
     case 'water_shield':
       return path('M44 116 Q62 106 80 116 L78 150 Q62 176 46 150Z', '#3a7aff') + path('M50 122 Q62 114 74 122 L72 148 Q62 164 52 148Z', '#7ab0ff', 2.5) +
         line('M52 132 Q57 126 62 132 Q67 138 72 132 M52 144 Q57 138 62 144 Q67 150 72 144', '#fff', 2.5, .9);
+    case 'silver_shield':
+      return path('M42 112 L82 112 L82 146 L62 176 L42 146Z', '#dfe6f2') + path('M49 119 L75 119 L75 144 L62 164 L49 144Z', '#9fb4d8', 2.5) +
+        poly('62,124 68,138 62,158 56,138', '#f4f8ff', 2) + circ(62, 138, 4, '#4fa8ff', 1.5) + circ(46, 117, 2.5, '#fff', 1) + circ(78, 117, 2.5, '#fff', 1);
+    case 'cloud_shield':
+      return circ(50, 144, 12, '#fff', 3) + circ(62, 134, 15, '#fff', 3) + circ(75, 144, 12, '#fff', 3) + `<ellipse cx="62" cy="150" rx="22" ry="14" fill="#fff"/>` +
+        path('M42 152 Q62 166 82 152', '#bfe4ff', 2.5) + circ(62, 142, 7, '#7ac8ff', 2) + `<polygon points="62,134 64,140 70,140 65,144 67,150 62,146 57,150 59,144 54,140 60,140" fill="#fff6b0"/>`;
     case 'dragon_shield':
       return poly('40,116 48,104 56,114 62,100 68,114 76,104 84,116', '#e8c030', 2.5) + path('M42 114 L82 114 L82 148 L62 176 L42 148Z', '#c0302a') + path('M48 120 L76 120 L76 146 L62 166 L48 146Z', '#2a8a4a', 2.5) +
         path('M54 128 Q62 124 70 128 Q66 140 62 154 Q58 140 54 128Z', GOLD, 2) + poly('58,128 62,122 66,128', '#fff', 1);
@@ -1999,26 +2539,35 @@ function heroSvg(weaponId, shieldId) {
     poly('68,104 92,102 90,120 64,118', c2, 3) + poly('116,102 140,104 144,118 118,120', c2, 3) +
     poly('124,112 142,114 154,132 146,142 128,130', c, 3) + circ(152, 138, 8, '#6b7480', 2.5) +
     shield +
-    circ(104, 82, 25, SKIN, 3) + sharpEyes(94, 114, 84, 5, 4, OL, OL, '#fff') + line('M100 96 L108 96', '#a8643a', 2.5) +
+    circ(104, 82, 25, SKIN, 3) + cheeks(94, 114, 85) + gentleEyes(94, 114, 85, 4.4, OL, false) + gentleMouth(104, 94, false) +
     path('M76 84 Q72 42 104 40 Q136 42 132 84 L126 72 Q104 66 82 72Z', c, 3) + poly('76,80 86,80 88,102 78,96', c2, 2.5) + poly('132,80 122,80 120,102 130,96', c2, 2.5) +
-    poly('98,44 110,44 110,70 98,70', c2, 2) + path('M104 42 Q124 14 148 28 Q126 30 114 46Z', '#c8243c', 2.5) + hl('M84 62 Q92 50 102 48')
+    poly('98,44 110,44 110,70 98,70', c2, 2) + path('M104 42 Q124 14 148 28 Q126 30 114 46Z', '#c8243c', 2.5) + hl('M84 62 Q92 50 102 48') +
+    gentleBrows(94, 114, 77, false)
   );
 }
-// 仲間（ステージ開始時の選択カード用の小さな肖像）
-function companionSvg(id) {
-  const c = COMPANIONS[id] || COMPANIONS.solo, a = c.color, b = c.color2;
-  let extra = '';
+
+// 仲間：頭の飾り（帽子・かぶりもの）。目・眉は飾りの上に描く（やさしい顔が隠れないように）
+function companionExtra(id, a, b) {
   switch (id) {
-    case 'ninja':  extra = poly('70,60 138,60 138,80 70,80', b, 2.5) + line('M138 66 Q170 56 180 76', b, 7); break;
-    case 'knight': extra = path('M70 82 Q68 38 104 36 Q140 38 138 82 L130 70 Q104 64 78 70Z', a, 3) + poly('98,40 110,40 110,66 98,66', b, 2) + path('M104 38 Q122 12 144 26 Q124 28 114 42Z', '#c8243c', 2.5); break;
-    case 'hunter': extra = path('M68 76 Q70 36 104 34 Q140 36 140 76 L124 62 Q104 54 84 62Z', a, 3) + poly('132,50 156,40 150,56', '#e8d878', 2); break;
-    case 'priest': extra = path('M70 80 Q66 34 104 32 Q142 34 138 80 L126 58 Q104 50 82 58Z', a, 3) + poly('96,36 112,36 108,48 100,48', GOLD, 2) + poly('100,26 108,26 108,52 100,52', GOLD, 1.5); break;
-    case 'bard':   extra = path('M64 70 Q70 30 104 30 Q140 30 144 70 Q104 56 64 70Z', a, 3) + path('M122 34 Q150 6 168 30 Q144 24 130 42Z', '#d11f3b', 2.5) + poly('64,68 144,68 140,76 68,76', b, 2.5); break;
-    case 'mage':   extra = path('M62 78 Q74 40 108 10 Q136 40 146 78 Q104 66 62 78Z', a, 3) + circ(108, 56, 6, GOLD, 2) + poly('62,76 146,76 142,86 66,86', b, 2.5); break;
-    default:       extra = path('M68 80 Q68 44 104 42 Q140 44 140 80 L128 64 Q104 58 80 64Z', '#8a5a2a', 3) + `<polygon points="104,12 108,24 120,24 110,32 114,44 104,36 94,44 98,32 88,24 100,24" fill="${GOLD}" stroke="${OL}" stroke-width="2"/>`;
+    case 'ninja':  return poly('70,60 138,60 138,76 70,76', b, 2.5) + line('M138 66 Q170 56 180 76', b, 7);
+    case 'knight': return path('M70 82 Q68 38 104 36 Q140 38 138 82 L130 70 Q104 64 78 70Z', a, 3) + poly('98,40 110,40 110,66 98,66', b, 2) + path('M104 38 Q122 12 144 26 Q124 28 114 42Z', '#c8243c', 2.5);
+    case 'hunter': return path('M68 76 Q70 36 104 34 Q140 36 140 76 L124 62 Q104 54 84 62Z', a, 3) + poly('132,50 156,40 150,56', '#e8d878', 2);
+    case 'priest': return path('M70 80 Q66 34 104 32 Q142 34 138 80 L126 58 Q104 50 82 58Z', a, 3) + poly('96,36 112,36 108,48 100,48', GOLD, 2) + poly('100,26 108,26 108,52 100,52', GOLD, 1.5);
+    case 'bard':   return path('M64 70 Q70 30 104 30 Q140 30 144 70 Q104 56 64 70Z', a, 3) + path('M122 34 Q150 6 168 30 Q144 24 130 42Z', '#d11f3b', 2.5) + poly('64,68 144,68 140,76 68,76', b, 2.5);
+    case 'mage':   return path('M62 74 Q74 40 108 10 Q136 40 146 74 Q104 62 62 74Z', a, 3) + circ(108, 52, 6, GOLD, 2) + poly('62,72 146,72 142,80 66,80', b, 2.5);
+    default:       return '';
   }
+}
+// 仲間の全身。tired=true で「疲れた」見た目（半目・八の字眉・汗・うなだれた姿勢）。カード用にも戦闘画面にも使う
+function companionSvg(id, tired) {
+  const c = COMPANIONS[id] || COMPANIONS[BALANCE.defaultCompanion], a = c.color, b = c.color2;
+  const legs = poly('82,164 100,164 100,188 80,188', b, 2.5) + poly('108,164 126,164 128,188 108,188', b, 2.5) +
+    poly('72,184 101,184 101,194 70,194', '#4a525c', 2.5) + poly('107,184 134,184 136,194 107,194', '#4a525c', 2.5);
   const body = path('M76 108 L132 108 L136 168 L72 168Z', a, 3) + poly('72,150 136,150 136,168 72,168', b, 2.5) + poly('68,106 92,104 90,122 64,120', b, 3) + poly('116,104 140,106 144,120 118,122', b, 3);
-  return svgWrap(body + circ(104, 84, 25, SKIN, 3) + sharpEyes(94, 114, 86, 5, 4, OL, OL, '#fff') + line('M100 98 L108 98', '#a8643a', 2.5) + extra);
+  const head = circ(104, 84, 25, SKIN, 3) + cheeks(94, 114, 90) + gentleEyes(94, 114, 90, 4.2, OL, !!tired) + companionExtra(id, a, b) +
+    gentleBrows(94, 114, 81, !!tired) + gentleMouth(104, 100, !!tired) + (tired ? sweatDrop(134, 64, 1) + sweatDrop(76, 74, 0.7) : '');
+  const headG = tired ? `<g transform="translate(-5 9) rotate(-10 104 108)">${head}</g>` : head;
+  return svgWrap(`<g${tired ? ' transform="rotate(-3 104 196)"' : ''}>${legs}${body}${headG}</g>`);
 }
 
 // 武器・盾・指輪のアイコン
@@ -2054,6 +2603,155 @@ function starSvg(color) {
 }
 
 /* =====================================================================
+   背景（ステージ選択：空と草原 ／ 戦闘：ステージごとに12種。SVG のみで軽量）
+   viewBox 800×400、地面は y≥290（キャラは地面の上に立つ）
+   ===================================================================== */
+const bgWrap = inner => `<svg viewBox="0 0 800 400" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${inner}</svg>`;
+const bgGradDef = (id, c1, c2, c3) => `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c1}"/>` +
+  (c3 ? `<stop offset=".55" stop-color="${c2}"/><stop offset="1" stop-color="${c3}"/>` : `<stop offset="1" stop-color="${c2}"/>`) + `</linearGradient>`;
+const bgSky = (id, c1, c2, c3) => `<defs>${bgGradDef(id, c1, c2, c3)}</defs><rect width="800" height="300" fill="url(#${id})"/>`;
+// 地面：奥の縁・横線・奥行きの線
+const bgFloor = (c1, c2, ln) => `<polygon points="0,290 800,290 800,400 0,400" fill="${c1}"/><polygon points="0,290 800,290 800,302 0,302" fill="${c2}"/>` +
+  `<g stroke="${ln}" stroke-width="3" fill="none" stroke-linecap="round" opacity=".5"><path d="M0 322 H800 M0 352 H800 M0 388 H800"/>` +
+  `<path d="M-200 400 L123 290 M-40 400 L212 290 M120 400 L301 290 M280 400 L367 290 M440 400 L433 290 M600 400 L499 290 M760 400 L588 290 M920 400 L677 290"/></g>`;
+const bgCircles = (list, fill, op) => `<g fill="${fill}"${op ? ` opacity="${op}"` : ''}>` + list.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="${p[2]}"/>`).join('') + `</g>`;
+const bgTree = (x, base, s, leaf, leaf2, trunk) => `<g transform="translate(${x} ${base}) scale(${s})"><rect x="-6" y="-40" width="12" height="40" fill="${trunk || '#5a3a1a'}"/>` +
+  `<circle cx="0" cy="-68" r="30" fill="${leaf}"/><circle cx="-20" cy="-48" r="22" fill="${leaf2}"/><circle cx="20" cy="-48" r="22" fill="${leaf2}"/></g>`;
+const bgPine = (x, base, s, c, snow) => `<g transform="translate(${x} ${base}) scale(${s})"><rect x="-5" y="-14" width="10" height="14" fill="#4a3220"/>` +
+  `<polygon points="-30,-14 0,-62 30,-14" fill="${c}"/><polygon points="-24,-44 0,-86 24,-44" fill="${c}"/><polygon points="-17,-72 0,-108 17,-72" fill="${c}"/>` +
+  (snow ? `<polygon points="-8,-92 0,-108 8,-92" fill="#fff"/><polygon points="-14,-62 0,-84 14,-62 8,-60 0,-70 -8,-60" fill="#fff" opacity=".9"/>` : '') + `</g>`;
+const bgCloud = (x, y, s, c, op) => `<g transform="translate(${x} ${y}) scale(${s})" fill="${c || '#fff'}"${op ? ` opacity="${op}"` : ''}><ellipse cx="0" cy="0" rx="46" ry="16"/><ellipse cx="-24" cy="-10" rx="22" ry="16"/><ellipse cx="14" cy="-16" rx="26" ry="20"/></g>`;
+const bgPillar = (x, w, top, c, cap) => `<rect x="${x}" y="${top}" width="${w}" height="${300 - top}" fill="${c}"/><rect x="${x - 6}" y="${top - 12}" width="${w + 12}" height="14" fill="${cap}"/><rect x="${x - 6}" y="288" width="${w + 12}" height="12" fill="${cap}"/>`;
+
+const BG_THEMES = {
+  // 1 森：明るい空と木々
+  forest: () => bgWrap(bgSky('bgFo', '#8fdcff', '#d8f6c8') + `<circle cx="650" cy="72" r="52" fill="#fff6b0" opacity=".35"/><circle cx="650" cy="72" r="34" fill="#fff6b0"/>` +
+    bgCloud(150, 60, 1, '#fff', .9) + bgCloud(420, 40, .8, '#fff', .8) +
+    `<path d="M0 230 Q150 160 300 220 T600 196 T800 222 V300 H0Z" fill="#7acb78"/><path d="M0 262 Q200 214 420 258 T800 244 V300 H0Z" fill="#5eb25c"/>` +
+    bgTree(90, 292, 1.3, '#2f8a3a', '#3fa04a') + bgTree(250, 288, 1, '#38963f', '#4aae52') + bgTree(560, 290, 1.15, '#2f8a3a', '#3fa04a') + bgTree(735, 294, 1.4, '#38963f', '#4aae52') +
+    bgFloor('#4f9f48', '#3c8a3a', '#3a7a34') + bgCircles([[120, 340, 4], [300, 372, 4], [520, 346, 4], [690, 370, 4], [420, 392, 3]], '#ffe27a')),
+  // 2 ほらあな：紫の洞窟・光る結晶
+  cave: () => bgWrap(bgSky('bgCa', '#150e2c', '#2f2358', '#3d2e6e') +
+    `<polygon points="0,0 800,0 800,34 770,80 745,34 700,104 665,34 610,70 575,34 520,116 480,34 430,84 395,34 330,108 295,34 240,76 205,34 150,112 115,34 60,72 30,34 0,52" fill="#0d081c"/>` +
+    `<polygon points="90,300 120,214 150,300" fill="#7af0ff" opacity=".55"/><polygon points="130,300 152,246 176,300" fill="#a8f8ff" opacity=".5"/><polygon points="640,300 676,206 712,300" fill="#ff8ae0" opacity=".5"/><polygon points="700,300 722,252 746,300" fill="#ffb0f0" opacity=".5"/>` +
+    bgCircles([[300, 190, 5], [520, 160, 4], [420, 226, 3], [610, 250, 3]], '#9fffe8', .8) +
+    bgFloor('#2a2548', '#1c1836', '#4a4488') + `<ellipse cx="260" cy="350" rx="60" ry="12" fill="#5ae8d0" opacity=".28"/><ellipse cx="560" cy="372" rx="70" ry="12" fill="#8a7aff" opacity=".28"/>`),
+  // 3 めいろ：石のかべ・たいまつ
+  maze: () => bgWrap(`<defs>
+          <pattern id="brk" width="64" height="32" patternUnits="userSpaceOnUse">
+            <rect width="64" height="32" fill="#2b2e40"/>
+            <rect x="1" y="1" width="30" height="14" rx="2" fill="#4c516b"/><rect x="33" y="1" width="30" height="14" rx="2" fill="#454a63"/>
+            <rect x="-15" y="17" width="30" height="14" rx="2" fill="#454a63"/><rect x="17" y="17" width="30" height="14" rx="2" fill="#50556f"/><rect x="49" y="17" width="30" height="14" rx="2" fill="#464b64"/>
+            <path d="M3 3 H29 M35 3 H61 M19 19 H45" stroke="#6a7090" stroke-width="1.5" opacity=".5" fill="none"/>
+          </pattern>
+          <radialGradient id="torchG"><stop offset="0" stop-color="#ffb04a" stop-opacity=".62"/><stop offset=".45" stop-color="#ff8a2a" stop-opacity=".22"/><stop offset="1" stop-color="#ff7a1a" stop-opacity="0"/></radialGradient>
+          <linearGradient id="wallShade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05060d" stop-opacity=".78"/><stop offset=".55" stop-color="#05060d" stop-opacity=".15"/><stop offset="1" stop-color="#05060d" stop-opacity=".35"/></linearGradient>
+        </defs>
+        <rect x="0" y="0" width="800" height="300" fill="url(#brk)"/>
+        <rect x="0" y="0" width="800" height="300" fill="url(#wallShade)"/>
+        <path d="M322 300 V196 Q322 128 400 128 Q478 128 478 196 V300Z" fill="#0b0c14" stroke="#23263a" stroke-width="8" stroke-linejoin="round"/>
+        <path d="M336 300 V200 Q336 144 400 144 Q464 144 464 200 V300Z" fill="#06070c"/>
+        <g stroke="#2a2d40" stroke-width="4" fill="none"><path d="M358 150 V300 M382 144 V300 M406 144 V300 M430 148 V300 M346 214 H454 M342 262 H458"/></g>
+        <rect x="300" y="0" width="18" height="300" fill="#2a2d40" opacity=".5"/><rect x="482" y="0" width="18" height="300" fill="#2a2d40" opacity=".5"/>
+        <polygon points="0,290 800,290 800,400 0,400" fill="#3a3c4e"/>
+        <polygon points="0,290 800,290 800,300 0,300" fill="#23253a"/>
+        <g stroke="#242638" stroke-width="3" fill="none" stroke-linecap="round">
+          <path d="M0 300 H800 M0 322 H800 M0 352 H800 M0 388 H800"/>
+          <path d="M-200 400 L123 290 M-40 400 L212 290 M120 400 L301 290 M280 400 L367 290 M440 400 L433 290 M600 400 L499 290 M760 400 L588 290 M920 400 L677 290 M1080 400 L766 290"/>
+        </g>
+        <g fill="#4a4d62" opacity=".5"><polygon points="90,322 150,322 142,352 78,352"/><polygon points="520,352 600,352 612,388 510,388"/><polygon points="250,300 312,300 318,322 244,322"/></g>
+        <rect x="0" y="290" width="800" height="110" fill="url(#wallShade)" opacity=".5"/>
+        <g transform="translate(150 150)">
+          <circle class="tglow" r="170" fill="url(#torchG)"/>
+          <polygon points="-8,26 8,26 6,70 -6,70" fill="#4a3a2a" stroke="#1a1226" stroke-width="3"/>
+          <polygon points="-15,22 15,22 11,40 -11,40" fill="#8a6a3a" stroke="#1a1226" stroke-width="3" stroke-linejoin="round"/>
+          <g class="tflame"><path d="M0 24 C-22 18 -18 -8 -4 -30 C-2 -12 6 -12 4 -38 C22 -18 28 8 14 20 C10 24 4 24 0 24Z" fill="#ff8a1a" stroke="#c0300a" stroke-width="2"/><path d="M0 22 C-12 18 -10 2 -2 -10 C0 0 6 0 7 -12 C14 0 14 14 8 20 C5 22 2 22 0 22Z" fill="#ffe27a"/></g>
+        </g>
+        <g transform="translate(650 150)">
+          <circle class="tglow t2" r="170" fill="url(#torchG)"/>
+          <polygon points="-8,26 8,26 6,70 -6,70" fill="#4a3a2a" stroke="#1a1226" stroke-width="3"/>
+          <polygon points="-15,22 15,22 11,40 -11,40" fill="#8a6a3a" stroke="#1a1226" stroke-width="3" stroke-linejoin="round"/>
+          <g class="tflame t2"><path d="M0 24 C-22 18 -18 -8 -4 -30 C-2 -12 6 -12 4 -38 C22 -18 28 8 14 20 C10 24 4 24 0 24Z" fill="#ff8a1a" stroke="#c0300a" stroke-width="2"/><path d="M0 22 C-12 18 -10 2 -2 -10 C0 0 6 0 7 -12 C14 0 14 14 8 20 C5 22 2 22 0 22Z" fill="#ffe27a"/></g>
+        </g>`),
+  // 4 たにま：雪原
+  snow: () => bgWrap(bgSky('bgSn', '#a9dcff', '#eef8ff') +
+    `<polygon points="0,300 120,150 220,262 330,118 460,270 580,158 700,250 800,168 800,300" fill="#e2f1fb"/><polygon points="120,150 160,214 138,206 120,230 100,206 92,214" fill="#fff"/><polygon points="330,118 372,190 346,182 330,210 312,182 290,190" fill="#fff"/><polygon points="580,158 620,214 596,208 580,232 562,208 540,214" fill="#fff"/>` +
+    `<path d="M0 262 Q180 220 380 258 T800 240 V300 H0Z" fill="#f4fbff"/>` +
+    bgPine(80, 292, 1, '#2f6a58', true) + bgPine(200, 288, .8, '#3a7a66', true) + bgPine(610, 290, .9, '#2f6a58', true) + bgPine(730, 294, 1.2, '#3a7a66', true) +
+    bgFloor('#f6fbff', '#d4e8f6', '#a8c8e4') + bgCircles([[60, 40, 3], [180, 90, 2.5], [300, 50, 3], [420, 120, 2.5], [530, 70, 3], [660, 30, 3], [740, 110, 2.5], [250, 190, 2.5], [480, 200, 2.5], [90, 230, 2.5]], '#fff', .9)),
+  // 5 つきあかりの もり：夜の森
+  night: () => bgWrap(bgSky('bgNi', '#080c26', '#1b2a5e') +
+    bgCircles([[60, 40, 1.8], [160, 90, 1.5], [260, 30, 2], [380, 70, 1.5], [470, 24, 2], [560, 100, 1.5], [720, 60, 2], [770, 130, 1.5], [330, 130, 1.5]], '#fff', .9) +
+    `<circle cx="640" cy="82" r="60" fill="#fffbe0" opacity=".12"/><circle cx="640" cy="82" r="36" fill="#fffbe0"/><circle cx="654" cy="74" r="32" fill="#16225a"/>` +
+    `<path d="M0 238 Q200 190 420 236 T800 222 V300 H0Z" fill="#12263a"/>` +
+    bgTree(80, 292, 1.3, '#0c1f1c', '#10291f', '#2a1c12') + bgTree(250, 288, 1, '#0e241f', '#143026', '#2a1c12') + bgTree(580, 290, 1.2, '#0c1f1c', '#10291f', '#2a1c12') + bgTree(740, 294, 1.4, '#0e241f', '#143026', '#2a1c12') +
+    bgFloor('#1a3a38', '#12302e', '#0e2624') + bgCircles([[150, 320, 3], [330, 350, 2.5], [470, 312, 3], [610, 360, 3], [710, 330, 2.5]], '#d8ff7a', .95)),
+  // 6 まよいの とうげ：夕焼けの峠
+  pass: () => bgWrap(bgSky('bgPa', '#4a2f78', '#c86a7a', '#ffb070') + `<circle cx="560" cy="226" r="54" fill="#ffe0a0" opacity=".85"/>` +
+    `<polygon points="0,300 90,170 170,250 260,140 360,262 450,180 560,270 660,150 800,260 800,300" fill="#6a4a8a"/>` +
+    `<polygon points="0,300 0,236 110,206 200,262 320,214 420,274 540,230 650,266 760,214 800,230 800,300" fill="#3a2a5a"/>` +
+    `<ellipse cx="200" cy="262" rx="190" ry="14" fill="#fff" opacity=".14"/><ellipse cx="600" cy="278" rx="220" ry="12" fill="#fff" opacity=".16"/>` +
+    bgFloor('#4a3f58', '#38304a', '#2a2438') + `<polygon points="90,330 120,322 140,336 110,346" fill="#5a5070"/><polygon points="600,356 640,346 664,362 626,372" fill="#5a5070"/>`),
+  // 7 どくの さばく：砂漠
+  desert: () => bgWrap(bgSky('bgDe', '#ffd98a', '#ffb86a') + `<circle cx="620" cy="104" r="76" fill="#fff2c0" opacity=".4"/><circle cx="620" cy="104" r="52" fill="#fff6d0"/>` +
+    `<path d="M0 258 Q160 190 340 250 T800 226 V300 H0Z" fill="#e8b868"/><path d="M0 282 Q220 236 440 276 T800 262 V300 H0Z" fill="#d89a48"/>` +
+    `<g fill="#4a8a3a" stroke="#2a5a22" stroke-width="3"><rect x="120" y="226" width="16" height="66" rx="8"/><rect x="100" y="244" width="12" height="28" rx="6"/><rect x="144" y="236" width="12" height="26" rx="6"/>` +
+    `<rect x="650" y="214" width="20" height="78" rx="10"/><rect x="626" y="236" width="14" height="32" rx="7"/><rect x="680" y="226" width="14" height="30" rx="7"/></g>` +
+    bgFloor('#e6b56a', '#d09a4e', '#c08a40') + `<path d="M60 340 q20 -8 40 0 M300 366 q24 -8 48 0 M520 332 q20 -8 40 0 M680 372 q24 -8 48 0" stroke="#c08a40" stroke-width="3" fill="none" opacity=".7"/>`),
+  // 8 そらの ほこら：雲の上の神殿
+  sky: () => bgWrap(bgSky('bgSk', '#4aa8ff', '#d4ecff') + bgCloud(120, 70, 1.3, '#fff', .95) + bgCloud(560, 50, 1.1, '#fff', .9) + bgCloud(360, 130, .9, '#fff', .8) +
+    `<rect x="130" y="160" width="60" height="100" fill="#e8e4d8"/><polygon points="120,160 160,120 200,160" fill="#ffd24a"/>` +
+    `<rect x="560" y="140" width="70" height="120" fill="#e8e4d8"/><polygon points="548,140 595,96 642,140" fill="#ffd24a"/>` +
+    bgPillar(300, 26, 130, '#f2eee2', '#ffd24a') + bgPillar(474, 26, 130, '#f2eee2', '#ffd24a') + `<path d="M296 126 Q400 70 504 126" fill="none" stroke="#ffd24a" stroke-width="10"/>` +
+    `<ellipse cx="90" cy="300" rx="130" ry="30" fill="#fff"/><ellipse cx="700" cy="304" rx="150" ry="30" fill="#fff"/>` +
+    bgFloor('#f0f2fa', '#d8dcee', '#b0b8dc')),
+  // 9 へびの しんでん：ジャングルの遺跡
+  temple: () => bgWrap(bgSky('bgTe', '#1d5a40', '#7aa850') +
+    `<g opacity=".5" fill="#2f7a3a"><ellipse cx="80" cy="120" rx="90" ry="60"/><ellipse cx="720" cy="100" rx="100" ry="70"/></g>` +
+    `<path d="M240 300 V170 Q240 90 400 90 Q560 90 560 170 V300Z" fill="#5a6a48" stroke="#2f3a28" stroke-width="6"/><path d="M276 300 V176 Q276 120 400 120 Q524 120 524 176 V300Z" fill="#14201a"/>` +
+    `<path d="M356 296 Q330 260 372 240 Q410 222 380 190 Q360 170 400 150" fill="none" stroke="#6ad060" stroke-width="12" stroke-linecap="round"/><circle cx="402" cy="148" r="9" fill="#6ad060"/><circle cx="406" cy="146" r="2.5" fill="#fff"/>` +
+    bgPillar(150, 40, 110, '#6a7a54', '#c8a83a') + bgPillar(610, 40, 110, '#6a7a54', '#c8a83a') +
+    `<g fill="none" stroke="#2f8a3a" stroke-width="5" stroke-linecap="round"><path d="M0 0 Q30 60 12 140 M60 0 Q90 40 76 90 M740 0 Q712 70 730 150 M800 0 Q770 50 786 110"/></g>` +
+    bgFloor('#4a5a3a', '#38482c', '#2a3822') + `<ellipse cx="200" cy="350" rx="46" ry="9" fill="#5aa04a" opacity=".5"/><ellipse cx="640" cy="372" rx="52" ry="9" fill="#5aa04a" opacity=".5"/>`),
+  // 10 かみなりの うみ：雷の海辺
+  sea: () => bgWrap(bgSky('bgSe', '#1f2c46', '#4d6a8a') +
+    `<g fill="#141c30" opacity=".85"><ellipse cx="140" cy="50" rx="150" ry="40"/><ellipse cx="420" cy="30" rx="170" ry="40"/><ellipse cx="700" cy="56" rx="150" ry="42"/></g>` +
+    `<polygon points="560,60 520,150 552,150 516,236 600,128 564,128 604,60" fill="#fff6a0" opacity=".95"/><polygon points="560,60 520,150 552,150 516,236 600,128 564,128 604,60" fill="none" stroke="#fff" stroke-width="4" opacity=".6"/>` +
+    `<rect x="0" y="206" width="800" height="90" fill="#24607e"/><rect x="0" y="206" width="800" height="14" fill="#3a86a8"/>` +
+    `<g fill="none" stroke="#bfeaff" stroke-width="4" stroke-linecap="round" opacity=".8"><path d="M20 240 q22 -14 44 0 t44 0 M250 258 q22 -14 44 0 t44 0 M470 232 q22 -14 44 0 t44 0 M640 262 q22 -14 44 0 t44 0"/></g>` +
+    bgFloor('#cdbb92', '#e8f4ff', '#9a8a64') + bgCircles([[110, 340, 5], [330, 372, 4], [560, 348, 5], [700, 382, 4]], '#f4e4c0')),
+  // 11 やみの ざんぞう：夜のお城
+  castle: () => bgWrap(bgSky('bgCs', '#140a28', '#34174f', '#52256a') + `<circle cx="140" cy="76" r="44" fill="#e8dcff" opacity=".9"/><circle cx="154" cy="68" r="38" fill="#22103c"/>` +
+    `<g fill="#0e0820"><rect x="250" y="150" width="300" height="150"/><rect x="210" y="110" width="64" height="190"/><rect x="526" y="110" width="64" height="190"/><rect x="370" y="76" width="60" height="224"/>` +
+    `<polygon points="210,110 242,60 274,110"/><polygon points="526,110 558,60 590,110"/><polygon points="370,76 400,18 430,76"/>` +
+    `<rect x="250" y="136" width="14" height="16"/><rect x="278" y="136" width="14" height="16"/><rect x="306" y="136" width="14" height="16"/><rect x="480" y="136" width="14" height="16"/><rect x="508" y="136" width="14" height="16"/></g>` +
+    `<g fill="#ffd24a"><rect x="236" y="150" width="10" height="18"/><rect x="552" y="150" width="10" height="18"/><rect x="394" y="120" width="12" height="22"/><rect x="330" y="200" width="10" height="16"/><rect x="470" y="200" width="10" height="16"/></g>` +
+    `<path d="M380 300 V248 Q400 224 420 248 V300Z" fill="#06030f"/>` +
+    `<g fill="#0a0618"><path d="M80 150 q14 -14 26 0 q-8 -4 -13 4 q-5 -8 -13 -4Z"/><path d="M660 120 q16 -16 30 0 q-9 -5 -15 5 q-6 -10 -15 -5Z"/><path d="M700 190 q12 -12 22 0 q-7 -3 -11 3 q-4 -6 -11 -3Z"/></g>` +
+    bgFloor('#2c2540', '#201a34', '#463c68') + `<g fill="#3a3258" opacity=".6"><polygon points="90,322 150,322 142,352 78,352"/><polygon points="520,352 600,352 612,388 510,388"/></g>`),
+  // 12 ドラゴンの すみか：火山
+  volcano: () => bgWrap(bgSky('bgVo', '#2a0808', '#7a2010', '#ff7a2a') +
+    `<g fill="#3a2a2a" opacity=".7"><ellipse cx="300" cy="50" rx="120" ry="30"/><ellipse cx="520" cy="30" rx="150" ry="34"/><ellipse cx="660" cy="70" rx="110" ry="28"/></g>` +
+    `<polygon points="190,300 350,112 450,112 610,300" fill="#3a1a14"/><polygon points="350,112 450,112 478,150 322,150" fill="#52241a"/>` +
+    `<ellipse cx="400" cy="112" rx="52" ry="14" fill="#ffb03a"/><ellipse cx="400" cy="110" rx="34" ry="8" fill="#fff0a0"/>` +
+    `<path d="M400 120 Q372 196 408 252 Q420 276 446 300" fill="none" stroke="#ff7a1a" stroke-width="12" stroke-linecap="round"/><path d="M400 120 Q372 196 408 252 Q420 276 446 300" fill="none" stroke="#ffe27a" stroke-width="4" stroke-linecap="round"/>` +
+    `<polygon points="60,300 110,200 160,300" fill="#2a1410"/><polygon points="640,300 700,190 760,300" fill="#2a1410"/>` +
+    bgFloor('#3a2020', '#2a1414', '#ff6a1a') + `<g stroke="#ff8a2a" stroke-width="4" fill="none" stroke-linecap="round" opacity=".9"><path d="M80 330 L130 346 L170 336 M420 366 L470 352 L520 372 M660 334 L700 348 L740 338"/></g>`)
+};
+function bgSvg(theme) { const f = BG_THEMES[theme] || BG_THEMES.maze; return f(); }
+
+// ステージ選択の背景：空・雲・草原・遠い山（タイトルのくらい入口と差をつける）
+function selectBgSvg() {
+  return `<svg viewBox="0 0 800 450" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs>${bgGradDef('selSky', '#59b8ff', '#bfe8ff', '#e8f8ff')}</defs>` +
+    `<rect width="800" height="450" fill="url(#selSky)"/><circle cx="660" cy="84" r="70" fill="#fff6b0" opacity=".35"/><circle cx="660" cy="84" r="44" fill="#fff6b0"/>` +
+    bgCloud(120, 80, 1.4, '#fff', .95) + bgCloud(380, 130, 1, '#fff', .85) + bgCloud(560, 60, .9, '#fff', .8) +
+    `<polygon points="0,330 130,230 240,320 360,210 480,320 620,220 800,330 800,450 0,450" fill="#9ab8e8" opacity=".7"/>` +
+    `<path d="M0 340 Q200 280 420 336 T800 316 V450 H0Z" fill="#8bd47a"/><path d="M0 390 Q240 344 460 388 T800 376 V450 H0Z" fill="#5fb85a"/>` +
+    bgTree(70, 400, 1.2, '#2f8a3a', '#3fa04a') + bgTree(730, 410, 1.3, '#38963f', '#4aae52') + bgTree(560, 392, .8, '#2f8a3a', '#3fa04a') +
+    bgCircles([[160, 420, 4], [300, 436, 4], [440, 414, 4], [620, 436, 4], [200, 398, 3]], '#fff6b0') + bgCircles([[260, 422, 4], [520, 430, 4], [680, 410, 3]], '#ff9ac8') + `</svg>`;
+}
+
+/* =====================================================================
    DOM / 演出層（ブラウザのときだけ initDOM() が走る）
    ※ ロジックは上の関数で即時に進み、ここは結果（ev）を使って演出を順番に見せるだけ。
    ===================================================================== */
@@ -2061,25 +2759,33 @@ function initDOM() {
   const $ = id => document.getElementById(id);
   const root = $('game-root');
   const el = {
-    stage: $('stage'), heroPos: $('hero-pos'), heroIdle: $('hero-idle'), heroFx: $('hero-fx'),
+    stage: $('stage'), bg: $('stage-bg'), heroPos: $('hero-pos'), heroIdle: $('hero-idle'), heroFx: $('hero-fx'),
+    allyPos: $('ally-pos'), allyIdle: $('ally-idle'), allyFx: $('ally-fx'), allyName: $('ally-name'),
     enemyPos: $('enemy-pos'), enemyBody: $('enemy-body'), enemyIdle: $('enemy-idle'), enemyFx: $('enemy-fx'),
     flash: $('flash'), msg: $('msg'), banner: $('banner'), buffs: $('buffs'), lvup: $('lvup'), chestBtn: $('chest-btn'),
-    heroLv: $('hero-lv'), heroFill: $('hero-hp-fill'), heroNum: $('hero-hp-num'), stoneBar: $('stones-bar'), stoneNum: $('stones-num'),
+    heroLv: $('hero-lv'), heroBar: $('hero-hp-bar'), heroFill: $('hero-hp-fill'), heroNum: $('hero-hp-num'), compChip: $('comp-chip'),
+    tileStones: $('tile-stones'), tileAtk: $('tile-atk'), tileDef: $('tile-def'), stStones: $('st-stones'), stAtk: $('st-atk'), stDef: $('st-def'),
     xpFill: $('xp-fill'), xpNum: $('xp-num'), gear: $('gear'),
     enemyFill: $('enemy-hp-fill'), enemyNum: $('enemy-hp-num'), enemyName: $('enemy-name'),
     stageLabel: $('stage-label'), floorCount: $('floor-count'),
     qtext: $('qtext'), ans: $('ans'), tnum: $('tnum'), timer: $('timer'), timerFill: $('timer-fill'),
-    pad: $('pad'), spells: $('spells'), items: $('items'), mute: $('mute-btn'), quit: $('quit-btn'),
+    pad: $('pad'), spells: $('spells'), items: $('items'), mute: $('mute-btn'), quit: $('quit-btn'), pauseBtn: $('pause-btn'), pauseLeft: $('pause-left'),
     diceWrap: $('dice-wrap'), dice: $('dice'), diceLabel: $('dice-label'),
-    ovTitle: $('ov-title'), ovStages: $('ov-stages'), ovComp: $('ov-companion'), ovEquip: $('ov-equip'), ovShop: $('ov-shop'), ovClear: $('ov-clear'), ovOver: $('ov-over'),
-    stageGrid: $('stage-grid'), compGrid: $('comp-grid'), compTitle: $('comp-title')
+    ovTitle: $('ov-title'), ovStages: $('ov-stages'), ovComp: $('ov-companion'), ovConfirm: $('ov-confirm'), ovEquip: $('ov-equip'), ovShop: $('ov-shop'),
+    ovCompare: $('ov-compare'), ovPause: $('ov-pause'), ovClear: $('ov-clear'), ovOver: $('ov-over'),
+    stageGrid: $('stage-grid'), selHero: $('sel-hero'), selBg: $('sel-bg'), compGrid: $('comp-grid'), compTitle: $('comp-title'), compSub: $('comp-sub'),
+    btnContinue: $('btn-continue'), continueSub: $('continue-sub'), btnNew: $('btn-new'), btnCompChange: $('btn-comp-change'),
+    cmpTitle: $('cmp-title'), cmpGrid: $('cmp-grid'), cmpRows: $('cmp-rows'), btnCmpBuy: $('btn-cmp-buy'), pauseLeft2: $('pause-left2'),
+    traderList: $('trader-list'), saveWarn: $('save-warn')
   };
-  const ui = { busy: false, enemyView: null, gearKey: '', lastLimit: 0, quitTimer: null, pendingStage: null, shopShown: false };
+  const ui = { busy: false, enemyView: null, gearKey: '', allyKey: '', themeKey: '', lastLimit: 0, quitTimer: null, compMode: null, shopShown: false, cmpIndex: null };
   let last = performance.now();
   function resetClock() { last = performance.now(); }
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const showOv = (o, on) => o.classList.toggle('show', on);
   const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const rarName = r => BALANCE.rarity.names[r || 'normal'];
+  const rarTag = r => `<span class="rar ${r || 'normal'}">${rarName(r)}</span>`;
 
   function playAnim(node, cls, ms) {
     node.classList.remove(cls); void node.offsetWidth; node.classList.add(cls);
@@ -2108,14 +2814,24 @@ function initDOM() {
     root.style.setProperty('--enemy-step', -Math.max(24, gap * 0.55 + e.width * 0.12) + 'px');
   }
   function flashRed() { el.flash.classList.remove('on'); void el.flash.offsetWidth; el.flash.classList.add('on'); }
-
-  /* ---------- 勇者まわり ---------- */
-  function renderHp() { setBar(el.heroFill, el.heroNum, state.hero.hp, state.hero.maxHp); }
-  function renderStones() {
-    const h = state.hero, sp = COMPANIONS[h.companion].sp;
-    el.stoneNum.textContent = 'ませき ◆×' + h.stones;
-    el.stoneBar.classList.toggle('full', h.stones >= sp.cost);
+  // 戦闘背景：ステージごとに差し替える
+  function applyTheme(stageIndex) {
+    const st = STAGES[stageIndex]; if (!st || ui.themeKey === st.theme) return;
+    ui.themeKey = st.theme; el.bg.innerHTML = bgSvg(st.theme); el.stage.dataset.theme = st.theme;
   }
+
+  /* ---------- 勇者・仲間まわり ---------- */
+  function setBoost(node, on, text) { if (on) node.dataset.boost = text; else delete node.dataset.boost; }
+  function renderHp() { setBar(el.heroFill, el.heroNum, state.hero.hp, state.hero.maxHp); }
+  function renderStats() {
+    const h = state.hero, c = COMPANIONS[h.companion], p = c.passive, tag = '×' + p.mult;
+    el.stStones.textContent = h.stones; el.stAtk.textContent = shownAttack(h); el.stDef.textContent = shownDefense(h);   // 仲間の倍率を掛けたあとの数値
+    setBoost(el.tileStones, p.kind === 'stones', tag); setBoost(el.tileAtk, p.kind === 'attack', tag);
+    setBoost(el.tileDef, p.kind === 'defense', tag); setBoost(el.heroBar, p.kind === 'maxHp', tag);
+    // バード同行のときは、いまのステージの宝箱率の実効値（％／フロア）も出す
+    el.compChip.textContent = c.name + '：' + p.label + (p.kind === 'chest' && state.floorCount > 0 ? '（' + chestPctText(h, state.floorCount) + '／フロア）' : '');
+  }
+  function chestPctText(hero, floors) { return (Math.round(chestChance(hero, floors) * 1000) / 10) + '%'; }
   function renderXp() {
     const h = state.hero;
     el.heroLv.textContent = 'Lv ' + h.level;
@@ -2123,50 +2839,64 @@ function initDOM() {
     else setGauge(el.xpFill, el.xpNum, h.xp, xpNeeded(h.level), 'EXP ' + h.xp + ' / ' + xpNeeded(h.level));
   }
   function renderGear() {
-    const h = state.hero, w = EQUIP[h.weapon], s = EQUIP[h.shield], r = h.ring ? ITEMS[h.ring] : null;
-    const key = h.weapon + '|' + h.shield + '|' + (h.ring || '');
+    const h = state.hero, key = h.weapon + '|' + h.shield;
     if (key === ui.gearKey) return;
     ui.gearKey = key;
-    el.gear.innerHTML =
-      `<span class="gchip" title="${esc(w.desc)}">${equipIconSvg(w.id)}<span>${w.name}</span></span>` +
-      `<span class="gchip" title="${esc(s.desc)}">${equipIconSvg(s.id)}<span>${s.name}</span></span>` +
-      `<span class="gchip${r ? '' : ' ring-none'}">${r ? ringIconSvg(r.id) : ''}<span>${r ? r.name : 'ゆびわ なし'}</span></span>`;
+    el.gear.innerHTML = [h.weapon, h.shield].map(id => {
+      const e = EQUIP[id];
+      return `<div class="lo-eq r-${e.rarity || 'normal'}" title="${esc(e.desc)}">${equipIconSvg(id)}<span class="lo-t"><b>${e.name}</b><small>${e.desc}</small></span></div>`;
+    }).join('');
     el.heroIdle.innerHTML = heroSvg(h.weapon, h.shield);
+  }
+  function renderAlly() {
+    const h = state.hero, tired = state.run.tired, key = h.companion + '|' + tired;
+    if (key !== ui.allyKey) { ui.allyKey = key; el.allyIdle.innerHTML = companionSvg(h.companion, tired); el.allyName.textContent = COMPANIONS[h.companion].name; }
+    el.allyPos.classList.toggle('tired', tired);
   }
   function renderBuffs() {
     const h = state.hero, chips = [];
-    h.buffs.forEach(b => chips.push(`<span class="chip ${b.source === 'ring' ? 'ringc' : 'sp'}">${b.name}　あと${b.remaining}もん</span>`));
+    h.buffs.forEach(b => chips.push(b.scope === 'enemy' ? `<span class="chip sp">${b.name}（この てきの あいだ）</span>` : `<span class="chip ringc">${b.name}　あと${b.remaining}もん</span>`));
+    if (state.run.guards > 0) chips.push(`<span class="chip guard">ガード　あと${state.run.guards}かい</span>`);
     if (state.slowNext) chips.push('<span class="chip warn">つぎの もんだい じかん ちぢみ！</span>');
     el.buffs.innerHTML = chips.join('');
     el.heroPos.classList.toggle('buff-atk', h.buffs.some(b => b.kind === 'mult' || b.kind === 'power'));
-    el.heroPos.classList.toggle('buff-def', h.buffs.some(b => b.kind === 'guard'));
+    el.heroPos.classList.toggle('buff-def', h.buffs.some(b => b.kind === 'guard') || state.run.guards > 0);
   }
   function buildSpecial() {
     const c = COMPANIONS[state.hero.companion], sp = c.sp;
     el.spells.innerHTML =
       `<button class="spell" type="button" tabindex="-1" data-type="${sp.kind}">` +
-      `<span class="sp-key">Q</span><span class="sp-name"><span class="sp-who">${c.id === 'solo' ? 'ゆうしゃ' : c.name}</span>${sp.name}</span>` +
-      `<span class="sp-meta">◆${sp.cost} つかう</span><span class="sp-desc">${sp.desc}</span></button>`;
+      `<span class="sp-key">Q</span><span class="sp-name"><span class="sp-who">${c.name}</span>${sp.name}</span>` +
+      `<span class="sp-status"></span><span class="sp-short">${sp.short}</span></button>`;
   }
   function renderSpecial() {
-    const h = state.hero, sp = COMPANIONS[h.companion].sp, b = el.spells.querySelector('.spell');
+    const h = state.hero, c = COMPANIONS[h.companion], sp = c.sp, b = el.spells.querySelector('.spell');
     if (!b) return;
-    const enough = h.stones >= sp.cost, active = h.buffs.some(x => x.source === 'special');
-    const usable = enough && state.phase === 'battle' && !active && (sp.kind !== 'heal' || h.hp < h.maxHp);
-    b.classList.toggle('nostone', !enough);
+    const tired = state.run.tired;
+    const usable = !tired && state.phase === 'battle' && (sp.kind !== 'heal' || h.hp < h.maxHp);
+    b.classList.toggle('tired', tired);
     b.classList.toggle('ready', usable);
-    b.classList.toggle('active-sp', active);
+    b.classList.toggle('active-sp', h.buffs.some(x => x.source === 'special') || (sp.kind === 'guard' && state.run.guards > 0));
+    const st = b.querySelector('.sp-status');
+    if (sp.kind === 'guard' && state.run.guards > 0) st.textContent = 'ガード のこり ' + state.run.guards + 'かい' + (tired ? '（つかれた…）' : '');
+    else st.textContent = tired ? 'つかった（なかまは つかれた…）' : '1ステージに 1かい';
   }
   function renderItems() {
-    const h = state.hero, r = h.ring ? ITEMS[h.ring] : null;
+    const h = state.hero, r = h.ring ? ITEMS[h.ring] : null, tired = state.run.tired;
+    const allyRing = !!r && r.kind === 'ally';
+    const ringSub = !r ? '—' : r.passive ? 'じどう（もっているだけ）' : allyRing ? (tired ? 'タップで なかまが げんきに' : 'なかまは まだ げんき') : 'タップで つかう';
     el.items.innerHTML =
       `<button class="item-btn${h.herbs > 0 ? '' : ' empty'}" type="button" tabindex="-1" data-kind="herb" data-act="herb">` +
       `<span class="item-key">H</span><span class="row">${herbIconSvg()}<span class="nm">やくそう</span><span class="ct">×${h.herbs}</span></span><span class="sub">HP ${Math.round(ITEMS.herb.healRate * 100)}%かいふく</span></button>` +
-      `<button class="item-btn${r ? '' : ' empty'}" type="button" tabindex="-1" data-kind="ring" data-act="ring"${r && r.passive ? ' data-passive="1"' : ''}>` +
+      `<button class="item-btn${r ? '' : ' empty'}${allyRing && !tired ? ' nouse' : ''}" type="button" tabindex="-1" data-kind="ring" data-act="ring"${r && r.passive ? ' data-passive="1"' : ''}${allyRing ? ' data-ally="1"' : ''}>` +
       `<span class="item-key">R</span><span class="row">${r ? ringIconSvg(r.id) : ''}<span class="nm">${r ? r.name : 'ゆびわ なし'}</span></span>` +
-      `<span class="sub">${r ? (r.passive ? 'じどう（もっているだけ）' : 'タップで つかう') : '—'}</span></button>`;
+      `<span class="sub">${ringSub}</span></button>`;
   }
-  function renderHero() { renderHp(); renderStones(); renderXp(); renderGear(); renderBuffs(); renderSpecial(); renderItems(); }
+  function renderPause() {
+    el.pauseLeft.textContent = state.run.pauses;
+    el.pauseBtn.disabled = !(state.phase === 'battle' && state.run.pauses > 0 && !!state.problem) && !state.paused;
+  }
+  function renderHero() { renderHp(); renderStats(); renderXp(); renderGear(); renderAlly(); renderBuffs(); renderSpecial(); renderItems(); renderPause(); }
 
   /* ---------- 敵・問題・タイマー ---------- */
   function enemyLabel(e) {
@@ -2210,7 +2940,7 @@ function initDOM() {
     const r = state.timeLimit > 0 ? clamp(state.timeLeft / state.timeLimit, 0, 1) : 0;
     el.timerFill.style.width = (r * 100) + '%';
     el.timerFill.className = 'timer-fill' + (r < 0.25 ? ' low' : r < 0.5 ? ' mid' : '');
-    el.tnum.textContent = state.phase === 'battle' && state.problem ? 'のこり ' + Math.ceil(state.timeLeft) + ' びょう' : ' ';
+    el.tnum.textContent = state.phase === 'battle' && state.problem ? 'のこり ' + Math.ceil(state.timeLeft) + ' びょう' : ' ';
     if (state.timeLimit > ui.lastLimit + 1 && ui.lastLimit > 0) playAnim(el.timer, 'timer-plus', 800);
     ui.lastLimit = state.timeLimit;
   }
@@ -2225,13 +2955,14 @@ function initDOM() {
   function syncPhase() {
     const ph = state.phase;
     Object.keys(OVERLAYS).forEach(k => showOv(el[OVERLAYS[k]], k === ph));
-    if (ph !== 'stageSelect') showOv(el.ovComp, false);
+    if (ph !== 'shop') showOv(el.ovCompare, false);
+    showOv(el.ovPause, !!state.paused && ph === 'battle');
     root.classList.toggle('chest-phase', ph === 'chest');
     el.stage.classList.toggle('chest-on', ph === 'chest');
     el.chestBtn.classList.toggle('show', ph === 'chest' && !!state.chest && !state.chest.opened);
     if (ph === 'battle') {
       el.heroPos.classList.remove('down');
-      buildSpecial();
+      applyTheme(state.stageIndex); buildSpecial();
       if (ui.enemyView !== state.enemy) { showEnemy(state.enemy, true); renderAll(); introEnemy(); } else renderAll();
     } else if (ph === 'chest') {
       renderAll();
@@ -2241,7 +2972,7 @@ function initDOM() {
     else if (ph === 'stageClear') { renderHero(); buildClear(); }
     else if (ph === 'gameOver') { renderHero(); buildOver(); }
     else if (ph === 'stageSelect') { ui.enemyView = null; buildStages(); }
-    else if (ph === 'title') { /* そのまま */ }
+    else if (ph === 'title') { buildTitle(); }
   }
   async function introEnemy() {
     const e = state.enemy;
@@ -2256,77 +2987,155 @@ function initDOM() {
     renderTimer();
   }
 
-  /* ---------- ステージ選択・仲間選択 ---------- */
+  /* ---------- タイトル（つづきから／さいしょから／なかまを かえる） ---------- */
+  function buildTitle() {
+    const sv = readSave(), has = !!sv;
+    el.btnContinue.hidden = !has;
+    if (has) el.continueSub.textContent = 'Lv ' + sv.level + '　◆' + sv.stones + '　なかま：' + COMPANIONS[sv.companion].name + (sv.shopDue.length ? '　トレジャーハンターが まっているよ！' : '');
+    el.btnCompChange.hidden = !(has || state.active);
+    const src = state.active ? state.hero : sv;
+    $('title-art').innerHTML = '<div class="gate-bg">' + gateSvg() + '</div><div class="heroes">' +
+      heroSvg(src ? src.weapon : 'flame_sword', src ? src.shield : 'iron_shield') + (src ? companionSvg(src.companion, false) : '') +
+      ['almiraj', 'slime', 'bigeye', 'dragon'].map(id => enemySvg(Object.assign({ isBoss: false }, MONSTERS[id]))).join('') + '</div>';
+  }
+  function openCompanion(mode) {
+    ui.compMode = mode;
+    const cur = mode === 'change' && state.active ? state.hero.companion : null;
+    el.compTitle.textContent = mode === 'new' ? 'ぼうけんの なかまを えらべ！' : 'なかまを かえる';
+    el.compSub.textContent = 'なかまは かならず 1にん（ひよう なし！）。いつも ちからを かしてくれるよ。スペシャルは 1ステージに 1かいだけ。あとから タイトルで かえられるよ';
+    el.compGrid.innerHTML = COMPANION_ORDER.map(id => {
+      const c = COMPANIONS[id], sp = c.sp;
+      return `<button class="pcard${cur === id ? ' sel' : ''}" type="button" data-comp="${id}" style="--cc:${c.color}">` +
+        `<span class="c-art">${companionSvg(id, false)}</span><span class="c-name">${c.name}</span>` +
+        `<span class="c-pass">いつも ${c.passive.label}</span>` +
+        `<span class="c-sp"><b>スペシャル：${sp.name}</b> <i>1ステージに 1かい</i><br>${sp.desc}</span></button>`;
+    }).join('');
+    showOv(el.ovComp, true);
+  }
+  function pickCompanion(id) {
+    if (ui.compMode === 'new') {
+      const r = newGame(id); if (!r.ok) { Sound.play('denied'); return; }
+      showOv(el.ovComp, false); ui.compMode = null; ui.enemyView = null; ui.gearKey = ''; ui.allyKey = '';
+      Sound.play('select'); toStageSelect(); syncPhase();
+    } else if (ui.compMode === 'change') {
+      if (!state.active) loadGame();
+      const r = setCompanion(id); if (!r.ok) { Sound.play('denied'); return; }
+      showOv(el.ovComp, false); ui.compMode = null; ui.allyKey = '';
+      Sound.play('select'); buildTitle();
+    }
+  }
+
+  /* ---------- ステージ選択（全ステージ最初から選べる） ---------- */
   function problemLabel(band) {
     const carry = band.carry <= 0 ? 'くり上がりなし' : band.carry >= 1 ? 'くり上がりあり' : 'くり上がり あり・なし';
     return band.digitsA + 'けた＋' + band.digitsB + 'けた　' + carry;
   }
   function buildStages() {
-    const prog = state.progress;
+    const prog = state.progress, h = state.hero;
+    el.selHero.innerHTML = `<span>Lv <b>${h.level}</b></span><span>ませき <b>◆${h.stones}</b></span><span>${esc(EQUIP[h.weapon].name)}</span><span>${esc(EQUIP[h.shield].name)}</span>` +
+      `<span>やくそう <b>×${h.herbs}</b></span><span>なかま <b>${COMPANIONS[h.companion].name}</b></span>`;
     el.stageGrid.innerHTML = STAGES.map((st, i) => {
-      const locked = i >= prog.unlocked, cleared = prog.cleared.indexOf(i) >= 0;
+      const cleared = prog.cleared.indexOf(i) >= 0;
       const band = PROBLEM_BANDS[st.band], boss = MONSTERS[st.boss];
-      return `<button class="scard${locked ? ' locked' : ''}${cleared ? ' cleared' : ''}" type="button" data-stage="${i}"${locked ? ' disabled' : ''}>` +
-        `<span class="s-num">ステージ ${i + 1}</span><span class="s-mark">${cleared ? '★クリア' : locked ? 'ロック' : ''}</span>` +
+      const tl = stageTimeLimit(i, h);   // 仲間の倍率・武器・盾の延長を反映した、実際の制限時間
+      const chestLine = COMPANIONS[h.companion].passive.kind === 'chest' ? `<span class="st-card-extra">たからばこ 1フロア ${chestPctText(h, st.floors)}</span>` : '';
+      return `<button class="scard${cleared ? ' cleared' : ''}" type="button" data-stage="${i}">` +
+        `<span class="s-num">ステージ ${i + 1}</span><span class="s-mark">${cleared ? '★クリア' : ''}</span>` +
         `<span class="s-art">${enemySvg(Object.assign({ isBoss: true }, boss))}</span>` +
         `<span class="s-name">${st.name}</span>` +
-        `<span class="s-info">${st.floors}フロア　ボス：${locked ? '？？？' : boss.name}<br>${problemLabel(band)}<br>せいげん ${band.time}びょう</span></button>`;
+        `<span class="s-info">${st.floors}フロア　ボス：${boss.name}<br>${problemLabel(band)}<br>せいげん ${tl}びょう${chestLine}</span></button>`;
     }).join('');
+    // クリア済みなのに まだ会っていないトレジャーハンターがいれば、ここから会いに行ける
+    // 買い物がまだのステージごとにボタンを出す（複数）
+    const dues = prog.shopDue.filter(n => prog.cleared.indexOf(n) >= 0);
+    el.traderList.hidden = !dues.length;
+    el.traderList.innerHTML = dues.map(n => `<button class="trader-due" type="button" data-trader="${n}">ステージ${n + 1}の トレジャーハンターに あう！</button>`).join('');
   }
-  function openCompanion(i) {
-    ui.pendingStage = i;
-    el.compTitle.textContent = 'ステージ' + (i + 1) + '　なかまを えらべ！';
-    el.compGrid.innerHTML = COMPANION_ORDER.map(id => {
-      const c = COMPANIONS[id], sp = c.sp, poor = BALANCE.startStones < c.hire;
-      return `<button class="pcard${poor ? ' poor' : ''}" type="button" data-comp="${id}" style="--cc:${c.color}">` +
-        `<span class="c-art">${companionSvg(id)}</span><span class="c-name">${id === 'solo' ? 'なし（ひとりで）' : c.name}</span>` +
-        `<span class="c-hire">${c.hire > 0 ? 'やとう ◆' + c.hire : 'ひよう なし'}</span>` +
-        `<span class="c-sp"><b>${sp.name}</b> <i>はつどう ◆${sp.cost}</i><br>${sp.desc}</span></button>`;
-    }).join('');
-    showOv(el.ovComp, true);
-  }
-  function beginStage(i, companionId) {
-    const r = startStage(i, companionId);
+  function beginStage(i) {
+    const r = startStage(i);
     if (!r.ok) { Sound.play('denied'); return; }
-    ui.enemyView = null; ui.gearKey = ''; ui.lastLimit = 0;
+    ui.enemyView = null; ui.gearKey = ''; ui.allyKey = ''; ui.lastLimit = 0;
+    applyTheme(i);
     Sound.play('select');
-    showOv(el.ovComp, false);
     syncPhase();
   }
 
-  /* ---------- 装備選択 ---------- */
-  function defOf(kind, id) { return kind === 'ring' ? ITEMS[id] : EQUIP[id]; }
+  /* ---------- 装備選択（宝箱で見つけたとき） ---------- */
   function buildEquip() {
     const p = state.pending; if (!p) return;
     const kindName = { weapon: 'ぶき', shield: 'たて', ring: 'ゆびわ' }[p.kind];
-    document.getElementById('equip-title').textContent = 'あたらしい ' + kindName + 'を てにいれた！';
-    document.getElementById('equip-sub').textContent = 'どちらを つかう？（えらばなかった ほうは なくなるよ）';
+    $('equip-title').textContent = 'あたらしい ' + kindName + 'を てにいれた！';
+    $('equip-sub').textContent = 'どちらを つかう？（えらばなかった ほうは なくなるよ）';
     const card = (id, isNew) => {
       const d = defOf(p.kind, id);
       return `<button class="eq-card${isNew ? ' new' : ''}" type="button" data-keep="${isNew ? 1 : 0}"><span class="e-tag">${isNew ? 'あたらしい' : 'いまの'}</span>` +
-        `<span class="e-art">${p.kind === 'ring' ? ringIconSvg(id) : equipIconSvg(id)}</span><span class="e-name">${d.name}</span><span class="e-desc">${d.desc}</span><span class="e-use">${isNew ? 'これにする' : 'このまま'}</span></button>`;
+        `<span class="e-art">${p.kind === 'ring' ? ringIconSvg(id) : equipIconSvg(id)}</span><span class="e-name">${d.name}</span>${p.kind === 'ring' ? '' : rarTag(d.rarity)}<span class="e-desc">${d.desc}</span><span class="e-use">${isNew ? 'これにする' : 'このまま'}</span></button>`;
     };
-    document.getElementById('equip-grid').innerHTML = card(p.oldId, false) + card(p.newId, true);
+    $('equip-grid').innerHTML = card(p.oldId, false) + card(p.newId, true);
     Sound.play('chest');
   }
 
-  /* ---------- トレジャーハンター ---------- */
+  /* ---------- トレジャーハンター＋購入前の比較画面 ---------- */
   function buildShop() {
     const h = state.hero, shop = state.shop; if (!shop) return;
-    document.getElementById('shop-stones').textContent = 'ませき ◆×' + h.stones;
-    document.getElementById('shop-grid').innerHTML = shop.offers.map((o, i) => {
+    $('shop-stones').textContent = 'ませき ◆×' + h.stones;
+    $('shop-grid').innerHTML = shop.offers.map((o, i) => {
       const d = defOf(o.kind, o.id);
       const stateTxt = o.sold ? 'かった！' : shop.boughtMain ? 'もう かえない' : h.stones < o.price ? 'ませきが たりない' : '';
       const off = o.sold || shop.boughtMain || h.stones < o.price;
-      return `<button class="shop-item${off ? ' off' : ''}" type="button" data-offer="${i}"><span class="i-art">${o.kind === 'ring' ? ringIconSvg(o.id) : equipIconSvg(o.id)}</span>` +
-        `<span class="i-name">${d.name}</span><span class="i-desc">${d.desc}</span><span class="i-price">◆${o.price}</span><span class="i-state">${stateTxt}</span></button>`;
+      return `<button class="shop-item r-${o.rarity}${off ? ' off' : ''}" type="button" data-offer="${i}"><span class="i-art">${o.kind === 'ring' ? ringIconSvg(o.id) : equipIconSvg(o.id)}</span>` +
+        `<span class="i-tag">${rarTag(o.rarity)}</span><span class="i-name">${d.name}</span><span class="i-desc">${d.desc}</span><span class="i-price">◆${o.price}</span><span class="i-state">${stateTxt}</span></button>`;
     }).join('');
-    const poor = h.stones < shop.herbPrice;
-    document.getElementById('shop-herb').innerHTML = herbIconSvg() +
-      `<span class="h-txt">やくそう　◆${shop.herbPrice}<small>HP ${Math.round(ITEMS.herb.healRate * 100)}%かいふく ／ もっている ×${h.herbs}（いくつでも かえるよ）</small></span>` +
-      `<button class="ghost-btn" type="button" id="btn-buy-herb"${poor ? ' style="filter:grayscale(.8) brightness(.6)"' : ''}>${poor ? 'ませきが たりない' : 'かう'}</button>`;
-    document.getElementById('btn-shop-leave').textContent = shop.boughtMain ? 'さきへ すすむ' : 'かわない';
+    const left = Math.max(0, BALANCE.trader.herbPerVisit - shop.herbsBought), full = h.herbs >= BALANCE.herbMax, poor = h.stones < shop.herbPrice;
+    const can = !full && left > 0 && !poor;
+    const label = full ? 'もう もてない' : left <= 0 ? 'ここまで（1かいに ' + BALANCE.trader.herbPerVisit + 'こ）' : poor ? 'ませきが たりない' : 'かう';
+    $('shop-herb').innerHTML = herbIconSvg() +
+      `<span class="h-txt">やくそう　◆${shop.herbPrice}<small>HP ${Math.round(ITEMS.herb.healRate * 100)}%かいふく ／ もっている ×${h.herbs}／${BALANCE.herbMax} ／ このかいもので あと ${left}こ</small></span>` +
+      `<button class="ghost-btn" type="button" id="btn-buy-herb"${can ? '' : ' style="filter:grayscale(.8) brightness(.6)"'}>${label}</button>`;
     if (!ui.shopShown) { ui.shopShown = true; showBanner('トレジャーハンター', 'item'); Sound.play('chest'); }
+  }
+  const EFFECT_ROWS = [
+    { k: 'dmgFlat', label: 'ダメージ', def: 0, fmt: v => '+' + v },
+    { k: 'dmgRate', label: 'ダメージ ばいりつ', def: 1, fmt: v => '×' + v },
+    { k: 'extraChance', label: 'ついかダメージ', def: 0, fmt: v => Math.round(v * 100) + '%' },
+    { k: 'timeBonus', label: 'せいげんじかん', def: 0, fmt: v => '+' + v + 'びょう' },
+    { k: 'reduce', label: 'うけるダメージ', def: 0, fmt: v => '−' + v }
+  ];
+  function effectRows(oldD, newD) {
+    const val = (d, r) => (d && d[r.k] != null ? d[r.k] : r.def);
+    return EFFECT_ROWS.filter(r => val(oldD, r) !== r.def || val(newD, r) !== r.def).map(r => {
+      const a = val(oldD, r), b = val(newD, r), cls = b > a ? 'up' : b < a ? 'down' : '';
+      return `<div class="cmp-row ${cls}"><span class="lbl">${r.label}</span><span class="old">${r.fmt(a)}</span><span class="arrow2">→</span><span class="new">${r.fmt(b)}</span></div>`;
+    }).join('');
+  }
+  function openCompare(i) {
+    const shop = state.shop, h = state.hero; if (!shop) return;
+    const o = shop.offers[i]; if (!o) return;
+    if (o.sold || shop.boughtMain || h.stones < o.price) { Sound.play('denied'); return; }
+    ui.cmpIndex = i;
+    const curId = o.kind === 'ring' ? h.ring : h[o.kind];
+    const kindName = { weapon: 'ぶき', shield: 'たて', ring: 'ゆびわ' }[o.kind];
+    el.cmpTitle.textContent = kindName + 'を くらべてみよう';
+    const card = (id, isNew) => {
+      if (!id) return `<div class="cmp-card"><span class="e-tag">いまの</span><span class="e-art"></span><span class="e-name">なし</span><span class="e-desc">（なにも もっていない）</span></div>`;
+      const d = defOf(o.kind, id);
+      return `<div class="cmp-card${isNew ? ' new' : ''}"><span class="e-tag">${isNew ? 'かう' : 'いまの'}</span><span class="e-art">${o.kind === 'ring' ? ringIconSvg(id) : equipIconSvg(id)}</span>` +
+        `<span class="e-name">${d.name}</span>${rarTag(d.rarity)}<span class="e-desc">${d.desc}</span></div>`;
+    };
+    el.cmpGrid.innerHTML = card(curId, false) + card(o.id, true);
+    el.cmpRows.innerHTML = (o.kind === 'ring' ? '' : effectRows(defOf(o.kind, curId), defOf(o.kind, o.id))) +
+      `<div class="cmp-note" style="color:#cfd8ff">かうと じどうで そうびして、いまの ${kindName}は てばなすよ</div>`;
+    el.btnCmpBuy.textContent = 'かう　◆' + o.price;
+    el.btnCmpBuy.classList.remove('off');
+    showOv(el.ovCompare, true); Sound.play('tap');
+  }
+  function closeCompare() { ui.cmpIndex = null; showOv(el.ovCompare, false); }
+  function confirmBuy() {
+    const i = ui.cmpIndex; if (i == null) return;
+    const r = shopBuy(i);
+    if (!r.ok) { Sound.play('denied'); playAnim(el.btnCmpBuy, 'deny', 320); return; }
+    closeCompare(); Sound.play('coin'); renderHero(); buildShop();
+    showBanner(defOf(r.kind, r.itemId).name + ' を そうびした！', 'item');
   }
 
   /* ---------- クリア・ゲームオーバー ---------- */
@@ -2334,13 +3143,13 @@ function initDOM() {
   function buildClear() {
     const r = calcResult(), st = STAGES[state.stageIndex];
     const star = r.accuracy >= 90 ? 3 : r.accuracy >= 70 ? 2 : 1;
-    document.getElementById('clear-sub').innerHTML = (state.enemy ? state.enemy.name : 'ボス') + 'を たおした！<br>ステージ' + (state.stageIndex + 1) + '「' + st.name + '」クリア！';
-    document.getElementById('clear-stars').innerHTML = [1, 2, 3].map(n => starSvg(n <= star ? '#ffc83a' : '#3b4585')).join('');
-    document.getElementById('clear-stats').innerHTML = statBox('せいかいりつ', r.accuracy + '<small>%</small>') + statBox('せいかい', r.correct + '<small>もん</small>') +
+    $('clear-sub').innerHTML = (state.enemy ? state.enemy.name : 'ボス') + 'を たおした！<br>ステージ' + (state.stageIndex + 1) + '「' + st.name + '」クリア！';
+    $('clear-stars').innerHTML = [1, 2, 3].map(n => starSvg(n <= star ? '#ffc83a' : '#3b4585')).join('');
+    $('clear-stats').innerHTML = statBox('せいかいりつ', r.accuracy + '<small>%</small>') + statBox('せいかい', r.correct + '<small>もん</small>') +
       statBox('たおした てき', r.defeated + '<small>たい</small>') + statBox('レベル', 'Lv ' + r.level);
-    const last = state.stageIndex >= STAGES.length - 1;
-    document.getElementById('btn-next-stage').style.display = last ? 'none' : '';
-    if (last) document.getElementById('clear-sub').innerHTML += '<br>ワールド1 ぜんぶ クリア！ おめでとう！';
+    const allDone = state.progress.cleared.length >= STAGES.length;
+    if (allDone) $('clear-sub').innerHTML += '<br>ワールド1 ぜんぶ クリア！ おめでとう！';
+    $('btn-clear-next').textContent = BALANCE.trader.afterClearChance >= 1 ? 'トレジャーハンターに あう' : 'ステージせんたくへ';
     const cf = $('confetti'); cf.innerHTML = '';
     const cols = ['#ffc83a', '#ff5a3a', '#5fd6ff', '#8dff86', '#d39bff'];
     for (let n = 0; n < 40; n++) {
@@ -2353,8 +3162,8 @@ function initDOM() {
   }
   function buildOver() {
     const r = calcResult();
-    document.getElementById('over-sub').innerHTML = (state.enemy ? state.enemy.name : 'てき') + 'に やられてしまった…！<br>もういちど ちょうせんしよう！（ステージ' + (state.stageIndex + 1) + ' フロア' + (state.floorIndex + 1) + '）';
-    document.getElementById('over-stats').innerHTML = statBox('せいかいりつ', r.accuracy + '<small>%</small>') + statBox('たおした てき', r.defeated + '<small>たい</small>') +
+    $('over-sub').innerHTML = (state.enemy ? state.enemy.name : 'てき') + 'に やられてしまった…！<br>けいけんちも ませきも もちものも そのまま！ もういちど ちょうせんしよう！（ステージ' + (state.stageIndex + 1) + ' フロア' + (state.floorIndex + 1) + '）';
+    $('over-stats').innerHTML = statBox('せいかいりつ', r.accuracy + '<small>%</small>') + statBox('たおした てき', r.defeated + '<small>たい</small>') +
       statBox('レベル', 'Lv ' + r.level) + statBox('せいかい', r.correct + '<small>もん</small>');
     Sound.play('gameover');
   }
@@ -2372,7 +3181,7 @@ function initDOM() {
     el.enemyPos.classList.add('defeated');
     playAnim(el.enemyBody, 'defeat', 800); Sound.play('defeat');
     floatText(el.enemyFx, 'EXP +' + ev.xp, 'xp'); floatText(el.enemyFx, 'ませき ◆+' + ev.stones, 'stone');
-    renderStones(); renderXp();
+    renderStats(); renderXp();
     await wait(850);
     for (const lu of ev.levelUps) {
       renderHero(); showLevelUp(lu);
@@ -2392,9 +3201,9 @@ function initDOM() {
       Sound.play(ev.lightning ? 'thunder' : 'attack');
       fx(el.enemyFx, 'slash' + (ev.damage >= 20 ? ' big' : ''), slashHtml, 700);
       el.enemyBody.classList.add('hit'); playAnim(el.enemyBody, 'hit-anim', 560);
-      const total = ev.damage + ev.extraDamage;
       floatText(el.enemyFx, '-' + ev.damage, ev.damage >= 20 ? 'big' : (state.hero.buffs.length ? 'buffed' : ''));
       if (ev.lightning) { floatText(el.enemyFx, '-' + ev.extraDamage, 'light'); showBanner('いなずま！ ついか +' + ev.extraDamage, 'hsp'); }
+      if (ev.drained > 0) { floatText(el.heroFx, '+' + ev.drained, 'heal'); renderHp(); }
       setBar(el.enemyFill, el.enemyNum, ev.enemyHpAfter, view.maxHp);
       await wait(520);
       el.enemyBody.classList.remove('hit');
@@ -2411,7 +3220,7 @@ function initDOM() {
       playAnim(el.enemyPos, 'attack', 900);
       await wait(380);
       if (a.blocked) {
-        Sound.play('buff'); floatText(el.heroFx, 'ガード！', 'guard'); playAnim(el.heroPos, 'cast', 600);
+        Sound.play('buff'); floatText(el.heroFx, a.knightGuard ? 'ガード！ のこり' + a.guardsLeft + 'かい' : 'ガード！', 'guard'); playAnim(el.heroPos, 'cast', 600);
         fx(el.heroFx, 'aura def', '', 1000);
       } else {
         Sound.play('hit'); flashRed();
@@ -2426,17 +3235,17 @@ function initDOM() {
       el.heroPos.classList.remove('hit');
       if (ev.revived) {
         Sound.play('revive'); showBanner('ふっかつの ゆびわ！', 'item'); playAnim(el.heroPos, 'revive', 1700); fx(el.heroFx, 'ring', '', 1200);
-        setBar(el.heroFill, el.heroNum, ev.heroHpAfter, state.hero.maxHp); renderGear(); renderItems();
+        setBar(el.heroFill, el.heroNum, ev.heroHpAfter, state.hero.maxHp); ui.gearKey = ''; renderGear(); renderItems();
         await wait(1000);
       }
-      if (ev.heroDown) { el.heroPos.classList.add('down'); await wait(1000); }
+      if (ev.heroDown) { el.heroPos.classList.add('down'); el.allyPos.classList.add('down'); await wait(1000); el.allyPos.classList.remove('down'); }
     }
     ui.busy = false; state.locked = false; resetClock();
     syncPhase();
   }
 
   /* ---------- 入力・ボタン ---------- */
-  function canAct() { return !ui.busy && !state.locked && state.phase === 'battle' && !!state.problem; }
+  function canAct() { return !ui.busy && !state.locked && !state.paused && state.phase === 'battle' && !!state.problem; }
   function pressDigit(d) {
     if (!canAct()) return;
     const r = inputDigit(d);
@@ -2451,21 +3260,22 @@ function initDOM() {
     const ev = submitAnswer();
     if (ev.ok) playResolution(ev);
   }
-  const REASONS = { stones: 'ませきが たりない！', active: 'いま はつどう ちゅう！', full: 'HPは まんたん！', none: 'もっていない！', passive: 'じどうで はつどうするよ', phase: '' };
+  const REASONS = { used: 'もう つかった！ つぎの ステージで また つかえるよ', full: 'HPは まんたん！', none: 'もっていない！', passive: 'じどうで はつどうするよ', notTired: 'なかまは まだ げんきだよ！', phase: '' };
   function denyUse(btn, reason) {
     Sound.play('denied'); if (btn) playAnim(btn, 'deny', 320);
     if (REASONS[reason]) showMsg(REASONS[reason], 'ng');
   }
   async function doSpecial() {
-    if (ui.busy || state.locked || state.phase !== 'battle') return;
+    if (ui.busy || state.locked || state.paused || state.phase !== 'battle') return;
     const btn = el.spells.querySelector('.spell');
     const view = ui.enemyView;
     const r = castSpecial();
     if (!r.ok) return denyUse(btn, r.reason);
-    Sound.play('special'); showBanner(r.name, 'hsp'); playAnim(el.heroPos, 'cast', 650);
+    Sound.play('special'); showBanner(COMPANIONS[r.companion].name + '：' + r.name, 'hsp'); playAnim(el.heroPos, 'cast', 650); playAnim(el.allyPos, 'cast', 650);
     if (r.kind === 'heal') { fx(el.heroFx, 'aura heal', '', 1000); floatText(el.heroFx, '+' + (r.heroHpAfter - r.heroHpBefore), 'heal'); Sound.play('heal'); }
-    else if (r.kind === 'guard' || r.kind === 'time') fx(el.heroFx, 'aura def', '', 1000);
-    else if (r.kind === 'mult' || r.kind === 'solo') fx(el.heroFx, 'aura', '', 1000);
+    else if (r.kind === 'guard') { fx(el.heroFx, 'aura def', '', 1000); floatText(el.heroFx, 'ガード ×' + r.guards, 'guard'); }
+    else if (r.kind === 'time') fx(el.heroFx, 'aura def', '', 1000);
+    else if (r.kind === 'mult' || r.kind === 'bard') fx(el.heroFx, 'aura', '', 1000);
     renderHero(); renderTimer();
     if (r.kind === 'nuke') {
       ui.busy = true; state.locked = true;
@@ -2494,10 +3304,25 @@ function initDOM() {
     const name = state.hero.ring ? ITEMS[state.hero.ring].name : '';
     const r = useRing();
     if (!r.ok) return denyUse(btn, r.reason);
-    Sound.play(r.kind === 'heal' ? 'heal' : 'buff'); showBanner(name, 'item'); playAnim(el.heroPos, 'cast', 650);
-    fx(el.heroFx, r.kind === 'heal' ? 'aura heal' : r.kind === 'power' ? 'aura' : 'aura def', '', 1000);
-    if (r.kind === 'heal') floatText(el.heroFx, '+' + (r.heroHpAfter - r.heroHpBefore), 'heal');
+    if (r.kind === 'ally') {
+      Sound.play('heal'); showBanner(name + '！ なかまが げんきに なった！', 'item'); playAnim(el.allyPos, 'revive', 1400); fx(el.allyFx, 'aura heal', '', 1000);
+    } else {
+      Sound.play(r.kind === 'heal' ? 'heal' : 'buff'); showBanner(name, 'item'); playAnim(el.heroPos, 'cast', 650);
+      fx(el.heroFx, r.kind === 'heal' ? 'aura heal' : r.kind === 'power' ? 'aura' : 'aura def', '', 1000);
+      if (r.kind === 'heal') floatText(el.heroFx, '+' + (r.heroHpAfter - r.heroHpBefore), 'heal');
+    }
     renderHero(); renderTimer();
+  }
+  // 一時停止：1ステージ3回まで（残りは ボタンの横に表示。0回になったら押せない）
+  function doPause() {
+    if (ui.busy || state.locked || state.phase !== 'battle' || !state.problem || state.paused) return;
+    const r = pauseGame();
+    if (!r.ok) { Sound.play('denied'); return; }
+    el.pauseLeft2.textContent = r.left; showOv(el.ovPause, true); renderPause(); Sound.play('tap');
+  }
+  function doResume() {
+    if (!state.paused) return;
+    resumeGame(); showOv(el.ovPause, false); resetClock(); renderPause(); Sound.play('tap');
   }
 
   /* ---------- 宝箱 ---------- */
@@ -2520,9 +3345,12 @@ function initDOM() {
     if (!ev.mimic) {
       showChestInSlot(true);
       let txt = '';
-      if (ev.kind === 'herb') txt = 'やくそう ×5 を てにいれた！';
-      else if (ev.kind === 'stones') txt = 'ませき ◆+100 を てにいれた！';
-      else txt = defOf(ev.kind, ev.itemId).name + ' を みつけた！' + (ev.outcome === 'same' ? '（おなじものを もっていた）' : '');
+      if (ev.kind === 'herb') txt = ev.amount <= 0 ? 'やくそうは もう もてない！（' + BALANCE.herbMax + 'こまで）' : 'やくそう ×' + ev.amount + ' を てにいれた！' + (ev.full ? '（' + BALANCE.herbMax + 'こまで）' : '');
+      else if (ev.kind === 'stones') txt = 'ませき ◆+' + ev.amount + ' を てにいれた！';
+      else {
+        const d = defOf(ev.kind, ev.itemId);
+        txt = (d.rarity && d.rarity !== 'normal' ? '【' + rarName(d.rarity) + '】' : '') + d.name + ' を みつけた！' + (ev.outcome === 'same' ? '（おなじものを もっていた）' : '');
+      }
       showBanner(txt, 'item'); renderHero();
       await wait(1300);
     }
@@ -2550,8 +3378,10 @@ function initDOM() {
   el.chestBtn.addEventListener('click', () => { Sound.init(); doOpenChest(); });
   el.enemyPos.addEventListener('click', () => { if (state.phase === 'chest') doOpenChest(); });
   el.mute.addEventListener('click', () => { Sound.init(); Sound.setMuted(!Sound.muted); el.mute.classList.toggle('muted', Sound.muted); if (!Sound.muted) Sound.play('tap'); });
+  el.pauseBtn.addEventListener('click', () => { Sound.init(); doPause(); });
+  $('btn-resume').addEventListener('click', doResume);
   el.quit.addEventListener('click', () => {
-    if (state.stageIndex == null || ui.busy || (state.phase !== 'battle' && state.phase !== 'chest')) return;
+    if (state.stageIndex == null || ui.busy || state.paused || (state.phase !== 'battle' && state.phase !== 'chest')) return;
     if (!el.quit.classList.contains('armed')) {
       el.quit.classList.add('armed'); el.quit.textContent = 'ほんとうに？';
       clearTimeout(ui.quitTimer); ui.quitTimer = setTimeout(() => { el.quit.classList.remove('armed'); el.quit.textContent = 'やめる'; }, 2600);
@@ -2560,40 +3390,78 @@ function initDOM() {
     clearTimeout(ui.quitTimer); el.quit.classList.remove('armed'); el.quit.textContent = 'やめる';
     toStageSelect(); syncPhase();
   });
-  $('btn-start').addEventListener('click', () => { Sound.init(); Sound.play('select'); toStageSelect(); syncPhase(); });
-  el.stageGrid.addEventListener('click', e => {
-    const b = e.target.closest('[data-stage]'); if (!b || b.disabled) return;
-    Sound.init(); Sound.play('tap'); openCompanion(Number(b.dataset.stage));
+  // タイトル
+  el.btnContinue.addEventListener('click', () => {
+    Sound.init();
+    const r = loadGame();
+    if (r.ok) { Sound.play('select'); ui.enemyView = null; ui.gearKey = ''; ui.allyKey = ''; toStageSelect(); syncPhase(); }
+    else { Sound.play('denied'); buildTitle(); }
+  });
+  el.btnNew.addEventListener('click', () => {
+    Sound.init(); Sound.play('tap');
+    if (hasSave()) showOv(el.ovConfirm, true); else openCompanion('new');
+  });
+  $('btn-confirm-yes').addEventListener('click', () => { Sound.play('tap'); showOv(el.ovConfirm, false); openCompanion('new'); });
+  $('btn-confirm-no').addEventListener('click', () => { Sound.play('tap'); showOv(el.ovConfirm, false); });
+  el.btnCompChange.addEventListener('click', () => {
+    Sound.init(); Sound.play('tap');
+    if (!state.active && !loadGame().ok) { buildTitle(); return; }
+    openCompanion('change');
   });
   el.compGrid.addEventListener('click', e => {
-    const b = e.target.closest('[data-comp]'); if (!b || ui.pendingStage == null) return;
-    beginStage(ui.pendingStage, b.dataset.comp);
+    const b = e.target.closest('[data-comp]'); if (!b) return;
+    Sound.init(); pickCompanion(b.dataset.comp);
   });
-  $('btn-comp-back').addEventListener('click', () => { Sound.play('tap'); showOv(el.ovComp, false); });
+  $('btn-comp-back').addEventListener('click', () => { Sound.play('tap'); showOv(el.ovComp, false); ui.compMode = null; buildTitle(); });
+  // ステージ選択
+  el.stageGrid.addEventListener('click', e => {
+    const b = e.target.closest('[data-stage]'); if (!b || b.disabled) return;
+    Sound.init(); beginStage(Number(b.dataset.stage));
+  });
+  $('btn-stage-title').addEventListener('click', () => { Sound.play('tap'); toTitle(); syncPhase(); });
+  // クリア済みで まだ会っていないトレジャーハンターへ（宝箱の途中でやめた・再読み込みしたあとの導線）
+  el.traderList.addEventListener('click', e => {
+    const b = e.target.closest('[data-trader]'); if (!b) return;
+    Sound.init();
+    const r = visitTrader(Number(b.dataset.trader));
+    if (r.ok) { ui.shopShown = false; Sound.play('select'); syncPhase(); } else { Sound.play('denied'); buildStages(); }
+  });
+  // 装備選択・店
   $('equip-grid').addEventListener('click', e => {
     const b = e.target.closest('[data-keep]'); if (!b) return;
     const r = equipChoice(b.dataset.keep === '1');
-    if (r.ok) { Sound.play(r.keptNew ? 'buff' : 'tap'); ui.shopShown = state.phase === 'shop'; renderHero(); syncPhase(); }
+    if (r.ok) { Sound.play(r.keptNew ? 'buff' : 'tap'); renderHero(); syncPhase(); }
   });
   $('shop-grid').addEventListener('click', e => {
     const b = e.target.closest('[data-offer]'); if (!b) return;
-    const r = shopBuy(Number(b.dataset.offer));
-    if (r.ok) { Sound.play('coin'); renderHero(); ui.shopShown = true; syncPhase(); } else { Sound.play('denied'); playAnim(b, 'deny', 320); }
+    openCompare(Number(b.dataset.offer));
   });
   $('shop-herb').addEventListener('click', e => {
     if (!e.target.closest('#btn-buy-herb')) return;
     const r = shopBuyHerb();
-    if (r.ok) { Sound.play('coin'); buildShop(); } else Sound.play('denied');
+    if (r.ok) { Sound.play('coin'); renderHero(); buildShop(); } else Sound.play('denied');
   });
+  el.btnCmpBuy.addEventListener('click', confirmBuy);
+  $('btn-cmp-cancel').addEventListener('click', () => { Sound.play('tap'); closeCompare(); });
   $('btn-shop-leave').addEventListener('click', () => { const r = shopLeave(); if (r.ok) { ui.shopShown = false; Sound.play('tap'); syncPhase(); } });
-  $('btn-next-stage').addEventListener('click', () => { Sound.play('tap'); const n = state.stageIndex + 1; toStageSelect(); syncPhase(); if (n < STAGES.length && n < state.progress.unlocked) openCompanion(n); });
-  $('btn-clear-select').addEventListener('click', () => { Sound.play('tap'); toStageSelect(); syncPhase(); });
+  $('btn-clear-next').addEventListener('click', () => { Sound.play('tap'); const r = afterClear(); if (r.ok) { ui.shopShown = false; syncPhase(); } });
   $('btn-over-select').addEventListener('click', () => { Sound.play('tap'); toStageSelect(); syncPhase(); });
   document.addEventListener('pointerdown', () => Sound.init(), { once: false, passive: true });
   window.addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key;
-    if (state.phase === 'title') { if (k === 'Enter' || k === ' ') { e.preventDefault(); Sound.init(); toStageSelect(); syncPhase(); } return; }
+    if (e.repeat && k !== 'Backspace') return;   // キー長押し（リピート）は無視：Pで一時停止を使い切る・Enterで連続提出などを防ぐ
+    if (state.paused) { if (k === 'Enter' || k === ' ' || k === 'p' || k === 'P') { e.preventDefault(); doResume(); } return; }
+    if (state.phase === 'title') {
+      if (el.ovComp.classList.contains('show') || el.ovConfirm.classList.contains('show')) return;
+      if (k === 'Enter' || k === ' ') {
+        // タイトルのボタンにフォーカスがあるときは、そのボタン自身の操作（クリック）を優先する
+        const ae = document.activeElement;
+        if (ae && ae.tagName === 'BUTTON' && el.ovTitle.contains(ae)) return;
+        e.preventDefault(); Sound.init(); (hasSave() ? el.btnContinue : el.btnNew).click();
+      }
+      return;
+    }
     if (state.phase === 'chest') { if (k === 'Enter' || k === ' ') { e.preventDefault(); doOpenChest(); } return; }
     if (state.phase !== 'battle') return;
     if (/^[0-9]$/.test(k)) { e.preventDefault(); pressDigit(k); }
@@ -2603,20 +3471,23 @@ function initDOM() {
     else if (k === 'q' || k === 'Q') doSpecial();
     else if (k === 'h' || k === 'H') doHerb();
     else if (k === 'r' || k === 'R') doRing();
+    else if (k === 'p' || k === 'P') doPause();
   });
   window.addEventListener('resize', () => { if (!el.heroPos.classList.contains('attack') && !el.enemyPos.classList.contains('attack')) calcSteps(); });
 
   /* ---------- 初期描画 & メインループ ---------- */
-  $('title-art').innerHTML = '<div class="gate-bg">' + gateSvg() + '</div><div class="heroes">' +
-    [heroSvg('flame_sword', 'iron_shield')].concat(['almiraj', 'slime', 'bigeye', 'dragon'].map(id => enemySvg(Object.assign({ isBoss: false }, MONSTERS[id])))).join('') + '</div>';
+  probeStore(); el.saveWarn.hidden = !saveStatus.failed;
+  el.selBg.innerHTML = selectBgSvg();
+  applyTheme(0);
   el.heroIdle.innerHTML = heroSvg(state.hero.weapon, state.hero.shield);
   buildSpecial(); renderAll(); calcSteps(); syncPhase();
 
-  // 制限時間は実経過時間で進める（演出中・オーバーレイ中は数えない）
+  // 制限時間は実経過時間で進める（演出中・一時停止中・オーバーレイ中は数えない）
   function frame() {
+    if (el.saveWarn.hidden === saveStatus.failed) el.saveWarn.hidden = !saveStatus.failed;   // セーブに失敗している間は、どの画面でも警告を出し続ける
     const now = performance.now();
     const dt = Math.max(0, (now - last) / 1000); last = now;
-    if (state.phase === 'battle' && !state.locked && !ui.busy && state.problem) {
+    if (state.phase === 'battle' && !state.locked && !ui.busy && !state.paused && state.problem) {
       const ev = tick(dt);
       if (ev) playResolution(ev); else renderTimer();
     }
@@ -2629,13 +3500,16 @@ function initDOM() {
    公開（テスト用）：window.__sq1 と module.exports の両方に出す
    ===================================================================== */
 const __api = {
-  BALANCE, COMPANIONS, MONSTERS, ITEMS, EQUIP, STAGES, PROBLEM_BANDS, COMPANION_ORDER, WEAPON_IDS, SHIELD_IDS, RING_IDS,
+  BALANCE, COMPANIONS, MONSTERS, ITEMS, EQUIP, STAGES, PROBLEM_BANDS, COMPANION_ORDER, WEAPON_IDS, SHIELD_IDS, RING_IDS, BG_THEMES,
   state, getState, setRng,
-  startStage, toStageSelect, inputDigit, backspace, clearInput, submitAnswer, tick,
+  newGame, loadGame, hasSave, readSave, saveGame, deleteSave, validateSave, setCompanion, toTitle,
+  startStage, toStageSelect, afterClear, pauseGame, resumeGame, inputDigit, backspace, clearInput, submitAnswer, tick,
   castSpecial, useHerb, useRing,
-  openChest, chestChoice, equipChoice, shopBuy, shopBuyHerb, shopLeave,
-  calcHeroDamage, calcDamageTaken, calcSpeedMult, applyEnemyReduction, gainXp, xpNeeded, getTimeLimit,
+  openChest, chestChoice, equipChoice, enterShop, visitTrader, shopBuy, shopBuyHerb, shopLeave, traderTierFor, pickByRarity, rollEquipId, rollRingId,
+  calcHeroDamage, calcDamageTaken, calcSpeedMult, applyEnemyReduction, gainXp, gainStones, xpNeeded, getTimeLimit, stageTimeLimit,
+  chestBaseChance, chestChance, applyMult, effectiveStats, shownAttack, shownDefense, displayDefense, saveFailed, saveStatus, probeStore,
   generateProblem, createEnemy, createHero, heroStatsAt, hasCarry, calcResult,
+  heroSvg, companionSvg, bgSvg, selectBgSvg, equipIconSvg, ringIconSvg,
   Sound
 };
 if (typeof window !== 'undefined') window.__sq1 = __api;
