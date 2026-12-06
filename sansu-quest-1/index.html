@@ -125,6 +125,12 @@ button{font-family:inherit;cursor:pointer}
   100%{transform:scale(.1) rotate(25deg) translateY(-30%);filter:brightness(4);opacity:0}
 }
 .enemy-pos.attack{animation:enemyAttack .85s ease-in-out both}
+.enemy-pos.flee{animation:enemyFlee .9s ease-in both}   /* rev6：はぐれスライムの逃走（横に走り去ってフェードアウト） */
+@keyframes enemyFlee{
+  0%{transform:translateX(0) scale(1);opacity:1}
+  15%{transform:translateX(-5%) scale(1.06,.94);opacity:1}
+  100%{transform:translateX(130%) scale(.9,1.05);opacity:0}
+}
 @keyframes enemyAttack{
   0%{transform:translateX(0) scale(1)}
   18%{transform:translateX(6%) scale(.94,1.05)}
@@ -205,6 +211,9 @@ button{font-family:inherit;cursor:pointer}
 .dmg.big{font-size:clamp(36px,10.5vmin,84px);-webkit-text-stroke:7px #ff2e63}
 .dmg.hero{-webkit-text-stroke:6px #d4143a}
 .dmg.buffed{-webkit-text-stroke:7px #e08a00;color:#fff6b0}
+/* rev5：はやさボーナスの段階（1.1以上＝fast：大きめ ／ 1.3以上＝rush：金色・特大）。buffed より後ろに置いて色・太さを上書きする */
+.dmg.fast{font-size:clamp(34px,9.4vmin,74px);-webkit-text-stroke:7px #ff5a1a}
+.dmg.rush{font-size:clamp(44px,13.5vmin,108px);color:#fff3a0;-webkit-text-stroke:9px #e08a00;text-shadow:0 4px 0 rgba(120,60,0,.6),0 0 18px #ffd24a}
 .dmg.magic{-webkit-text-stroke:6px #7a3cff}
 .dmg.heal{-webkit-text-stroke:6px #12994a}
 .dmg.xp{top:44%;font-size:clamp(16px,4.4vmin,34px);-webkit-text-stroke:4px #8a5a00;color:#ffe27a;animation-delay:.15s}
@@ -226,7 +235,7 @@ button{font-family:inherit;cursor:pointer}
 .flash{position:absolute;inset:0;pointer-events:none;opacity:0;z-index:6;background:radial-gradient(circle at 50% 50%,transparent 45%,rgba(255,40,70,.6))}
 .flash.on{animation:flash .55s ease-out}
 @keyframes flash{0%{opacity:1}100%{opacity:0}}
-.msg{position:absolute;left:50%;top:7%;transform:translateX(-50%);z-index:20;pointer-events:none;opacity:0;white-space:nowrap;
+.msg{position:absolute;left:50%;top:7%;transform:translateX(-50%);z-index:20;pointer-events:none;opacity:0;white-space:pre;text-align:center;line-height:1.25;
   font-weight:900;font-size:clamp(16px,4.6vmin,36px);padding:.1em .9em;color:#fff;font-style:italic;
   clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);text-shadow:0 2px 0 rgba(0,0,0,.35)}
 .msg.ok{background:linear-gradient(#ffb347,#ff5a1a)}
@@ -456,6 +465,7 @@ button{font-family:inherit;cursor:pointer}
 .msg.sp,.msg.special{background:linear-gradient(#ff7a5a,#b0102a)}
 .banner.pierce{background:linear-gradient(#b05aff,#4a1a9a);box-shadow:0 0 0 3px #e8d0ff inset}
 .banner.boss{background:linear-gradient(#ff5a5a,#8a0a1a);box-shadow:0 0 0 3px #ffd0d0 inset}
+.banner.flee{font-size:clamp(14px,4.6vmin,34px)}   /* rev6：逃走バナー専用（15文字＋padding 2.2em が 320px 幅の内幅 296px に収まる縮小。他のバナーは不変） */
 .banner.hsp{background:linear-gradient(#7ae8c0,#16906a);box-shadow:0 0 0 3px #d8fff0 inset}
 .dmg.pierce{-webkit-text-stroke:6px #7a1aff;color:#f0e0ff}
 .dmg.stone{top:58%;font-size:clamp(16px,4.4vmin,34px);-webkit-text-stroke:4px #1a6a8a;color:#c8f6ff;animation-delay:.3s}
@@ -729,6 +739,36 @@ button{font-family:inherit;cursor:pointer}
 .trader-due[hidden]{display:none}
 .st-card-extra{display:block;color:#ffe27a}
 
+/* ---------- rev8：ワールド選択・ラスボスの入口 ---------- */
+#ov-worlds{background:linear-gradient(#59b8ff,#bfe8ff 55%,#8bd47a);-webkit-backdrop-filter:none;backdrop-filter:none}
+#ov-worlds .card{z-index:1}
+.world-tag{margin:0 0 4px;font-weight:900;font-size:clamp(13px,3vmin,22px);color:#ffe9b8}
+.world-tag b{color:#ff9a5a}
+.world-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:clamp(8px,1.8vmin,16px);margin:6px 0}
+.wcard{position:relative;border:none;color:var(--ink);text-align:center;padding:clamp(8px,1.6vmin,14px);
+  background:linear-gradient(#2a2e42,#171926);border-radius:12px;box-shadow:0 0 0 2px #4a5163,0 6px 0 #05060f;display:flex;flex-direction:column;gap:3px;align-items:center;
+  transition:transform .08s,box-shadow .15s}
+.wcard:hover,.wcard:focus-visible{box-shadow:0 0 0 2px #4a5163,0 0 0 4px var(--gold),0 6px 0 #05060f}
+.wcard:active{transform:translateY(4px)}
+.wcard .w-sym{font-weight:900;font-size:clamp(26px,7vmin,54px);line-height:1;color:#ffe27a;text-shadow:0 3px 0 #6a1a00,0 0 14px rgba(255,106,26,.6)}
+.wcard .w-name{font-weight:900;font-size:clamp(15px,3.6vmin,26px);font-style:italic;color:#fff;text-shadow:0 2px 0 #000}
+.wcard .w-info{font-weight:800;font-size:clamp(10px,2vmin,15px);color:#cfd8ff;line-height:1.35}
+.wcard .w-bar{width:80%;height:8px;border-radius:99px;background:#0b0e22;overflow:hidden;box-shadow:0 0 0 1.5px #3b4585}
+.wcard .w-bar i{display:block;height:100%;background:linear-gradient(#8dff86,#2fbf5a)}
+.wcard.done{box-shadow:0 0 0 2px #4a5163,0 0 0 3px #ffd24a,0 0 14px rgba(255,210,74,.7),0 6px 0 #05060f}
+.wcard .w-mark{position:absolute;right:8px;top:6px;font-weight:900;font-size:clamp(11px,2.2vmin,16px);color:#ffd24a}
+.fcard{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;margin-top:8px;border:none;border-radius:12px;padding:clamp(8px,1.6vmin,14px);
+  font-weight:900;color:#fff;background:linear-gradient(#6a2aa8,#1a0a3a);box-shadow:0 0 0 2px #c9a0ff,0 0 16px rgba(190,120,255,.8),0 6px 0 #05060f;animation:btnBob 1.4s ease-in-out infinite}
+.fcard:active{transform:translateY(4px);animation:none}
+.fcard .f-art{height:clamp(44px,10vmin,76px);display:flex}
+.fcard .f-art svg{height:100%;aspect-ratio:1}
+.fcard .f-txt{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px}
+.fcard .f-name{font-size:clamp(14px,3.4vmin,24px);font-style:italic;color:#ffe27a;text-shadow:0 2px 0 #000}
+.fcard .f-sub{font-size:clamp(10px,2vmin,15px);color:#e6d8ff;font-weight:800;line-height:1.35}
+.fcard.locked{filter:grayscale(.85) brightness(.6);animation:none;cursor:default;box-shadow:0 0 0 2px #4a5163,0 6px 0 #05060f}
+.fcard.beaten{box-shadow:0 0 0 2px #ffd24a,0 0 14px rgba(255,210,74,.7),0 6px 0 #05060f}
+.final-new{margin:6px 0 0;font-weight:900;font-size:clamp(13px,3vmin,22px);color:#ffe27a;text-shadow:0 2px 0 #6a1a00,0 0 12px rgba(255,120,60,.8);animation:btnBob 1s ease-in-out infinite}
+
 /* ---------- 狭い画面（縦持ち 320px 幅など）：HUDを折り返して重なりを防ぐ ---------- */
 @media (max-width:560px){
   .hud{flex-wrap:wrap;gap:4px 6px}
@@ -760,7 +800,7 @@ button{font-family:inherit;cursor:pointer}
         <div class="statrow" id="statrow">
           <div class="stat-tile st-stone" id="tile-stones"><i>ませき</i><b id="st-stones">0</b></div>
           <div class="stat-tile st-atk" id="tile-atk"><i>こうげき</i><b id="st-atk">0</b></div>
-          <div class="stat-tile st-def" id="tile-def"><i>ぼうぎょ</i><b id="st-def">0</b></div>
+          <div class="stat-tile st-def" id="tile-def"><i>ぼうぎょ</i><b id="st-def">0%</b></div>
         </div>
         <div class="bar sbar xp"><div class="fill" id="xp-fill"></div><span class="gnum" id="xp-num"></span></div>
       </div>
@@ -826,9 +866,9 @@ button{font-family:inherit;cursor:pointer}
   <div class="overlay show" id="ov-title">
     <div class="card"><div class="card-in">
       <h1 class="logo">算数<span>クエスト</span>1</h1>
-      <p class="tagline">ワールド1　<b>たしざんの めいきゅう</b></p>
+      <p class="tagline">たし・ひき・かけ・わり　<b>4つの ワールドの めいきゅう</b></p>
       <div class="title-art" id="title-art"></div>
-      <p class="intro">ちかの めいきゅうに、たしざんの モンスターが まちかまえている…！<br>けいさんで モンスターを たおし、ぶきや たてを あつめて ドラゴンを めざそう！</p>
+      <p class="intro">ちかの めいきゅうに、けいさんの モンスターが まちかまえている…！<br>たしざん・ひきざん・かけざん・わりざんの 4つの ワールドを クリアして、さいごの ラスボスを めざそう！</p>
       <div class="title-btns">
         <button class="big-btn" id="btn-continue" type="button">つづきから<small id="continue-sub"></small></button>
         <button class="big-btn alt" id="btn-new" type="button">さいしょから</button>
@@ -837,16 +877,29 @@ button{font-family:inherit;cursor:pointer}
       <p class="tip">はやく こたえるほど つよい こうげき！　レベルや もちものは じどうで セーブされるよ<br>キーボードの すうじキー・Enter でも あそべるよ</p>
     </div></div>
   </div>
+  <!-- ワールド選択（rev8：たしざん・ひきざん・かけざん・わりざん＋ラスボス） -->
+  <div class="overlay" id="ov-worlds">
+    <div class="sel-bg" id="sel-bg-w"></div>
+    <div class="card wide glass"><div class="card-in">
+      <h2 class="sec-title">ワールドを えらべ！</h2>
+      <p class="sec-sub">4つの ワールドは すきな じゅんばんで あそべるよ。レベル・ぶき・もちものは ワールドを またいで ひきつがれるよ（じどうセーブ）</p>
+      <div class="sel-hero" id="sel-hero-w"></div>
+      <div class="world-grid" id="world-grid"></div>
+      <div id="final-box"></div>
+      <div class="sub-row"><button class="ghost-btn" id="btn-world-title" type="button">タイトルへ もどる</button></div>
+    </div></div>
+  </div>
   <!-- ステージ選択 -->
   <div class="overlay" id="ov-stages">
     <div class="sel-bg" id="sel-bg"></div>
     <div class="card wide glass"><div class="card-in">
-      <h2 class="sec-title">ステージを えらべ！</h2>
+      <h2 class="sec-title" id="stage-title">ステージを えらべ！</h2>
+      <p class="world-tag" id="world-tag"></p>
       <p class="sec-sub">すきな ステージから あそべるよ。レベル・ぶき・もちものは ずっと ひきつがれるよ（じどうセーブ）</p>
       <div class="sel-hero" id="sel-hero"></div>
       <div id="trader-list" hidden></div>
       <div class="stage-grid" id="stage-grid"></div>
-      <div class="sub-row"><button class="ghost-btn" id="btn-stage-title" type="button">タイトルへ もどる</button></div>
+      <div class="sub-row"><button class="ghost-btn" id="btn-stage-worlds" type="button">ワールドせんたくへ</button><button class="ghost-btn" id="btn-stage-title" type="button">タイトルへ もどる</button></div>
     </div></div>
   </div>
   <!-- 仲間選択（新規開始：必ず1人えらぶ／タイトルからの変更） -->
@@ -905,7 +958,7 @@ button{font-family:inherit;cursor:pointer}
   <div class="overlay" id="ov-clear">
     <div class="confetti" id="confetti"></div>
     <div class="card"><div class="card-in">
-      <h2 class="result-title">ステージクリア！</h2>
+      <h2 class="result-title" id="clear-title">ステージクリア！</h2>
       <p class="sub" id="clear-sub"></p>
       <div class="stars" id="clear-stars"></div>
       <div class="stats" id="clear-stats"></div>
@@ -916,7 +969,7 @@ button{font-family:inherit;cursor:pointer}
   <div class="overlay" id="ov-over">
     <div class="card"><div class="card-in">
       <h2 class="result-title bad">ゲームオーバー</h2>
-      <p class="sub" id="over-sub">やられてしまった…！ もういちど ちょうせんしよう！</p>
+      <p class="sub" id="over-sub">やられてしまった…！ ませきは はんぶんに なるけど、けいけんちと もちものは そのまま！ もういちど ちょうせんしよう！</p>
       <div class="stats" id="over-stats"></div>
       <div class="sub-row"><button class="big-btn" id="btn-over-select" type="button">ステージせんたくへ</button></div>
     </div></div>
@@ -928,10 +981,13 @@ button{font-family:inherit;cursor:pointer}
 <script>
 'use strict';
 /* =====================================================================
-   算数クエスト1 ― ワールド1（たしざん）改訂版 rev2
+   算数クエスト1 ― 4ワールド制（たしざん・ひきざん・かけざん・わりざん）＋ラスボス 改訂版 rev8
    ※ 数値の調整は下の定数だけで済むようにしてあります。
      BALANCE（成長・報酬・確率・ポーズ・セーブ） / COMPANIONS（仲間の常時倍率とスペシャル） / MONSTERS（モンスター）
-     ITEMS（薬草・指輪） / EQUIP（武器・盾：レア度・価格・店ティア） / STAGES（フロア数・登場敵・ボス・問題帯・背景）
+     ITEMS（薬草・指輪） / EQUIP（武器・盾：レア度・価格・店ティア） / STAGES（フロア数・登場敵・ボス・背景。全ワールド共通）
+     WORLD_BANDS（ワールドごとの問題帯12段） / FINAL_STAGE（ラスボスの特別ステージ）
+   rev8：ワールドによる違いは出題される問題だけ（敵・ステージ構成・店・装備・報酬は全ワールド共通）。勇者の強さ・セーブは1つでワールドをまたいで継続。
+         クリア記録・買い物の導線はワールドごと。全4ワールドの S12 をクリアするとラスボスが現れる。
    rev2 の主な仕様：全ステージ最初から選択可 ／ 強さは継続＋自動セーブ ／ 仲間は必須・無料・常時倍率 ／
                     スペシャルは1ステージ1回 ／ ポーズは1ステージ3回 ／ 宝箱は低確率 ／ トレジャーハンターはクリア後のみ
    ===================================================================== */
@@ -940,31 +996,41 @@ button{font-family:inherit;cursor:pointer}
 const BALANCE = {
   startStones: 100,                       // 新規開始時の魔石（継続設計なのでステージ開始ではリセットしない）
   defaultCompanion: 'knight',             // テスト・初期状態用の仮の仲間（実際のゲームでは必ず自分で選ぶ）
-  inputMax: 4,                            // 答えの最大桁数（最大 999+999=1998）
+  inputMax: 4,                            // 答えの最大桁数（最大 99×99=9801・999×9=8991 も4桁。足し算は最大 999+999=1998）
   hero: {
-    maxHp: 100, attack: 10, defense: 2,   // 勇者の基礎ステータス（Lv1）
-    growth: { maxHp: 6, attack: 1.2, defense: 0 },   // レベルが1上がるごとの上昇（最大HP・攻撃は切り捨て／防御は小数のまま保持し、表示だけ四捨五入）。rev3：防御は成長しない（装備・仲間で補う）
+    maxHp: 100, attack: 10, defense: 2,   // 勇者の基礎ステータス（Lv1）。rev7：defense はセーブ・内部互換のためステータスとして残すが、ダメージ計算には使わない（軽減は盾の cut とナイト同行の倍率だけ。calcDamageTaken / cutRate）
+    growth: { maxHp: 6, attack: 0, defense: 0 },   // レベルが1上がるごとの上昇（最大HP・攻撃は切り捨て／防御は小数のまま保持し、表示だけ四捨五入）。rev4：成長は最大HPのみ（+6/レベル）。攻撃の基礎値（10）はレベルで変わらず、攻撃ステータスは基礎値＋武器・仲間倍率で決まる（速さ倍率はダメージ計算時 calcHeroDamage で掛かる）／防御も成長しない。rev3：防御は成長しない（装備・仲間で補う）
     levelCap: 99
   },
   xp: { base: 40, step: 18 },             // Lv n → n+1 に必要な経験値 = base + step×(n−1)（rev2調整：継続設計に合わせ成長を緩やかに）
   levelUpHealRate: 0.10,                  // レベルアップ時：最大HP増加分 + 最大HPのこの割合を回復（rev2調整：回復しすぎ防止）
   speed: { min: 0.7, max: 1.5 },          // 速さ倍率：残り時間の割合 0→min、1→max（直線）
   hpPerBook: 6,                           // ゲーム内HP = 本の体力 × これ
-  attackBase: 3, attackPerBook: 1.25,     // 敵の攻撃力 = attackBase + attackPerBook × 本の体力（rev2調整：勇者の防御成長に合わせ引き上げ）
-  floorInflation: 0.12,                   // 登場順インデックスごとの HP・攻撃の上乗せ係数（rev3：報酬には掛けない）
-  boss: { hp: 2.2, attack: 2.2 },         // ボスの別枠倍率（インフレ係数は掛けない）
+  // rev7：敵の攻撃力（通常敵）= attackBase + attackPerBook × 本の体力 + attackPerStage × ステージ番号（0始まり）。フロアインフレは攻撃には掛けない（HPには従来どおり掛かる）。
+  //   狙い：標準到達レベルの勇者（仲間ハンター＝HP倍率なし・木のたて＝カット0%）が通常敵の通常攻撃で倒れるまで 2〜4回（ステージ内の中央値3回）、ボスは2回。
+  //   ステージが進むほど（attackPerStage 項と本の体力の上昇で）単調に強くなる。スペシャル倍率（1.5〜2.2）は従来どおり攻撃力に掛かる。
+  attackBase: 10, attackPerBook: 7, attackPerStage: 1.2,
+  cutMax: 0.5,                            // rev7：盾のカット率（ナイト同行の×1.2 を含む）の上限
+  floorInflation: 0.12,                   // 登場順インデックスごとの HP の上乗せ係数（rev3：報酬には掛けない。rev7：攻撃には掛けない）
+  // rev7：ボスの攻撃 = そのステージの通常敵の代表攻撃（登場する通常敵の本の体力の中央値で、上の式に当てはめた値）× boss.attack（→標準勇者で約2回）。ボスのHPは従来どおり 本の体力×hpPerBook×boss.hp
+  boss: { hp: 3.5, attack: 1.5 },
+  // rev8：ラスボス（MONSTERS.overlord）。HPは他のボスと同じ式（本の体力×hpPerBook×boss.hp = 20×6×3.5 = 420）。攻撃は固定値：
+  //   挑戦時点の標準勇者（4ワールド全48ステージ後・Lv35前後・最大HP約300）の通常攻撃で、盾なしなら約2発（180×2 = 360 ≧ 300）で倒れる水準。S12 のボス（攻撃108）を大きく上回る。
+  finalBoss: { attack: 180 },
+  // rev8：ラスボス戦の問題は4演算の混合。各ワールドの帯 bandFrom〜bandTo（0始まり。7〜10 = S8〜S11）から等確率で選ぶ（まず演算を等確率、次にその帯）
+  finalMix: { bandFrom: 7, bandTo: 10 },
+  sub: { zeroRate: 0.03 },                // rev8：引き算で「答えが0」（a = b）になる問題を許す確率（低確率）。それ以外の a = b は引き直す
   enemySpecialEvery: 3,                   // 敵のスペシャルは敵の攻撃◯回ごと
   slowFactor: 0.75,                       // 「じかんをちぢめる」系の敵スペシャルを受けた次の1問の制限時間倍率
   drainRate: 0.5,                         // 吸収技：与えたダメージのこの割合を敵が回復
   // rev3：報酬は「問題帯（ステージ番号・0始まり）× 敵区分」。帯ベース = base + perStage × stageIndex、報酬 = round(帯ベース × 区分倍率)。登場順インフレは掛けない。魔石はメイジ同行で×1.5
   rewardBand: { xpBase: 6, xpPerStage: 2, stonesBase: 8, stonesPerStage: 2 },
   rewardTierMult: { weak: 0.5, normal: 1, strong: 1.6, boss: 3 },
-  metal: {                                // はぐれスライム枠（内部id: metal_almiraj）
+  metal: {                                // はぐれスライム枠（内部id: metal_almiraj）。rev6：問題は常にインド式プール・制限時間は半分・不正解／時間切れで逃げる（ダメージなし・報酬なし）
     chance: 0.03,                         // 通常フロアごとの出現確率（通常敵と差し替え）
-    bandUp: 2,                            // 問題の難易度帯を上げる段数
     damageTakenMult: 0.25,                // 受けるダメージの倍率（大幅軽減）
     rewardMult: 5,                        // 経験値・魔石の倍率
-    timeMult: 0.9                         // 制限時間の基準（ステージ本来の帯）に掛ける倍率。通常より延ばさない（1以下）
+    timeMult: 0.5                         // rev6：制限時間の基準（そのステージの通常問題の制限時間）に掛ける倍率。短い（半分）
   },
   /* 宝箱（rev2：大幅に低確率）
      狙い：1ステージ（10〜15フロア）を通して「約25%で1回出る」程度。
@@ -1016,7 +1082,7 @@ const ITEMS = {
 const RING_IDS = ['power_ring', 'heal_ring', 'time_ring', 'guard_ring', 'revive_ring', 'genki_ring'];
 
 /* ---------- EQUIP：武器・盾 ---------- */
-// dmgFlat: 与ダメ加算 / dmgRate: 与ダメ倍率 / extraChance・extraRate: 追加ダメージ判定 / timeBonus: 制限時間(秒) / reduce: 被ダメ軽減
+// dmgFlat: 与ダメ加算 / dmgRate: 与ダメ倍率 / extraChance・extraRate: 追加ダメージ判定 / timeBonus: 制限時間(秒) / cut: 盾の被ダメ軽減率（0〜1。rev7：固定値の reduce から割合方式へ）
 // rarity: normal / rare / super ／ shopTier: 店に並ぶ段階（BALANCE.trader.tiers）／ price: 店の購入価格
 const EQUIP = {
   wood_stick:    { id: 'wood_stick',    slot: 'weapon', name: '木の棒',         price: 0,   rarity: 'normal', starter: true, desc: 'こうかなし（はじめの ぶき）' },
@@ -1030,30 +1096,30 @@ const EQUIP = {
   flame_sword:   { id: 'flame_sword',   slot: 'weapon', name: 'ほのおのつるぎ', price: 540, rarity: 'rare',   shopTier: 3, dmgRate: 1.3, desc: 'ダメージ 1.3ばい' },
   light_sword:   { id: 'light_sword',   slot: 'weapon', name: 'ひかりのつるぎ', price: 840, rarity: 'super',  shopTier: 3, dmgRate: 1.5, desc: 'ダメージ 1.5ばい' },
 
-  wood_shield:    { id: 'wood_shield',    slot: 'shield', name: '木のたて',       price: 0,   rarity: 'normal', starter: true, desc: 'こうかなし（はじめの たて）' },
-  leather_shield: { id: 'leather_shield', slot: 'shield', name: 'かわのたて',     price: 150, rarity: 'normal', shopTier: 1, reduce: 2, desc: 'うけるダメージ −2' },
-  bronze_shield:  { id: 'bronze_shield',  slot: 'shield', name: 'どうのたて',     price: 180, rarity: 'normal', shopTier: 1, reduce: 3, desc: 'うけるダメージ −3' },
-  iron_shield:    { id: 'iron_shield',    slot: 'shield', name: 'てつのたて',     price: 270, rarity: 'normal', shopTier: 1, reduce: 5, desc: 'うけるダメージ −5' },
-  gale_shield:    { id: 'gale_shield',    slot: 'shield', name: 'はやてのたて',   price: 420, rarity: 'normal', shopTier: 2, timeBonus: 10, desc: 'せいげんじかん +10びょう' },
-  water_shield:   { id: 'water_shield',   slot: 'shield', name: 'みずのたて',     price: 480, rarity: 'rare',   shopTier: 2, reduce: 3, timeBonus: 5, desc: 'うけるダメージ −3 ／ せいげんじかん +5びょう' },
-  silver_shield:  { id: 'silver_shield',  slot: 'shield', name: 'ぎんのたて',     price: 510, rarity: 'rare',   shopTier: 3, reduce: 6, timeBonus: 4, desc: 'うけるダメージ −6 ／ せいげんじかん +4びょう' },
-  cloud_shield:   { id: 'cloud_shield',   slot: 'shield', name: 'くものたて',     price: 570, rarity: 'rare',   shopTier: 3, timeBonus: 15, desc: 'せいげんじかん +15びょう' },
-  dragon_shield:  { id: 'dragon_shield',  slot: 'shield', name: 'ドラゴンのたて', price: 800, rarity: 'super',  shopTier: 3, reduce: 8, desc: 'うけるダメージ −8' }
+  wood_shield:    { id: 'wood_shield',    slot: 'shield', name: '木のたて',       price: 0,   rarity: 'normal', starter: true, desc: 'ダメージ 0%カット（はじめの たて）' },
+  leather_shield: { id: 'leather_shield', slot: 'shield', name: 'かわのたて',     price: 150, rarity: 'normal', shopTier: 1, cut: 0.10, desc: 'ダメージ 10%カット' },
+  bronze_shield:  { id: 'bronze_shield',  slot: 'shield', name: 'どうのたて',     price: 180, rarity: 'normal', shopTier: 1, cut: 0.15, desc: 'ダメージ 15%カット' },
+  iron_shield:    { id: 'iron_shield',    slot: 'shield', name: 'てつのたて',     price: 270, rarity: 'normal', shopTier: 1, cut: 0.20, desc: 'ダメージ 20%カット' },
+  gale_shield:    { id: 'gale_shield',    slot: 'shield', name: 'はやてのたて',   price: 420, rarity: 'normal', shopTier: 2, cut: 0.15, timeBonus: 10, desc: 'ダメージ 15%カット ／ せいげんじかん +10びょう' },
+  water_shield:   { id: 'water_shield',   slot: 'shield', name: 'みずのたて',     price: 480, rarity: 'rare',   shopTier: 2, cut: 0.25, timeBonus: 5, desc: 'ダメージ 25%カット ／ せいげんじかん +5びょう' },
+  silver_shield:  { id: 'silver_shield',  slot: 'shield', name: 'ぎんのたて',     price: 510, rarity: 'rare',   shopTier: 3, cut: 0.30, timeBonus: 4, desc: 'ダメージ 30%カット ／ せいげんじかん +4びょう' },
+  cloud_shield:   { id: 'cloud_shield',   slot: 'shield', name: 'くものたて',     price: 570, rarity: 'rare',   shopTier: 3, cut: 0.20, timeBonus: 15, desc: 'ダメージ 20%カット ／ せいげんじかん +15びょう' },
+  dragon_shield:  { id: 'dragon_shield',  slot: 'shield', name: 'ドラゴンのたて', price: 800, rarity: 'super',  shopTier: 3, cut: 0.40, desc: 'ダメージ 40%カット' }
 };
 const WEAPON_IDS = Object.keys(EQUIP).filter(k => EQUIP[k].slot === 'weapon');
 const SHIELD_IDS = Object.keys(EQUIP).filter(k => EQUIP[k].slot === 'shield');
 const START_WEAPON = 'wood_stick', START_SHIELD = 'wood_shield';
 
 /* ---------- COMPANIONS：仲間（必須・無料）の常時倍率とスペシャル ----------
-   passive.kind：defense＝防御力 / time＝制限時間 / attack＝攻撃力 / maxHp＝最大HP / stones＝魔石獲得 / chest＝宝箱の出現率
+   passive.kind：defense＝防御（rev7：盾のカット率×mult。上限は BALANCE.cutMax）/ time＝制限時間 / attack＝攻撃力 / maxHp＝最大HP / stones＝魔石獲得 / chest＝宝箱の出現率
    スペシャルは 1ステージ1回・コストなし（使うと仲間が「疲れる」。げんきの指輪かステージ開始で回復）
      guard：ステージの間ずっと、受けるダメージを count 回まで無効（防御無視には効かない）
      time ：今の敵との戦闘中、制限時間 timeMult 倍
      mult ：今の敵との戦闘中、ダメージ mult 倍 ＋ 与えたダメージの drain 割を吸収してHP回復
      bard ：今の敵との戦闘中、制限時間 timeMult 倍 ＆ ダメージ mult 倍
-     heal ：HP完全回復 ／ nuke：今の敵に現在HPの rate 割ダメージ（最低1・メタルの軽減は受けない） */
+     heal ：HP完全回復 ／ nuke：今の敵に min(現在HP, max(floor(現在HP×rate), flat)) のダメージ（rev5：HPの小さい敵は flat で倒しきり、大きい敵には rate 割が効く。メタルの軽減は受けない） */
 const COMPANIONS = {
-  knight: { id: 'knight', name: 'ナイト',     color: '#8aa0c8', color2: '#4a5f90', passive: { kind: 'defense', mult: 1.2, label: 'ぼうぎょ ×1.2' },
+  knight: { id: 'knight', name: 'ナイト',     color: '#8aa0c8', color2: '#4a5f90', passive: { kind: 'defense', mult: 1.2, label: 'ぼうぎょ（たてのカット）×1.2' },   // rev7：たてのカット率が ×1.2（上限50%）。cutRate 参照
             sp: { name: 'ガード', kind: 'guard', count: 3, short: 'ステージちゅう 3かい ダメージむこう',
                   desc: 'ステージの あいだ ずっと、うけるダメージを 3かいまで むこうにする（ぼうぎょむしには きかない）' } },
   ninja:  { id: 'ninja',  name: 'ニンジャ',   color: '#3a3f6a', color2: '#d11f3b', passive: { kind: 'time', mult: 1.2, label: 'せいげんじかん ×1.2' },
@@ -1063,8 +1129,8 @@ const COMPANIONS = {
             sp: { name: 'ねらいうち', kind: 'mult', mult: 1.5, drain: 0.3, short: 'この てきの あいだ 1.5ばい＋HPきゅうしゅう',
                   desc: 'いまの てきと たたかう あいだ、ダメージ 1.5ばい。あたえた ダメージの 30%を HPにして かいふく' } },
   mage:   { id: 'mage',   name: 'メイジ',     color: '#7a4ad0', color2: '#4a2a90', passive: { kind: 'stones', mult: 1.5, label: 'ませき ×1.5' },
-            sp: { name: 'ビッグバン', kind: 'nuke', rate: 0.8, short: 'てきの いまのHPの 80%ダメージ',
-                  desc: 'いまの てきに、いまの HPの 80%の ダメージ（さいてい1）' } },
+            sp: { name: 'ビッグバン', kind: 'nuke', rate: 0.8, flat: 100, short: 'てきのHPの80%か 100の おおきいほう',
+                  desc: 'いまの てきに、いまの HPの 80%か 100の うち、おおきいほうの ダメージ（HPが 100いかの てきは たおしきる）' } },
   priest: { id: 'priest', name: 'プリースト', color: '#f4f0ff', color2: '#c8a8ff', passive: { kind: 'maxHp', mult: 1.2, label: 'さいだいHP ×1.2' },
             sp: { name: 'いやしのいのり', kind: 'heal', short: 'HPが ぜんかいふく',
                   desc: 'HPが ぜんかいふく（すぐに）' } },
@@ -1102,28 +1168,91 @@ const MONSTERS = {
   dark_griffin: { id: 'dark_griffin', name: 'ダークグリフォン', book: 8, tier: 'strong', shape: 'griffin', color: '#5a4a7a', color2: '#2a1a4a', dark: true, special: { name: 'やみのかぎづめ', mult: 1.9, drain: true } },
   frost_manticore: { id: 'frost_manticore', name: 'フロストマンティコア', book: 8, tier: 'strong', shape: 'manticore', color: '#7ac8e8', color2: '#3a7aa8', frost: true, special: { name: 'こごえるしっぽ', mult: 1.9, slow: true } },
   ghost_squid: { id: 'ghost_squid', name: 'ゴーストスクイッド', book: 7, tier: 'normal', shape: 'squid', color: '#bfe8ff', color2: '#7aa8d8', ghost: true, special: { name: 'ゴーストタッチ', mult: 1.9, slow: true } },
-  metal_almiraj: { id: 'metal_almiraj', name: 'はぐれスライム', book: 3, tier: 'normal', shape: 'slime', color: '#c8d0dc', color2: '#6a7488', metal: true, special: { name: 'はぐれタックル', mult: 1.5 } }
+  metal_almiraj: { id: 'metal_almiraj', name: 'はぐれスライム', book: 3, tier: 'normal', shape: 'slime', color: '#c8d0dc', color2: '#6a7488', metal: true, special: { name: 'はぐれタックル', mult: 1.5 } },
+  // --- rev8：ラスボス（ドラゴンの book 15 を上回る book 20。ドラゴンの色違い＋王冠＋もやで一目で分かる。攻撃は BALANCE.finalBoss.attack の固定値） ---
+  overlord: { id: 'overlord', name: 'やみの りゅうおう', book: 20, tier: 'strong', shape: 'dragon', color: '#3a2468', color2: '#150a2e', scale: 1.4, finalBoss: true, special: { name: 'ほろびの ブレス', mult: 2.2 } }
 };
 
-/* ---------- 問題の難易度帯（足し算のみ）----------
-   digitsA/digitsB: 桁数 / carry: くり上がりのある問題にする確率 / time: 制限時間（秒）
-   STAGES[i].band で参照。はぐれスライム（metal_almiraj）は band + metal.bandUp（最後の帯が上限）。 */
-const PROBLEM_BANDS = [
-  { digitsA: 1, digitsB: 1, carry: 0,    time: 15 },   // 0: S1  1けた+1けた（くり上がりなし）
-  { digitsA: 1, digitsB: 1, carry: 0.6,  time: 16 },   // 1: S2  1けた+1けた（くり上がりあり）
-  { digitsA: 2, digitsB: 1, carry: 0,    time: 18 },   // 2: S3  2けた+1けた
-  { digitsA: 2, digitsB: 1, carry: 0.5,  time: 20 },   // 3: S4
-  { digitsA: 2, digitsB: 2, carry: 0,    time: 22 },   // 4: S5  2けた+2けた
-  { digitsA: 2, digitsB: 2, carry: 0.5,  time: 24 },   // 5: S6
-  { digitsA: 2, digitsB: 2, carry: 0.85, time: 26 },   // 6: S7
-  { digitsA: 3, digitsB: 2, carry: 0,    time: 27 },   // 7: S8  3けた+2けた
-  { digitsA: 3, digitsB: 2, carry: 0.6,  time: 29 },   // 8: S9
-  { digitsA: 3, digitsB: 3, carry: 0,    time: 30 },   // 9: S10 3けた+3けた
-  { digitsA: 3, digitsB: 3, carry: 0.5,  time: 33 },   // 10: S11
-  { digitsA: 3, digitsB: 3, carry: 0.85, time: 35 },   // 11: S12（最大 999+999=1998）
-  { digitsA: 3, digitsB: 3, carry: 1,    time: 36 },   // 12: （メタル用）
-  { digitsA: 3, digitsB: 3, carry: 1,    time: 38 }    // 13: （メタル用）
-];
+/* ---------- ワールド（rev8）----------
+   4つのワールド。違いは出題される問題だけ（敵・ステージ構成・バトル・店・装備・仲間・報酬は全ワールド共通）。sym はステージ表示などに使う記号。 */
+const WORLD_IDS = ['add', 'sub', 'mul', 'div'];
+const WORLDS = {   // desc：ワールド選択画面に出す問題の範囲
+  add: { id: 'add', name: 'たしざん', sym: '＋', desc: '1けた＋1けた から 3けた＋3けた まで' },
+  sub: { id: 'sub', name: 'ひきざん', sym: '−', desc: '1けた−1けた から 3けた−3けた まで（くり下がりも）' },
+  mul: { id: 'mul', name: 'かけざん', sym: '×', desc: 'くく から 2けた×2けた まで' },
+  div: { id: 'div', name: 'わりざん', sym: '÷', desc: '2けた÷1けた から 3けた÷2けた まで（わりきれる もんだい）' }
+};
+
+/* ---------- 問題の難易度帯（rev8：ワールドごとに12段）----------
+   STAGES[i].band で参照（帯idx = ステージ番号 0〜11）。現在のワールドの WORLD_BANDS[world][帯idx] が、そのステージの問題。time は制限時間（秒）。
+   はぐれスライム（metal_almiraj）は帯ではなく常にインド式プール（INDO）から出し、制限時間は そのステージの time × metal.timeMult（0.5）。全ワールド共通。
+   ■ add（たしざん）：rev7 の12段のまま。digitsA/digitsB＝桁数 / carry＝くり上がりのある問題にする確率
+   ■ sub（ひきざん）：答えは必ず 0 以上（a ≧ b）。digitsA/digitsB＝桁数 / borrow＝くり下がりのある問題にする確率（0 は「なし」）。「くり下がりあり」の問題は、ちょうど1つの桁でくり下がる
+   ■ mul（かけざん）：上限は2けた×2けた（または3けた×1けた）。a／b＝被乗数／乗数の範囲 [最小,最大]。swap＝出題のとき左右を入れ替える／light＝一の位×乗数 ≦ 9（くり上がり少なめ）／tens＝何十×何十（10の倍数）
+   ■ div（わりざん）：割り切れる問題だけ（逆生成：割る数 d と 商 q を先に決め、割られる数 = d × q）。d／q／v＝割る数・商・割られる数の範囲 [最小,最大] */
+const WORLD_BANDS = {
+  add: [
+    { digitsA: 1, digitsB: 1, carry: 0,    time: 15 },   //  0: S1  1けた+1けた（くり上がりなし）
+    { digitsA: 1, digitsB: 1, carry: 0.6,  time: 16 },   //  1: S2  1けた+1けた（くり上がりあり）
+    { digitsA: 2, digitsB: 1, carry: 0,    time: 18 },   //  2: S3  2けた+1けた
+    { digitsA: 2, digitsB: 1, carry: 0.5,  time: 20 },   //  3: S4
+    { digitsA: 2, digitsB: 2, carry: 0,    time: 22 },   //  4: S5  2けた+2けた
+    { digitsA: 2, digitsB: 2, carry: 0.5,  time: 24 },   //  5: S6
+    { digitsA: 2, digitsB: 2, carry: 0.85, time: 26 },   //  6: S7
+    { digitsA: 3, digitsB: 2, carry: 0,    time: 27 },   //  7: S8  3けた+2けた
+    { digitsA: 3, digitsB: 2, carry: 0.6,  time: 29 },   //  8: S9
+    { digitsA: 3, digitsB: 3, carry: 0,    time: 30 },   //  9: S10 3けた+3けた
+    { digitsA: 3, digitsB: 3, carry: 0.5,  time: 33 },   // 10: S11
+    { digitsA: 3, digitsB: 3, carry: 0.85, time: 35 }    // 11: S12（最大 999+999=1998）
+  ],
+  sub: [
+    { digitsA: 1, digitsB: 1, borrow: 0,    time: 15 },  //  0: S1  1けた−1けた
+    { digitsA: 2, digitsB: 1, borrow: 0,    time: 16 },  //  1: S2  2けた−1けた（くり下がりなし）
+    { digitsA: 2, digitsB: 1, borrow: 0.6,  time: 18 },  //  2: S3  2けた−1けた（くり下がりあり）
+    { digitsA: 2, digitsB: 2, borrow: 0,    time: 20 },  //  3: S4  2けた−2けた（なし）
+    { digitsA: 2, digitsB: 2, borrow: 0.5,  time: 22 },  //  4: S5  2けた−2けた（あり）
+    { digitsA: 2, digitsB: 2, borrow: 0.85, time: 24 },  //  5: S6  2けた−2けた（あり多め）
+    { digitsA: 3, digitsB: 2, borrow: 0,    time: 26 },  //  6: S7  3けた−2けた（なし）
+    { digitsA: 3, digitsB: 2, borrow: 0.6,  time: 28 },  //  7: S8  3けた−2けた（あり）
+    { digitsA: 3, digitsB: 2, borrow: 0.85, time: 30 },  //  8: S9  3けた−2けた（あり多め）
+    { digitsA: 3, digitsB: 3, borrow: 0,    time: 30 },  //  9: S10 3けた−3けた（なし）
+    { digitsA: 3, digitsB: 3, borrow: 0.5,  time: 33 },  // 10: S11 3けた−3けた（あり）
+    { digitsA: 3, digitsB: 3, borrow: 0.85, time: 36 }   // 11: S12 3けた−3けた（あり多め）
+  ],
+  mul: [
+    { a: [2, 9],     b: [2, 5], swap: true,  time: 16 },   //  0: S1  九九（やさしい側：乗数 2〜5）
+    { a: [2, 9],     b: [6, 9], swap: true,  time: 18 },   //  1: S2  九九（大きめ混在：乗数 6〜9）
+    { a: [11, 99],   b: [2, 4], light: true, time: 22 },   //  2: S3  2けた×1けた（くり上がり少なめ：一の位×乗数 ≦ 9）
+    { a: [11, 99],   b: [2, 9],              time: 24 },   //  3: S4  2けた×1けた（全般）
+    { a: [101, 399], b: [2, 4],              time: 28 },   //  4: S5  3けた×1けた（小さめ）
+    { a: [100, 999], b: [2, 9],              time: 32 },   //  5: S6  3けた×1けた（全般）
+    { a: [20, 90],   b: [20, 90], tens: true, time: 28 },  //  6: S7  何十×何十
+    { a: [11, 30],   b: [11, 30],            time: 38 },   //  7: S8  2けた×2けた（小さめ）
+    { a: [21, 60],   b: [21, 60],            time: 42 },   //  8: S9  2けた×2けた（中くらい）
+    { a: [11, 99],   b: [11, 99],            time: 46 },   //  9: S10 2けた×2けた（全般）
+    { a: [35, 99],   b: [35, 99],            time: 50 },   // 10: S11 大きめの2けた×2けた（両方 35〜99）
+    { a: [50, 99],   b: [50, 99],            time: 55 }    // 11: S12 大きめの2けた×2けた（両方 50〜99。最大 99×99=9801）
+  ],
+  div: [
+    { d: [2, 9],   q: [2, 9],     v: [10, 99],   time: 20 },   //  0: S1  2けた÷1けた（商は1けた）
+    { d: [2, 4],   q: [10, 19],   v: [10, 99],   time: 24 },   //  1: S2  2けた÷1けた（商は2けた・小さめ：割る数 2〜4・商 10〜19）
+    { d: [2, 9],   q: [10, 49],   v: [10, 99],   time: 28 },   //  2: S3  2けた÷1けた（商は2けた）
+    { d: [2, 9],   q: [10, 99],   v: [100, 999], time: 32 },   //  3: S4  3けた÷1けた（商は2けた）
+    { d: [2, 4],   q: [100, 499], v: [100, 999], time: 36 },   //  4: S5  3けた÷1けた（商は3けた・割る数は小さめ 2〜4）
+    { d: [2, 9],   q: [100, 499], v: [100, 999], time: 40 },   //  5: S6  3けた÷1けた（商は3けた）
+    { d: [11, 19], q: [2, 9],     v: [22, 99],   time: 36 },   //  6: S7  2けた÷2けた（商は1けた・割る数 11〜19）
+    { d: [11, 49], q: [2, 9],     v: [22, 99],   time: 40 },   //  7: S8  2けた÷2けた（商は1けた・全般）
+    { d: [11, 99], q: [2, 9],     v: [100, 999], time: 45 },   //  8: S9  3けた÷2けた（商は1けた）
+    { d: [11, 30], q: [10, 19],   v: [100, 999], time: 50 },   //  9: S10 3けた÷2けた（商は2けた・小さめ）
+    { d: [11, 40], q: [10, 39],   v: [100, 999], time: 55 },   // 10: S11 3けた÷2けた（商は2けた）
+    { d: [12, 60], q: [10, 45],   v: [100, 999], time: 60 }    // 11: S12 3けた÷2けた（商は2けた・最終）
+  ]
+};
+// 旧名（rev7 以前・既存テスト互換）：足し算ワールドの帯と同じ配列
+const PROBLEM_BANDS = WORLD_BANDS.add;
+/* インド式プール（rev7：はぐれスライム専用。ステージの帯としては使わない）
+   種類A：11〜19 × 11〜19 ／ 種類B：5で終わる同じ数同士 n×n（n = 15,25,…,95）。mixA = 種類Aを出す確率（残りが種類B）。 */
+const INDO = { mixA: 0.5, aMin: 11, aMax: 19, squares: [15, 25, 35, 45, 55, 65, 75, 85, 95] };
 
 /* ---------- STAGES：フロア数・登場敵・ボス ----------
    enemies = 通常フロアの敵（登場順。弱い順にだんだん強く）。最後にboss。フロア数 = enemies.length + 1
@@ -1145,6 +1274,16 @@ const STAGES = [
   stageDef('ドラゴンの すみか',   11, ['hippogriff', 'lamia', 'cockatrice', 'bigeye', 'squid', 'dark_griffin', 'werelion', 'frost_manticore', 'ghost_squid', 'chimera', 'bigeye', 'squid', 'werelion', 'chimera'], 'dragon', 'volcano')
 ];
 const METAL_ID = 'metal_almiraj';
+
+/* ---------- ラスボスの特別ステージ（rev8）----------
+   通常ステージ（STAGES・12個）とは別枠。ステージ番号（stageIndex）は FINAL_INDEX（= 12）。全4ワールドの S12 をクリアすると現れる。
+   フロア構成：ボス1戦のみ（enemies が空 → floors = 1）。問題は4演算の混合（BALANCE.finalMix）。宝箱・はぐれスライム・店は出ない。
+   クリアすると progress.finalCleared = true（エンディング）。クリア後もプレイは続けられ、何度でも挑戦できる。 */
+const FINAL_INDEX = STAGES.length;
+const FINAL_STAGE = Object.assign(stageDef('やみの りゅうおうの おうざ', -1, [], 'overlord', 'castle'), { final: true });
+const FINAL_FALLBACK_TIME = 40;   // ラスボス戦で問題が未生成のときの制限時間の基準（通常は出した問題の帯の time を使う）
+// ステージ番号 → ステージ定義（0〜11 は STAGES、FINAL_INDEX はラスボス。範囲外は undefined）
+function stageAt(i) { return i === FINAL_INDEX ? FINAL_STAGE : STAGES[i]; }
 
 /* =====================================================================
    乱数（すべて rng 経由。setRng(fn) で差し替え、null で通常に戻す）
@@ -1168,9 +1307,9 @@ function passiveMult(companionId, kind) {
 }
 function heroStatsAt(level) {   // 仲間の倍率を含まない基礎値
   const h = BALANCE.hero, g = h.growth, n = Math.max(0, level - 1);
-  return { maxHp: Math.floor(h.maxHp + g.maxHp * n), attack: Math.floor(h.attack + g.attack * n), defense: h.defense + g.defense * n };   // 防御は小数のまま（戦闘計算に使う）
+  return { maxHp: Math.floor(h.maxHp + g.maxHp * n), attack: Math.floor(h.attack + g.attack * n), defense: h.defense + g.defense * n };   // rev7：防御は内部互換のために保持するだけ（戦闘計算には使わない）
 }
-// 仲間の常時倍率を適用した実効ステータス（HP・攻撃・防御）。画面にもこの数値を出す
+// 仲間の常時倍率を適用した実効ステータス（HP・攻撃・防御）。画面にもHP・攻撃はこの数値を出す。rev7：defense は内部互換のために残すだけでダメージには効かない（画面の「ぼうぎょ」は cutRate の%）
 function effectiveStats(level, companionId) {
   const b = heroStatsAt(level);
   return { maxHp: applyMult(b.maxHp, passiveMult(companionId, 'maxHp')), attack: applyMult(b.attack, passiveMult(companionId, 'attack')),
@@ -1182,9 +1321,9 @@ function xpNeeded(level) { return BALANCE.xp.base + BALANCE.xp.step * Math.max(0
 const own = (obj, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(obj, k);
 function equipOf(id) { return own(EQUIP, id) ? EQUIP[id] : null; }
 function defOf(kind, id) { return kind === 'ring' ? (own(ITEMS, id) ? ITEMS[id] : undefined) : (own(EQUIP, id) ? EQUIP[id] : undefined); }
-// 画面表示用：こうげき＝（仲間倍率後の攻撃＋武器の加算）×武器の倍率（速さ倍率1.0のときの値）／ ぼうぎょ＝（仲間倍率後の防御＋盾の軽減）
+// 画面表示用：こうげき＝（仲間倍率後の攻撃＋武器の加算）×武器の倍率（速さ倍率1.0のときの値）／ ぼうぎょ（rev7）＝合計軽減率（盾のカット×ナイト同行の倍率、上限50%）の整数%。画面では「48%」のように % を付けて出す
 function shownAttack(hero) { hero = hero || state.hero; const w = equipOf(hero.weapon) || {}; return Math.round((hero.attack + (w.dmgFlat || 0)) * (w.dmgRate || 1)); }
-function shownDefense(hero) { hero = hero || state.hero; const s = equipOf(hero.shield) || {}; return displayDefense(hero.defense) + (s.reduce || 0); }
+function shownDefense(hero) { return Math.round(cutRate(hero) * 100); }   // cutRate は整数%に丸め済み。計算（calcDamageTaken）と同じ関数
 
 function createHero(companionId) {
   const cid = own(COMPANIONS, companionId) ? companionId : BALANCE.defaultCompanion;
@@ -1195,7 +1334,7 @@ function createHero(companionId) {
     companion: cid, buffs: []
   };
 }
-// レベル・仲間から HP・攻撃・防御を作り直す（仲間変更・読み込み時）
+// レベルと仲間からステータスを作り直す（仲間変更・読み込み時）。レベルで変わるのは最大HPのみで、攻撃・防御は基礎値＋仲間倍率（rev4）
 function applyCompanionStats(hero) {
   const s = effectiveStats(hero.level, hero.companion);
   hero.maxHp = s.maxHp; hero.attack = s.attack; hero.defense = s.defense;
@@ -1242,18 +1381,38 @@ function gainStones(amount, hero) {
 const state = {};
 function freshStats() { return { correct: 0, wrong: 0, timeout: 0, total: 0, defeated: 0, chests: 0, maxLevel: 1 }; }
 function freshRun() { return { tired: false, guards: 0, pauses: BALANCE.pause.perStage }; }
+// rev8：進行状況（クリア記録・買い物の導線）はワールドごと。progress.worlds[ワールドid] = { cleared, shopDue, shopSession }、progress.finalCleared = ラスボス撃破済み。
+//   cleared：クリア済みステージ番号 ／ shopDue：クリア済みでまだ買い物をしていないステージ番号の配列（複数保持）／ shopSession：いま開いている店の保存済みセッション（なければ null）
+//   progress.cleared / shopDue / shopSession は「いま選んでいるワールド（state.world）の記録」への別名（getter/setter。セーブには含めない＝worlds だけを保存する）。
+//   ステージ進行・店のコードは、いつも「いまのワールド」の記録だけを見る。
+function currentWorld() { return own(WORLDS, state.world) ? state.world : 'add'; }
+function newWorldRec() { return { cleared: [], shopDue: [], shopSession: null }; }
+function newProgress(worlds, finalCleared) {
+  const p = { worlds: {}, finalCleared: !!finalCleared };
+  WORLD_IDS.forEach(w => { p.worlds[w] = (worlds && worlds[w]) || newWorldRec(); });
+  ['cleared', 'shopDue', 'shopSession'].forEach(k => Object.defineProperty(p, k, {
+    enumerable: false, configurable: true,
+    get() { return p.worlds[currentWorld()][k]; },
+    set(v) { p.worlds[currentWorld()][k] = v; }
+  }));
+  return p;
+}
 function resetState(keepHero) {
-  const progress = keepHero && state.progress ? state.progress : { cleared: [], shopDue: [], shopSession: null };   // shopDue：クリア済みでまだ買い物をしていないステージ番号の配列（複数保持）／ shopSession：いま開いている店の保存済みセッション（なければ null）
+  const progress = keepHero && state.progress ? state.progress : newProgress();
   const hero = keepHero && state.hero ? state.hero : createHero(BALANCE.defaultCompanion);
   const active = keepHero ? !!state.active : false;
+  const world = keepHero && own(WORLDS, state.world) ? state.world : 'add';   // ワールドの選択はステージ開始をまたいで保つ（新規・読み込みでは足し算に戻る）
   Object.keys(state).forEach(k => delete state[k]);
   Object.assign(state, {
-    phase: 'title',          // title / stageSelect / battle / chest / shop / equip / stageClear / gameOver
+    phase: 'title',          // title / worldSelect / stageSelect / battle / chest / shop / equip / stageClear / gameOver
+    world,                   // rev8：いま選んでいるワールド（add / sub / mul / div）
+    finalAppeared: false,    // rev8：今回のボス撃破で「ラスボスが現れた」（4ワールド目の S12 を初めてクリアした）瞬間だけ true
     stageIndex: null, floorIndex: 0, floorCount: 0,
     hero, enemy: null, problem: null, input: '',
     timeLeft: 0, timeLimit: 0, slowNext: false, curSlow: false, locked: false, paused: false,
     chest: null, shop: null, pending: null, queue: [], resume: null, mimicFight: false,
     bossDefeated: false,     // ボス撃破でステージクリア確定（その後のミミック戦で倒れてもクリア）
+    overStones: null,        // rev5.1 ゲームオーバー時の魔石 { before, after }（半減前後。画面表示用）
     run: freshRun(), stats: freshStats(), progress, active
   });
 }
@@ -1261,17 +1420,24 @@ resetState(false);
 
 /* =====================================================================
    セーブ（localStorage・自動）
-   保存対象：レベル・経験値・魔石・武器・盾・薬草・指輪・仲間・クリア済みステージ（記録用）
+   保存対象：レベル・経験値・魔石・武器・盾・薬草・指輪・仲間・現在HP（rev5：ステージをまたいで継続。旧セーブには無く、その場合は全回復で読み込む）・クリア済みステージ（記録用）
    保存タイミング：autoSave() を状態が変わるたびに呼ぶ（戦闘後・スペシャル・薬草・指輪・宝箱・装備変更・買い物・仲間変更・クリア・ゲームオーバー…）
    ===================================================================== */
 function getStore() {
   try { return (typeof localStorage !== 'undefined' && localStorage) ? localStorage : null; } catch (e) { return null; }
 }
+// rev8 のセーブ形式：クリア記録・買い物の導線はワールドごと worlds[id] = { cleared, shopDue, shopSession }、ラスボス撃破は finalCleared。
+//   旧形式（ワールドなし：トップレベルに cleared / shopDue / shopSession）は読み込み時に足し算ワールドの記録として移行する（validateSave → loadGame が一度だけ移行して保存し直す）。
+//   形式の見分けは worlds の有無（v・キーは変えない）。
 function serializeSave() {
   const h = state.hero;
+  const worlds = {};
+  WORLD_IDS.forEach(w => {
+    const r = state.progress.worlds[w];
+    worlds[w] = { cleared: r.cleared.slice(), shopDue: r.shopDue.slice(), shopSession: r.shopSession ? JSON.parse(JSON.stringify(r.shopSession)) : null };
+  });
   return { v: BALANCE.save.version, level: h.level, xp: h.xp, stones: h.stones, weapon: h.weapon, shield: h.shield,
-    herbs: h.herbs, ring: h.ring || null, companion: h.companion, cleared: state.progress.cleared.slice(),
-    shopDue: state.progress.shopDue.slice(), shopSession: state.progress.shopSession ? JSON.parse(JSON.stringify(state.progress.shopSession)) : null };
+    herbs: h.herbs, ring: h.ring || null, companion: h.companion, hp: h.hp, worlds: worlds, finalCleared: !!state.progress.finalCleared };
 }
 const isInt = v => typeof v === 'number' && Number.isInteger(v);
 // セーブの成否（画面の警告用）。保存を試みて失敗したら failed=true、成功したら false に戻る。state には入れない（リセットで消えないように）
@@ -1288,19 +1454,46 @@ function validateSave(o) {
   if (!isInt(o.herbs) || o.herbs < 0 || o.herbs > BALANCE.herbMax) return null;
   if (o.ring !== null && (typeof o.ring !== 'string' || RING_IDS.indexOf(o.ring) < 0 || !own(ITEMS, o.ring) || ITEMS[o.ring].type !== 'ring')) return null;
   if (!own(COMPANIONS, o.companion)) return null;
-  if (!Array.isArray(o.cleared) || o.cleared.some(n => !isInt(n) || n < 0 || n >= STAGES.length)) return null;
-  const cleared = o.cleared.filter((n, i, a) => a.indexOf(n) === i).sort((a, b) => a - b);
+  // hp は任意項目（rev5）。ある場合は整数で 0〜100000 でなければ不正。無い（旧セーブ）場合は通し、読み込み側で全回復として扱う
+  if (o.hp !== undefined && (!isInt(o.hp) || o.hp < 0 || o.hp > 100000)) return null;
+  // rev8：クリア記録・買い物の導線はワールドごと。旧形式（worlds なし）は足し算ワールドの記録として移行する（migrated: true。読み込み側が一度だけ保存し直す）
+  const worlds = {};
+  let finalCleared = false, migrated = false;
+  if (o.worlds === undefined) {
+    if (o.finalCleared !== undefined) return null;   // レビュー修正（round 2）：finalCleared は新形式にしかない項目。それがありながら worlds が無いのは混在した壊れたデータなので、旧形式として移行せず無効にする（移行すると finalCleared=false で保存し直され、ラスボス撃破記録が失われるため）
+    const rec = validateWorldRec(o);          // 旧形式：トップレベルの cleared / shopDue / shopSession をそのまま足し算ワールドの記録にする
+    if (!rec) return null;
+    WORLD_IDS.forEach(w => { worlds[w] = w === 'add' ? rec : newWorldRec(); });
+    migrated = true;
+  } else {
+    if (!o.worlds || typeof o.worlds !== 'object' || Array.isArray(o.worlds)) return null;
+    if (o.finalCleared !== undefined && typeof o.finalCleared !== 'boolean') return null;
+    finalCleared = o.finalCleared === true;
+    for (const w of WORLD_IDS) {
+      if (!own(o.worlds, w)) return null;   // レビュー修正：新形式では4ワールド分の記録が必須。欠けた記録を「未クリア」で補って保存し直すと、壊れたセーブが進行記録を静かに消してしまうため、欠けていればセーブ全体を無効にする
+      const rec = validateWorldRec(o.worlds[w]);
+      if (!rec) return null;
+      worlds[w] = rec;
+    }
+  }
+  return { level: o.level, xp: o.xp, stones: o.stones, weapon: o.weapon, shield: o.shield, herbs: o.herbs, ring: o.ring, companion: o.companion, hp: o.hp === undefined ? null : o.hp, worlds, finalCleared, migrated };
+}
+// 1ワールド分の記録 { cleared, shopDue, shopSession }（または旧形式のセーブ本体）の検証。cleared が壊れていれば null（セーブ全体を無効にする）
+function validateWorldRec(r) {
+  if (!r || typeof r !== 'object' || Array.isArray(r)) return null;
+  if (!Array.isArray(r.cleared) || r.cleared.some(n => !isInt(n) || n < 0 || n >= STAGES.length)) return null;
+  const cleared = r.cleared.filter((n, i, a) => a.indexOf(n) === i).sort((a, b) => a - b);
   // shopDue（買い物がまだのクリア済みステージ番号の配列）。古いセーブ：無い → []／数値1つ → [数値]。
   // 変換できない項目・クリア記録にないステージは、その項目だけ捨てる（セーブ全体は活かす）
   const shopDue = [];
-  if (o.shopDue !== undefined && o.shopDue !== null) {
-    (Array.isArray(o.shopDue) ? o.shopDue : [o.shopDue]).forEach(n => {
+  if (r.shopDue !== undefined && r.shopDue !== null) {
+    (Array.isArray(r.shopDue) ? r.shopDue : [r.shopDue]).forEach(n => {
       if (isInt(n) && n >= 0 && n < STAGES.length && cleared.indexOf(n) >= 0 && shopDue.indexOf(n) < 0) shopDue.push(n);
     });
     shopDue.sort((a, b) => a - b);
   }
-  const shopSession = validateShopSession(o.shopSession, shopDue);   // 不正ならセッションだけ捨てる（null）
-  return { level: o.level, xp: o.xp, stones: o.stones, weapon: o.weapon, shield: o.shield, herbs: o.herbs, ring: o.ring, companion: o.companion, cleared, shopDue, shopSession };
+  const shopSession = validateShopSession(r.shopSession, shopDue);   // 不正ならセッションだけ捨てる（null）
+  return { cleared, shopDue, shopSession };
 }
 // 店のセッション（対象ステージ・品揃え・購入済み・薬草の購入数）の検証。正常なら正規化したコピー、不正なら null
 function validateShopSession(s, shopDue) {
@@ -1347,9 +1540,12 @@ function loadGame() {
   resetState(false);
   const h = createHero(d.companion);
   Object.assign(h, { level: d.level, xp: d.xp, stones: d.stones, weapon: d.weapon, shield: d.shield, herbs: d.herbs, ring: d.ring });
-  applyCompanionStats(h); h.hp = h.maxHp;
-  state.hero = h; state.progress = { cleared: d.cleared, shopDue: d.shopDue.slice(), shopSession: d.shopSession }; state.active = true;
-  return { ok: true, level: h.level, companion: h.companion };
+  applyCompanionStats(h);
+  // rev5：保存されたHPを復元（1〜maxHp に収める）。旧セーブ（hp なし）は全回復
+  h.hp = d.hp == null ? h.maxHp : Math.min(h.maxHp, Math.max(1, d.hp));
+  state.hero = h; state.progress = newProgress(d.worlds, d.finalCleared); state.active = true;
+  if (d.migrated) saveGame();   // rev8：旧形式（ワールドなし）のセーブは、読み込み時に一度だけ足し算ワールドの記録へ移行して、新しい形式で保存し直す
+  return { ok: true, level: h.level, companion: h.companion, migrated: d.migrated };
 }
 function safeGet() { try { return getStore().getItem(BALANCE.save.key); } catch (e) { return null; } }
 // 新規開始（Lv1・魔石100・木の棒・木の盾・薬草0）。仲間は必ず選ぶ
@@ -1363,7 +1559,7 @@ function newGame(companionId) {
 // 仲間の変更（タイトル／ステージ選択でのみ。魔石は使わない）
 function setCompanion(companionId) {
   if (!own(COMPANIONS, companionId)) return { ok: false, reason: 'companion' };
-  if (state.phase !== 'title' && state.phase !== 'stageSelect') return { ok: false, reason: 'phase' };
+  if (state.phase !== 'title' && state.phase !== 'worldSelect' && state.phase !== 'stageSelect') return { ok: false, reason: 'phase' };
   const h = state.hero;
   h.companion = companionId; applyCompanionStats(h);
   state.run = freshRun();
@@ -1372,13 +1568,17 @@ function setCompanion(companionId) {
 }
 
 /* =====================================================================
-   問題（足し算のみ）
+   問題（足し算＋はぐれスライム専用のインド式）
    ===================================================================== */
-function bandIndexFor(enemy, noUp) {
-  const st = STAGES[state.stageIndex == null ? 0 : state.stageIndex] || STAGES[0];
-  const up = enemy && enemy.metal && !noUp ? BALANCE.metal.bandUp : 0;
-  return clamp(st.band + up, 0, PROBLEM_BANDS.length - 1);
+// 今のステージの問題帯idx（rev6：はぐれスライムの帯アップは廃止。はぐれスライムは帯ではなくインド式プールから出す）
+function bandIndexFor() {
+  const st = stageAt(state.stageIndex == null ? 0 : state.stageIndex) || STAGES[0];
+  return clamp(st.band, 0, PROBLEM_BANDS.length - 1);   // ラスボス（band -1）は 0 になるが、ラスボス戦の問題・時間は finalProblem と getTimeLimit が別に決める
 }
+// rev8：ワールドの帯（範囲外の帯idxは端に丸める。不明なワールドは足し算）
+function bandsOf(world) { return WORLD_BANDS[own(WORLD_BANDS, world) ? world : 'add']; }
+function bandFor(world, idx) { const b = bandsOf(world); return b[clamp(idx | 0, 0, b.length - 1)]; }
+function isFinalStage() { return state.stageIndex === FINAL_INDEX; }
 function hasCarry(a, b) {
   let carry = 0;
   while (a > 0 || b > 0 || carry > 0) {
@@ -1406,19 +1606,172 @@ function buildOperands(dA, dB, wantCarry) {
   }
   return [a, b];
 }
-function generateProblem(bandIdx, prevKey) {
-  if (bandIdx && typeof bandIdx === 'object') bandIdx = bandIndexFor(bandIdx);   // 敵オブジェクトも受け付ける
-  const band = PROBLEM_BANDS[clamp(bandIdx == null ? bandIndexFor(state.enemy) : bandIdx | 0, 0, PROBLEM_BANDS.length - 1)];
-  if (prevKey === undefined && state.problem) prevKey = state.problem.key;
+function addProblem(band, prevKey) {
   let a = 0, b = 0, key = '';
   for (let t = 0; t < 8; t++) {
     const wantCarry = chance(band.carry);
     [a, b] = buildOperands(band.digitsA, band.digitsB, wantCarry);
     if (band.digitsA !== band.digitsB && chance(0.5)) { const tmp = a; a = b; b = tmp; }   // 並び順は入れ替える
-    key = Math.min(a, b) + '+' + Math.max(a, b);
+    key = 'add:' + Math.min(a, b) + '+' + Math.max(a, b);
     if (key !== prevKey) break;
   }
-  return { a, b, text: a + ' + ' + b, key, answer: a + b, carry: hasCarry(a, b) };
+  return { op: 'add', a, b, text: a + ' + ' + b, key, answer: a + b, carry: hasCarry(a, b) };
+}
+function mulProblemOf(a, b, pool) {
+  return { op: 'mul', a, b, text: a + ' × ' + b, key: 'mul:' + Math.min(a, b) + '*' + Math.max(a, b), answer: a * b, carry: false, pool: pool || null };
+}
+// ---------- rev8：引き算 ----------
+// くり下がりの有無：どれかの桁で「引かれる数の桁 < 引く数の桁」なら、くり下がりあり（最初のくり下がりは必ずこの桁の比較で起きる）
+function hasBorrow(a, b) {
+  while (a > 0 || b > 0) {
+    if ((a % 10) < (b % 10)) return true;
+    a = Math.floor(a / 10); b = Math.floor(b / 10);
+  }
+  return false;
+}
+// 桁ごとに組み立てる（a ≧ b を必ず満たす）。dA ≧ dB。
+//   くり下がりなし：各桁で a の桁 ≧ b の桁。
+//   くり下がりあり：ちょうど1つの桁 f（下から数えて 0〜、b の最上位桁は除く＝同じ桁数のとき a < b にならないように）で a の桁 < b の桁にし、
+//   f より上の b の桁は「1つ借りられても足りる」ように a の桁 ≧ b の桁＋1（b の桁 ≦ 8）にする。a の最上位桁は 1〜9（0 にしない）。
+function buildSubOperands(dA, dB, wantBorrow) {
+  let f = -1;
+  if (wantBorrow) {
+    const top = dA === dB ? dB - 2 : dB - 1;   // 借りる桁の最大（同じ桁数なら最上位の桁では借りない）
+    if (top >= 0) f = randInt(0, top);          // 1けた−1けた（top < 0）はくり下がりを作れない → なしとして作る
+  }
+  let a = 0, b = 0, pw = 1;
+  for (let col = 0; col < dA; col++, pw *= 10) {
+    const hasB = col < dB;
+    const leadA = col === dA - 1 ? 1 : 0, leadB = col === dB - 1 ? 1 : 0;
+    let x, y = 0;
+    if (!hasB) {
+      x = randInt(leadA, 9);                    // b にない桁（上の桁）：a の桁は自由（最上位は 1〜9）
+    } else if (col === f) {
+      y = randInt(Math.max(leadB, 1), 9);       // 借りる桁：b の桁 ≧ 1、a の桁 < b の桁
+      x = randInt(0, y - 1);
+    } else if (f >= 0 && col > f) {
+      y = randInt(leadB, 8);                    // 借りられる桁：b の桁 ≦ 8、a の桁 ≧ b の桁＋1
+      x = randInt(Math.max(leadA, y + 1), 9);
+    } else {
+      y = randInt(leadB, 9);                    // くり下がりのない桁：a の桁 ≧ b の桁
+      x = randInt(Math.max(leadA, y), 9);
+    }
+    a += x * pw; b += y * pw;
+  }
+  return [a, b];
+}
+function subProblem(band, prevKey) {
+  let a = 0, b = 0, key = '', rejected = false;
+  for (let t = 0; t < 8; t++) {
+    const wantBorrow = chance(band.borrow || 0);
+    [a, b] = buildSubOperands(band.digitsA, band.digitsB, wantBorrow);
+    key = 'sub:' + a + '-' + b;
+    rejected = a === b && !chance(BALANCE.sub.zeroRate);   // 答えが 0 になる問題は低確率（zeroRate）にだけ許し、それ以外は引き直す
+    if (rejected) continue;
+    if (key !== prevKey) break;
+  }
+  if (rejected) {
+    // 引き直しが尽きたときの保険：帯の条件（くり下がりなし・答えが 0 でない）を満たす問題を組み立て直す。
+    // （単純に a を +1 すると 199−199 → 200−199 のように桁が増えたり、くり下がりが生じたりするので行わない）
+    [a, b] = buildSubOperands(band.digitsA, band.digitsB, false);
+    if (a === b) {
+      // 全桁が同じ → b の桁が 8 以下の桁で a の桁を 1 増やす（くり下がりは生じず、桁数も保たれる）。全桁 9 のときだけ b の一の位を 1 減らす
+      let fixed = false;
+      for (let col = 0, pw = 1; col < band.digitsA; col++, pw *= 10) {
+        if (Math.floor(b / pw) % 10 <= 8) { a += pw; fixed = true; break; }
+      }
+      if (!fixed) b -= 1;
+    }
+    key = 'sub:' + a + '-' + b;
+  }
+  return { op: 'sub', a, b, text: a + ' − ' + b, key, answer: a - b, carry: false, borrow: hasBorrow(a, b) };
+}
+// ---------- rev8：掛け算（band.a / band.b の範囲から作る） ----------
+function mulBandProblem(band, prevKey) {
+  let a = 0, b = 0, pr = null;
+  for (let t = 0; t < 8; t++) {
+    if (band.light) {                            // 2けた×1けた（くり上がり少なめ）：一の位×乗数 ≦ 9
+      b = randInt(band.b[0], band.b[1]);
+      const tens = randInt(1, 9);
+      const ones = randInt(tens === 1 ? 1 : 0, Math.floor(9 / b));
+      a = tens * 10 + ones;
+    } else if (band.tens) {                      // 何十×何十
+      a = randInt(Math.ceil(band.a[0] / 10), Math.floor(band.a[1] / 10)) * 10;
+      b = randInt(Math.ceil(band.b[0] / 10), Math.floor(band.b[1] / 10)) * 10;
+    } else {
+      a = randInt(band.a[0], band.a[1]); b = randInt(band.b[0], band.b[1]);
+    }
+    if (band.swap && chance(0.5)) { const tmp = a; a = b; b = tmp; }   // 九九は左右を入れ替えて出す
+    pr = mulProblemOf(a, b, null);
+    if (pr.key !== prevKey) break;
+  }
+  return pr;
+}
+// ---------- rev8：割り算（割り切れる問題だけ。逆生成） ----------
+// 割る数 d と 商 q を先に決め、割られる数 = d × q とする。q は「割られる数が band.v の範囲に収まる」範囲から選ぶ（暗算で商の見当がつけやすい、程々の数だけ。余りは出さない）。
+// レビュー修正：商 q を先に等確率で選び、その q で成り立つ d を選ぶ。d を先に引くと、大きな d では割られる数を帯の範囲に収めるために q が小さい値（例：S8 では 2）に固定され、答えが偏ってしまうため。
+// q を引いて、その q で成り立つ d の範囲が空なら q を引き直す（最大30回）。それでも決まらなければ q を小さい方から順に探す（band ごとに必ず見つかる）。
+function pickDivPair(band) {
+  const range = q => { const lo = Math.max(band.d[0], Math.ceil(band.v[0] / q)), hi = Math.min(band.d[1], Math.floor(band.v[1] / q)); return [lo, hi]; };
+  for (let u = 0; u < 30; u++) {
+    const q = randInt(band.q[0], band.q[1]), r = range(q);
+    if (r[0] <= r[1]) return [randInt(r[0], r[1]), q];
+  }
+  for (let q = band.q[0]; q <= band.q[1]; q++) { const r = range(q); if (r[0] <= r[1]) return [r[0], q]; }
+  return [band.d[0], band.q[0]];   // 到達しない（帯の定義が正しければ）
+}
+function divProblem(band, prevKey) {
+  let d = 0, q = 0, key = '';
+  for (let t = 0; t < 8; t++) {
+    [d, q] = pickDivPair(band);
+    key = 'div:' + (d * q) + '/' + d;
+    if (key !== prevKey) break;
+  }
+  const a = d * q;
+  return { op: 'div', a, b: d, text: a + ' ÷ ' + d, key, answer: q, carry: false };   // a = 割られる数、b = 割る数、answer = 商（余りなし）
+}
+// 演算ごとの生成（world：add / sub / mul / div）
+function problemFor(world, band, prevKey) {
+  switch (world) {
+    case 'sub': return subProblem(band, prevKey);
+    case 'mul': return mulBandProblem(band, prevKey);
+    case 'div': return divProblem(band, prevKey);
+    default: return addProblem(band, prevKey);
+  }
+}
+// ラスボス戦：全演算の混合。演算（4つ等確率）→ その演算の帯 finalMix.bandFrom〜bandTo（上位帯）から等確率。time＝その帯の制限時間（getTimeLimit が使う）
+function finalProblem(prevKey) {
+  const mix = BALANCE.finalMix;
+  const w = WORLD_IDS[randInt(0, WORLD_IDS.length - 1)];
+  const idx = randInt(mix.bandFrom, mix.bandTo);
+  const band = bandFor(w, idx);
+  const pr = problemFor(w, band, prevKey);
+  pr.time = band.time; pr.world = w; pr.bandIdx = idx;
+  return pr;
+}
+// インド式プール：種類A（11〜19 × 11〜19）と 種類B（5で終わる同じ数同士 n×n）を INDO.mixA : 残り で混ぜる。rev7：はぐれスライム専用（ステージの帯からは到達しない）。rev8：全ワールド共通で同じ扱い
+function generateIndoProblem(prevKey) {
+  if (prevKey === undefined && state.problem) prevKey = state.problem.key;
+  let pr = null;
+  for (let t = 0; t < 8; t++) {
+    if (chance(INDO.mixA)) pr = mulProblemOf(randInt(INDO.aMin, INDO.aMax), randInt(INDO.aMin, INDO.aMax), 'A');
+    else { const n = INDO.squares[randInt(0, INDO.squares.length - 1)]; pr = mulProblemOf(n, n, 'B'); }
+    if (pr.key !== prevKey) break;
+  }
+  return pr;
+}
+// bandIdx：帯idx（数）または敵オブジェクト。省略時は今の敵・今のステージ。はぐれスライム（metal）の敵のときは常にインド式プール（全ワールド共通）。
+// rev8：ラスボス戦（ステージ番号 FINAL_INDEX）の敵なら4演算の混合。それ以外は、world（省略時は今のワールド）の帯 bandIdx の問題。
+function generateProblem(bandIdx, prevKey, world) {
+  if (bandIdx == null) bandIdx = state.enemy || bandIndexFor();
+  if (prevKey === undefined && state.problem) prevKey = state.problem.key;
+  if (bandIdx && typeof bandIdx === 'object') {
+    if (bandIdx.metal) return generateIndoProblem(prevKey);
+    if (isFinalStage()) return finalProblem(prevKey);
+    bandIdx = bandIndexFor();
+  }
+  const w = world != null && own(WORLD_BANDS, world) ? world : currentWorld();
+  return problemFor(w, bandFor(w, bandIdx), prevKey);
 }
 
 /* =====================================================================
@@ -1430,7 +1783,7 @@ function hasBuff(kind, hero) { return heroBuffs(hero, kind).length > 0; }
 // 制限時間（秒）。順序に依存しない一意の式：
 //   ① 基準時間 + 武器・盾の常時延長 → ② ニンジャ同行の常時倍率（切り上げ）→ ③ スペシャルの倍率（ニンジャ2倍・バード0.8倍）
 //   → ④ 敵スペシャル（じかんをちぢめる）の短縮 → ⑤ 四捨五入（最低5秒）→ ⑥ 時間の指輪の延長秒数
-// メタルは問題の帯だけ上がり、時間の基準はステージ本来の帯 × metal.timeMult（通常より延ばさない）。
+// はぐれスライム（metal）は、時間の基準 = そのステージの通常問題の制限時間 × metal.timeMult（0.5）。②〜⑥は通常と同じ。
 // 基準時間に武器・盾の常時延長 → 仲間の常時倍率（切り上げ）を掛けた値（バフ・敵スペシャル前）
 function passiveTime(base, hero) {
   let t = base;
@@ -1440,15 +1793,17 @@ function passiveTime(base, hero) {
   return applyMult(t, passiveMult(hero.companion, 'time'));
 }
 // ステージ選択画面用：そのステージの通常の敵の制限時間（仲間の倍率・武器・盾の延長を反映した、実際の戦闘と同じ値）
-function stageTimeLimit(stageIndex, hero) {
+// rev8：world を省略すると今のワールド。ラスボス（問題ごとに時間が変わる）は 0 を返す
+function stageTimeLimit(stageIndex, hero, world) {
   hero = hero || state.hero;
-  const st = STAGES[stageIndex]; if (!st) return 0;
-  return Math.max(5, Math.round(passiveTime(PROBLEM_BANDS[st.band].time, hero)));
+  const st = stageAt(stageIndex); if (!st || st.final) return 0;
+  return Math.max(5, Math.round(passiveTime(bandFor(world != null ? world : currentWorld(), st.band).time, hero)));
 }
 function getTimeLimit(enemy, hero, slow) {
   const e = (enemy && typeof enemy === 'object') ? enemy : state.enemy;
   hero = hero || state.hero;
-  let t = PROBLEM_BANDS[bandIndexFor(e, true)].time;
+  // rev8：基準時間は、いまのワールドのステージの帯の time。ラスボス戦は、出した問題の帯の time（問題ごとに違う）
+  let t = isFinalStage() ? ((state.problem && state.problem.time) || FINAL_FALLBACK_TIME) : bandFor(currentWorld(), bandIndexFor()).time;
   if (e && e.metal) t = Math.round(t * BALANCE.metal.timeMult);
   t = passiveTime(t, hero);
   hero.buffs.forEach(b => { if (b.timeMult) t *= b.timeMult; });
@@ -1461,6 +1816,14 @@ function calcSpeedMult(timeLeft, timeLimit) {
   const r = clamp(timeLimit > 0 ? timeLeft / timeLimit : 0, 0, 1);
   return BALANCE.speed.min + (BALANCE.speed.max - BALANCE.speed.min) * r;
 }
+// rev5：はやさボーナス（速さ倍率のみ。武器倍率・バフ倍率は含まない）の段階表示。1.3以上 rush／1.1以上 fast／0.9以上 normal／未満 slow
+function speedTier(m) { return m >= 1.3 ? 'rush' : m >= 1.1 ? 'fast' : m >= 0.9 ? 'normal' : 'slow'; }
+function speedMsg(m) {
+  // 2行表示（1行目：せいかい！＋段階名／2行目：はやさボーナス ×倍率）。狭い画面（ステージ内幅 約296px）でも倍率が切れないよう、改行で幅を抑える
+  const t = speedTier(m), x = '\nはやさボーナス ×' + (Number.isFinite(m) ? m : 1).toFixed(1);
+  return 'せいかい！ ' + (t === 'rush' ? 'すごくはやい！' : t === 'fast' ? 'はやい！' : t === 'slow' ? 'ゆっくり…' : 'ふつう') + x;
+}
+function speedClass(m) { const t = speedTier(m); return t === 'rush' || t === 'fast' ? t : ''; }
 // 勇者が与えるダメージ（メタル等の敵側軽減の前）。仲間倍率後の攻撃＋武器・バフ込み
 function calcHeroDamage(timeLeft, timeLimit, hero) {
   hero = hero || state.hero;
@@ -1473,22 +1836,51 @@ function applyEnemyReduction(dmg, enemy) {
   const m = enemy && enemy.damageTakenMult != null ? enemy.damageTakenMult : 1;
   return Math.max(1, Math.round(dmg * m));
 }
-// 勇者が受けるダメージ。opts: { mult（技倍率）, pierce（防御無視：防御・盾・ガード・ナイトの無効・まもりの指輪すべて無効） }
+// rev7：被ダメージの軽減率（0〜BALANCE.cutMax）。= 装備中の盾の cut × ナイト同行の倍率（passive.kind 'defense'。×1.2）、上限 cutMax（50%）。
+// 整数%に丸めて返す（例：0.4×1.2=0.48）ので、画面の「ぼうぎょ 48%」と実際の軽減率が必ず一致する（表示値＝実際の軽減）。表示（shownDefense）と計算（calcDamageTaken）は同じこの関数を使う
+function cutRate(hero) {
+  hero = hero || state.hero;
+  const sh = equipOf(hero.shield) || {};
+  const r = (Number(sh.cut) || 0) * passiveMult(hero.companion, 'defense');
+  return clamp(Math.round(r * 100) / 100, 0, BALANCE.cutMax);
+}
+// 勇者が受けるダメージ。opts: { mult（技倍率）, pierce（防御無視：盾のカット・ガード・ナイトの無効・まもりの指輪すべて無効） }
+// rev7：ダメージ = max(1, round( round(敵の攻撃 × 技倍率) × (1 − cutRate) ))。丸めは2回：①技倍率を掛けたところで整数に丸める → ②そのあとカットを掛けて整数に丸める（従来どおりの順序）。
+//   例：S1 アルミラージの技（攻撃38・技倍率1.7）を かわのたて（10%カット）で受ける → ① round(38×1.7)=round(64.6)=65 → ② round(65×0.90)=round(58.5)=59（丸めを一度にまとめた round(38×1.7×0.90)=58 にはならない）
+//   ②は .5 の境界で浮動小数点誤差（例：45×(1−0.30)=31.499999999999996）により1ずれないよう、微小な補正 1e-9 を足してから丸める（この箇所だけ。①や敵の攻撃の生成には使わない）
+// 勇者の基礎 defense（固定値の引き算）はもう使わない
 // ※ナイトのスペシャル（無効回数）の消費は enemyAttacks が行う（ここは計算だけ）
 function calcDamageTaken(enemyAttack, hero, opts) {
   hero = hero || state.hero; opts = opts || {};
-  const atk = Math.round((Number(enemyAttack) || 0) * (opts.mult || 1));
+  const atk = Math.round((Number(enemyAttack) || 0) * (opts.mult || 1));   // 技倍率を掛けた攻撃力（整数）
   if (opts.pierce) return Math.max(1, atk);
   if (hasBuff('guard', hero)) return 0;
   if (state.run && state.run.guards > 0) return 0;
-  const sh = equipOf(hero.shield) || {};
-  return Math.max(1, atk - displayDefense(hero.defense) - (sh.reduce || 0));   // 防御は表示と同じ四捨五入した整数で引く（表示値＝実際の軽減量）
+  return Math.max(1, Math.round(atk * (1 - cutRate(hero)) + 1e-9));   // +1e-9：.5 境界の浮動小数点誤差対策（31.499999999999996 → 32）
 }
 
 /* =====================================================================
    敵の生成
    ===================================================================== */
-function monsterAttackBase(m) { return BALANCE.attackBase + BALANCE.attackPerBook * m.book; }
+// rev7：通常敵の攻撃力（丸める前）= attackBase + attackPerBook × 本の体力 + attackPerStage × ステージ番号（0始まり）。フロアインフレは掛けない
+function monsterAttackBase(m, stageIdx) {
+  const si = Math.max(0, Math.floor(Number(stageIdx) || 0));
+  return BALANCE.attackBase + BALANCE.attackPerBook * m.book + BALANCE.attackPerStage * si;
+}
+// rev7：そのステージの通常敵の代表の本の体力（登場する通常敵の book の中央値。偶数体のときは中央2体の平均）。ボスの攻撃の基準になる
+function stageRepBook(stageIdx) {
+  const st = STAGES[Math.min(STAGES.length - 1, Math.max(0, Math.floor(Number(stageIdx) || 0)))];
+  const bossM = st && MONSTERS[st.boss];
+  return repBookOf(((st && st.enemies) || []).map(id => MONSTERS[id] && MONSTERS[id].book), bossM && bossM.book);
+}
+// 本の体力の配列から代表値（中央値。偶数件は中央2件の平均）を返す純粋関数。数値でない要素は無視する。
+// 通常敵が1体もいない（ボスだけの特別ステージなど）ときは bossBook（ボスの book）を返し、それも数値でなければ既定値 REP_BOOK_DEFAULT を返す（NaN・0 にならない）
+const REP_BOOK_DEFAULT = 4;   // ステージ1の代表値。安全側の既定値
+function repBookOf(books, bossBook) {
+  const bs = (books || []).filter(b => typeof b === 'number' && isFinite(b) && b > 0).sort((a, b) => a - b), n = bs.length;
+  if (n === 0) return (typeof bossBook === 'number' && isFinite(bossBook) && bossBook > 0) ? bossBook : REP_BOOK_DEFAULT;
+  return n % 2 ? bs[(n - 1) / 2] : (bs[n / 2 - 1] + bs[n / 2]) / 2;
+}
 // rev3：報酬 = round(帯ベース(ステージ番号・0始まり) × 区分倍率)。はぐれスライムは計算後に metal.rewardMult を掛ける
 function rewardFor(tier, stageIdx) {
   const si = Math.max(0, Math.floor(Number(stageIdx) || 0)), R = BALANCE.rewardBand, k = BALANCE.rewardTierMult[tier];
@@ -1501,10 +1893,11 @@ function createEnemy(id, orderIdx, isBoss, stageIdx) {
   let hp, atk;
   if (isBoss) {
     hp = m.book * BALANCE.hpPerBook * BALANCE.boss.hp;
-    atk = monsterAttackBase(m) * BALANCE.boss.attack;
+    atk = m.finalBoss ? BALANCE.finalBoss.attack                                                   // rev8：ラスボスの攻撃は固定値（BALANCE.finalBoss.attack）
+      : monsterAttackBase({ book: stageRepBook(stageIdx) }, stageIdx) * BALANCE.boss.attack;   // rev7：そのステージの通常敵の代表攻撃 × boss.attack（ボス自身の本の体力は攻撃に使わない）
   } else {
     hp = m.book * BALANCE.hpPerBook * (metal ? 1 : infl);        // メタルはHPを水増ししない
-    atk = monsterAttackBase(m) * infl;
+    atk = monsterAttackBase(m, stageIdx);                         // rev7：攻撃にフロアインフレは掛けない
   }
   const rw = rewardFor(isBoss ? 'boss' : m.tier, stageIdx);
   let xp = rw.xp, stones = rw.stones;
@@ -1512,7 +1905,7 @@ function createEnemy(id, orderIdx, isBoss, stageIdx) {
   hp = Math.max(1, Math.round(hp));
   return {
     id, name: m.name, shape: m.shape, color: m.color, color2: m.color2, scale: m.scale || 1,
-    head: m.head, crown: !!m.crown, dark: !!m.dark, frost: !!m.frost, ghost: !!m.ghost,
+    head: m.head, crown: !!m.crown, dark: !!m.dark, frost: !!m.frost, ghost: !!m.ghost, finalBoss: !!m.finalBoss,
     maxHp: hp, hp, attack: Math.round(atk), xp: Math.round(xp), stones: Math.round(stones),
     tier: isBoss ? 'boss' : m.tier, isBoss: !!isBoss, metal,
     damageTakenMult: metal ? BALANCE.metal.damageTakenMult : 1,
@@ -1520,7 +1913,7 @@ function createEnemy(id, orderIdx, isBoss, stageIdx) {
   };
 }
 function spawnFloorEnemy(i) {
-  const st = STAGES[state.stageIndex];
+  const st = stageAt(state.stageIndex);   // rev8：ラスボスのステージ（FINAL_INDEX）も含む
   const isBoss = i === st.floors - 1;
   let id = isBoss ? st.boss : st.enemies[i];
   if (!isBoss && chance(BALANCE.metal.chance)) id = METAL_ID;
@@ -1530,19 +1923,29 @@ function spawnFloorEnemy(i) {
 /* =====================================================================
    ステージ進行
    ===================================================================== */
-// ステージ開始：HP全回復・バフ解除・スペシャル/ガード/ポーズを初期化（仲間は元気に戻る）。レベル・装備・魔石はそのまま
+// ステージ開始：バフ解除・スペシャル/ガード/ポーズを初期化（仲間は元気に戻る）。rev5：HPは全回復しない（前のステージの残りHPを引き継ぐ）。レベル・装備・魔石・HPはそのまま
 // companionId を渡したときは仲間を切り替えてから始める（テスト・簡易用。通常はタイトルで選ぶ）
+// rev8：いまのワールド（state.world）のステージ si（0〜11）を始める。ラスボスは startFinalStage。
 function startStage(stageIndex, companionId) {
   const si = Number(stageIndex);
   if (!Number.isInteger(si) || si < 0 || si >= STAGES.length) return { ok: false, reason: 'stage' };
+  return beginStage(si, companionId);
+}
+// rev8：ラスボスの特別ステージを始める（全4ワールドの S12 をクリア済みのときだけ）。何度でも挑戦できる（撃破後も）
+function startFinalStage(companionId) {
+  if (!finalUnlocked()) return { ok: false, reason: 'locked' };
+  return beginStage(FINAL_INDEX, companionId);
+}
+function beginStage(si, companionId) {
   if (companionId != null && !own(COMPANIONS, companionId)) return { ok: false, reason: 'companion' };
   resetState(true);
   state.active = true;
   const hero = state.hero;
   if (companionId != null && companionId !== hero.companion) { hero.companion = companionId; }
   applyCompanionStats(hero);
-  hero.hp = hero.maxHp; hero.buffs = [];
-  state.stageIndex = si; state.floorCount = STAGES[si].floors;
+  hero.buffs = [];
+  if (hero.hp < 1) hero.hp = 1;   // 防御：通常は起きない（ゲームオーバー時にHPを全回復してセーブするため）
+  state.stageIndex = si; state.floorCount = stageAt(si).floors;
   enterFloor(0);
   autoSave();
   return { ok: true, stageIndex: si, companion: hero.companion, stones: hero.stones, floorCount: state.floorCount, phase: state.phase };
@@ -1556,7 +1959,7 @@ function enterFloor(i) {
 function beginBattle() { state.phase = 'battle'; startQuestion(); }
 function startQuestion() {
   const hero = state.hero;
-  state.problem = generateProblem(bandIndexFor(state.enemy));
+  state.problem = generateProblem(state.enemy || bandIndexFor());   // はぐれスライムはインド式プール、それ以外はステージの帯
   state.input = '';
   state.curSlow = state.slowNext;            // 今の問題が「じかんちぢみ」を受けているか（途中で制限時間を再計算するときに使う）
   const limit = getTimeLimit(state.enemy, hero, state.curSlow);
@@ -1569,10 +1972,14 @@ function proceed() {
 }
 // クリア記録を確定してセーブする。ボスを倒した時点（宝箱を開く前）に呼ぶ。dueShop=true のときは「トレジャーハンターにまだ会っていない」印（progress.shopDue）も付ける。
 // 何度呼んでも重複しない。宝箱・ミミック戦の途中で中断・再読み込みしても、クリア記録とトレジャーハンターへの導線は残る
+// rev8：記録は「いまのワールド」（state.world）のクリア記録。ラスボス（FINAL_INDEX）は finalCleared を立てるだけ（買い物なし）
 function recordClear(stageIndex, dueShop) {
   const p = state.progress;
+  if (stageIndex === FINAL_INDEX) { p.finalCleared = true; autoSave(); return; }
   if (!Number.isInteger(stageIndex) || stageIndex < 0 || stageIndex >= STAGES.length) return;
+  const wasUnlocked = finalUnlocked();
   if (p.cleared.indexOf(stageIndex) < 0) { p.cleared.push(stageIndex); p.cleared.sort((a, b) => a - b); }
+  if (!wasUnlocked && finalUnlocked()) state.finalAppeared = true;   // この撃破で4ワールドの S12 がそろった → ラスボス出現（画面側が演出を出す）
   // 新しいクリア（dueShop=true）は新しい買い物機会：そのステージの未消化の店セッションを破棄する（購入済みの所持品・装備は取り消さない）。再読み込み復元は再クリアを挟まないときだけ
   if (dueShop && p.shopSession && p.shopSession.stage === stageIndex) p.shopSession = null;
   if (dueShop && BALANCE.trader.afterClearChance > 0 && p.shopDue.indexOf(stageIndex) < 0) { p.shopDue.push(stageIndex); p.shopDue.sort((a, b) => a - b); }   // 別ステージの未訪問分は消さない（重複なし）
@@ -1585,6 +1992,7 @@ function clearStage() {
 // クリア画面から先へ：トレジャーハンターに会う（afterClearChance）→ 買い物 → ステージ選択
 function afterClear() {
   if (state.phase !== 'stageClear') return { ok: false, reason: 'phase' };
+  if (isFinalStage()) { toWorldSelect(); return { ok: true, phase: state.phase }; }   // rev8：ラスボス撃破後は店なし → ワールド選択へ
   if (chance(BALANCE.trader.afterClearChance)) { enterShop(); return { ok: true, phase: state.phase }; }
   clearShopDue(state.stageIndex);             // 今回は登場しない（確率が1未満のとき）→ このステージの導線を消す
   toStageSelect(); return { ok: true, phase: state.phase };
@@ -1610,15 +2018,47 @@ function toStageSelect() {
   state.phase = 'stageSelect'; state.problem = null; state.input = ''; state.enemy = null; state.paused = false;
   state.shop = null; state.chest = null; state.pending = null; state.queue = [];
   autoSave();
-  return { ok: true, cleared: state.progress.cleared.slice() };
+  return { ok: true, cleared: state.progress.cleared.slice(), world: state.world };
 }
+// rev8：ワールド選択画面へ（ステージ選択・クリア・ゲームオーバーなどから）
+function toWorldSelect() {
+  state.phase = 'worldSelect'; state.problem = null; state.input = ''; state.enemy = null; state.paused = false;
+  state.shop = null; state.chest = null; state.pending = null; state.queue = [];
+  autoSave();
+  return { ok: true, phase: state.phase };
+}
+// rev8：ワールドを選んで、そのワールドのステージ選択へ。選べるのはワールド選択・ステージ選択・タイトルから（戦闘中などは不可）
+function selectWorld(worldId) {
+  if (!own(WORLDS, worldId)) return { ok: false, reason: 'world' };
+  if (state.phase !== 'worldSelect' && state.phase !== 'stageSelect' && state.phase !== 'title') return { ok: false, reason: 'phase' };
+  state.world = worldId;
+  const r = toStageSelect();
+  return { ok: true, world: worldId, phase: state.phase, cleared: r.cleared };
+}
+// rev8：ワールドごとのクリア状況。cleared＝クリア済みステージ数（0〜12）、done＝S12 クリア済み（ワールドクリア／ラスボス解禁の判定）、all＝全12ステージ制覇（表示用）
+function worldStatus(worldId) {
+  const r = state.progress.worlds[worldId];
+  return { cleared: r.cleared.length, done: r.cleared.indexOf(STAGES.length - 1) >= 0, all: r.cleared.length >= STAGES.length };
+}
+// rev8：ラスボスの出現条件＝全4ワールドで S12（最後のステージ）のボスを撃破済み
+function finalUnlocked() { return WORLD_IDS.every(w => worldStatus(w).done); }
 function toTitle() {
   state.phase = 'title'; state.problem = null; state.input = ''; state.enemy = null; state.paused = false;
   state.shop = null; state.chest = null; state.pending = null; state.queue = [];
   autoSave();
   return { ok: true };
 }
-function gameOver() { state.phase = 'gameOver'; state.problem = null; state.input = ''; state.paused = false; autoSave(); }   // 経験値・魔石・アイテムは保持したまま
+// rev5.1 ゲームオーバー仕様：魔石は半分（端数切り捨て）／HPは全回復／ステージ選択へ戻る。経験値・レベル・装備・薬草・指輪・仲間・クリア記録は保持。
+// 半減前後の魔石は state.overStones に記録（ゲームオーバー画面の表示用）。HP0のままセーブすると詰むので、魔石半減→HP全回復のあとに autoSave する。
+// 冪等：すでに gameOver のときは何もしない（二重呼び出しで魔石が二重に半減／overStones・セーブが上書きされるのを防ぐ）。
+function gameOver() {
+  if (state.phase === 'gameOver') return;
+  const h = state.hero, before = h.stones;
+  h.stones = Math.floor(before / 2);
+  state.overStones = { before, after: h.stones };
+  state.phase = 'gameOver'; state.problem = null; state.input = ''; state.paused = false;
+  h.hp = h.maxHp; autoSave();
+}
 
 /* ---------- 一時停止（1ステージ3回まで） ---------- */
 function pauseGame() {
@@ -1678,8 +2118,8 @@ function newEvent(kind) {
     timeLeft: state.timeLeft, timeLimit: state.timeLimit,
     enemyId: enemy.id, enemyName: enemy.name,
     heroHpBefore: hero.hp, heroHpAfter: hero.hp, enemyHpBefore: enemy.hp, enemyHpAfter: enemy.hp,
-    damage: 0, extraDamage: 0, lightning: false, multiplier: 1, drained: 0,
-    enemyAttack: null, defeated: false, heroDown: false, revived: false,
+    damage: 0, extraDamage: 0, lightning: false, multiplier: 1, drained: 0, buffed: false,
+    enemyAttack: null, fled: false, defeated: false, heroDown: false, revived: false,
     xp: 0, stones: 0, levelUps: [], chest: false, expired: [], phaseAfter: null
   };
 }
@@ -1690,11 +2130,13 @@ function resolveQuestion(kind) {
   state.stats.total += 1;
   if (kind === 'correct') {
     state.stats.correct += 1;
+    ev.buffed = hero.buffs.length > 0;   // rev5：ダメージ計算の時点でバフが効いていたか（演出時には撃破・失効で消えていることがあるため、ここで記録する）
     const base = calcHeroDamage(state.timeLeft, state.timeLimit, hero);
     const w = equipOf(hero.weapon) || {};
     let extra = 0;
     if (w.extraChance && chance(w.extraChance)) { extra = Math.max(1, Math.round(base * (w.extraRate || 0.5))); ev.lightning = true; }
     ev.multiplier = base;
+    ev.speedMult = calcSpeedMult(state.timeLeft, state.timeLimit);   // rev5：画面表示用に速さ倍率だけを記録（ダメージ計算は calcHeroDamage 内で同じ値を掛けている）
     const total = applyEnemyReduction(base + extra, enemy);
     ev.damage = applyEnemyReduction(base, enemy); ev.extraDamage = total - ev.damage;
     const dealt = Math.min(enemy.hp, total);
@@ -1710,9 +2152,13 @@ function resolveQuestion(kind) {
     if (enemy.hp <= 0) defeatEnemy(ev);
   } else {
     if (kind === 'timeout') state.stats.timeout += 1; else state.stats.wrong += 1;
-    enemyAttacks(ev);
+    if (enemy.metal && !enemy.isBoss) enemyFlees(ev);   // rev6：はぐれスライムは不正解・時間切れで逃げる（攻撃なし）
+    else enemyAttacks(ev);
   }
-  if (ev.defeated) {
+  if (ev.fled) {
+    ev.expired = tickBuffs();
+    proceed();                                          // 報酬・宝箱なし。次のフロアへ（最後の通常フロアならボスフロア）。次の問題は enterFloor→startQuestion が用意する
+  } else if (ev.defeated) {
     ev.expired = tickBuffs();
     continueAfterDefeat(ev);
   } else {
@@ -1732,6 +2178,12 @@ function tickBuffs(pred) {
   return expired;
 }
 function clearEnemyBuffs() { state.hero.buffs = state.hero.buffs.filter(b => b.scope !== 'enemy'); }
+
+// rev6：はぐれスライムの逃走（不正解・時間切れ）。勇者はダメージを受けず、経験値・魔石・宝箱なし、撃破数（stats.defeated）にも数えない
+function enemyFlees(ev) {
+  ev.fled = true; ev.enemyAttack = null;
+  clearEnemyBuffs();
+}
 
 // 敵の攻撃（不正解・時間切れ）。敵のスペシャルは攻撃3回ごと
 function enemyAttacks(ev) {
@@ -1769,7 +2221,7 @@ function damageHero(dmg, ev) {
       gameOver();
     }
   }
-  if (ev) ev.heroHpAfter = hero.hp;
+  if (ev) ev.heroHpAfter = ev.heroDown ? 0 : hero.hp;   // ゲームオーバー時は hero.hp が全回復済みでも、演出用の記録は 0（倒れた表示）
 }
 
 // 宝箱の出現確率（敵を倒すたびに判定）：ステージのフロア数から計算 × バード同行の倍率
@@ -1795,7 +2247,7 @@ function defeatEnemy(ev) {
   ev.heroHpAfter = hero.hp;
   clearEnemyBuffs();
   ev.chest = false;
-  if (!state.mimicFight) ev.chest = chance(chestChance(hero));
+  if (!state.mimicFight && !isFinalStage()) ev.chest = chance(chestChance(hero));   // rev8：ラスボス戦では宝箱は出ない
 }
 function continueAfterDefeat(ev) {
   state.problem = null; state.input = '';
@@ -1850,7 +2302,8 @@ function castSpecial() {
     case 'bard':  buff({ kind: 'mult', mult: sp.mult, timeMult: sp.timeMult }); refreshCurrentTime(); break;
     case 'heal':  hero.hp = hero.maxHp; ev.heroHpAfter = hero.hp; break;
     case 'nuke': {
-      ev.damage = Math.max(1, Math.floor(enemy.hp * sp.rate));   // 割合ダメージはメタルの軽減を受けない（現行どおり）
+      // rev5：min(現在HP, max(floor(現在HP×rate), flat))。HPの小さい敵は flat(100) で倒しきり、大きい敵には80%。メタルの軽減は受けない（現行どおり）
+      ev.damage = Math.max(1, Math.min(enemy.hp, Math.max(Math.floor(enemy.hp * sp.rate), sp.flat)));
       enemy.hp = Math.max(0, enemy.hp - ev.damage); ev.enemyHpAfter = enemy.hp;
       if (enemy.hp <= 0) { defeatEnemy(ev); continueAfterDefeat(ev); }
       break;
@@ -2034,6 +2487,7 @@ function shopBuy(index) {
   const o = shop.offers[index];
   if (!o) return { ok: false, reason: 'index' };
   if (o.sold) return { ok: false, reason: 'sold' };
+  if ((o.kind === 'ring' ? hero.ring : hero[o.kind]) === o.id) return { ok: false, reason: 'owned' };   // レビュー修正：すでに同じものを装備している（別ワールドで入手済み等）品は、買っても無駄なので買えない
   if (shop.boughtMain) return { ok: false, reason: 'limit' };
   if (hero.stones < o.price) return { ok: false, reason: 'stones' };
   hero.stones -= o.price; o.sold = true; shop.boughtMain = true;
@@ -2395,8 +2849,8 @@ function monsterBody(e) {
         line('M126 94 Q122 108 130 108', '#8a7a60', 3) + sharpEyes(124, 138, 82, 4, 3.5, '#ff4a3a', OL) +
         circ(54, 78, 36, '#8a3a1a', 3) + ell(48, 82, 25, 23, c, 3) + ell(32, 92, 14, 10, '#f6e0b0', 2.5) + poly('22,86 34,86 28,94', '#3a1a1a', 1.5) + poly('26,98 30,106 34,98', '#fff', 1.5) +
         circ(42, 56, 7, c, 2.5) + circ(72, 60, 7, c, 2.5) + sharpEyes(42, 62, 74, 6, 5, '#ffe14a', OL);
-    case 'dragon':
-      return poly('104,110 138,12 154,50 174,18 178,64 198,46 178,118', c2, 3.5) + line('M104 110 L154 50 M104 110 L178 64 M108 112 L178 118', '#ff8a6a', 2.5, .8) +
+    case 'dragon': {
+      const body = poly('104,110 138,12 154,50 174,18 178,64 198,46 178,118', c2, 3.5) + line('M104 110 L154 50 M104 110 L178 64 M108 112 L178 118', '#ff8a6a', 2.5, .8) +
         path('M150 154 Q202 164 196 120 Q188 150 150 134Z', c, 3.5) + poly('176,138 182,124 188,142', '#f6efd6', 2) +
         path('M120 92 L128 78 L136 92 L146 80 L152 96 L164 90 L156 112Z', '#f6efd6', 2.5) +
         poly('128,152 160,152 156,188 124,188', c2) + poly('118,186 160,186 164,196 116,196', c, 2.5) +
@@ -2406,7 +2860,13 @@ function monsterBody(e) {
         path('M28 62 Q38 34 74 36 Q98 40 94 62 Q86 80 62 78 Q34 80 28 62Z', c, 3.5) +
         path('M30 66 Q50 74 76 72 Q64 90 44 86 Q30 82 30 66Z', '#a02018', 3) + poly('40,72 44,82 50,73', '#fff', 1.5) + poly('56,73 60,83 66,74', '#fff', 1.5) +
         poly('76,40 88,10 98,44', '#f6efd6', 3) + poly('96,44 112,20 112,52', '#f6efd6', 3) + circ(36, 60, 2.6, OL, 0) +
-        sharpEyes(62, 82, 52, 6, 5, '#ffe14a', OL) + line('M52 40 L72 48 M88 44 L78 50', OL, 4);
+        sharpEyes(62, 82, 52, 6, 5, e.finalBoss ? '#ff3a5a' : '#ffe14a', OL) + line('M52 40 L72 48 M88 44 L78 50', OL, 4);
+      if (!e.finalBoss) return body;
+      // rev8 ラスボス：紫のもや（うしろ）＋金の王冠（あたまの上）＋赤い目。ドラゴンの色違いでも一目でラスボスと分かる
+      const aura = `<g opacity=".4"><circle cx="104" cy="112" r="92" fill="#8a3ae0"/><circle cx="104" cy="112" r="70" fill="#c08aff"/></g>`;
+      const crown = poly('46,40 48,16 60,28 70,10 80,28 92,18 90,42', GOLD, 3) + circ(70, 30, 3.5, '#ff3a5a', 1.5) + circ(54, 32, 2.6, '#5fd6ff', 1.2) + circ(84, 32, 2.6, '#5fd6ff', 1.2);
+      return aura + body + crown;
+    }
     default:
       return circ(100, 120, 60, c) + sharpEyes(80, 120, 110, 9, 6, '#ffe14a', OL);
   }
@@ -2538,21 +2998,31 @@ function shieldShape(id) {
   }
 }
 function heroSvg(weaponId, shieldId) {
-  const c = '#8aa0c8', c2 = '#4a5f90';
+  // rev5：勇者らしい見た目（ナイトと別シルエット）。鮮やかな青の鎧＋金の肩当て・縁取り＋金の王冠＋大きな赤マント。
+  // ナイト（#8aa0c8 / #4a5f90）の色は使わない
+  const c = '#2a6ad0', c2 = '#1a3a8a', CAPE = '#c8243c', CAPE2 = '#8a1226';
   const weapon = weaponShape(weaponId || START_WEAPON), shield = shieldShape(shieldId || START_SHIELD);
   return svgWrap(
     weapon +
-    poly('84,106 56,118 48,176 66,168 74,186 100,150', '#c8243c') + line('M80 114 L60 130 L56 160', '#ff7a8c', 3, .6) +
+    // 大きな赤マント：首元から背中〜左右に大きく広がり、すそがギザギザに足元近くまで垂れる（右は剣の握りを隠さない範囲）
+    path('M80 102 Q40 116 26 186 L50 176 L60 194 L80 178 L100 196 L120 178 L140 194 L150 176 Q142 136 130 102Z', CAPE, 3) +
+    path('M80 108 Q52 124 44 176 L60 168 Q66 140 84 122Z', CAPE2, 0) + path('M124 110 Q140 134 142 170 L130 176 Q130 140 118 120Z', CAPE2, 0) +
+    line('M72 122 Q56 150 54 176 M104 150 L100 188 M132 126 Q140 150 140 176', '#ff7a8c', 3, .5) +
     poly('80,156 98,156 98,188 76,188', c2) + poly('104,156 124,156 126,188 104,188', c2) +
-    poly('72,184 99,184 99,194 70,194', '#4a525c', 2.5) + poly('103,184 130,184 132,194 103,194', '#4a525c', 2.5) +
-    path('M76 106 L130 106 L134 160 L72 160Z', c) + poly('86,112 122,112 118,142 90,142', '#c9d1d9', 2.5) + hl('M92 118 L92 138') +
-    poly('104,118 112,127 104,136 96,127', '#c8243c', 2) + poly('72,148 134,148 134,160 72,160', c2, 2.5) + poly('98,148 110,148 110,160 98,160', GOLD, 2) +
-    poly('68,104 92,102 90,120 64,118', c2, 3) + poly('116,102 140,104 144,118 118,120', c2, 3) +
-    poly('124,112 142,114 154,132 146,142 128,130', c, 3) + circ(152, 138, 8, '#6b7480', 2.5) +
+    poly('72,184 99,184 99,194 70,194', '#3a2a5a', 2.5) + poly('103,184 130,184 132,194 103,194', '#3a2a5a', 2.5) +
+    line('M72 188 L98 188 M105 188 L131 188', GOLD, 2.5) +
+    path('M76 106 L130 106 L134 160 L72 160Z', c) + poly('86,112 122,112 118,142 90,142', '#6aa0f4', 2.5) + line('M87 113 L121 113 L117 141 L91 141Z', GOLD, 2.2) + hl('M92 118 L92 138') +
+    poly('104,118 112,127 104,136 96,127', CAPE, 2) + poly('72,148 134,148 134,160 72,160', c2, 2.5) + poly('96,147 112,147 112,161 96,161', GOLD, 2) + circ(104, 154, 3, CAPE, 1.2) +
+    poly('68,104 92,102 90,120 64,118', GOLD, 3) + line('M68 108 L88 106', '#fff6b0', 2.5, .7) + poly('116,102 140,104 144,118 118,120', GOLD, 3) + line('M120 106 L138 108', '#fff6b0', 2.5, .7) +
+    poly('124,112 142,114 154,132 146,142 128,130', c, 3) + line('M130 116 L146 120', GOLD, 2.5) + circ(152, 138, 8, GOLD, 2.5) +
     shield +
     circ(104, 82, 25, SKIN, 3) + cheeks(94, 114, 85) + gentleEyes(94, 114, 85, 4.4, OL, false) + gentleMouth(104, 94, false) +
-    path('M76 84 Q72 42 104 40 Q136 42 132 84 L126 72 Q104 66 82 72Z', c, 3) + poly('76,80 86,80 88,102 78,96', c2, 2.5) + poly('132,80 122,80 120,102 130,96', c2, 2.5) +
-    poly('98,44 110,44 110,70 98,70', c2, 2) + path('M104 42 Q124 14 148 28 Q126 30 114 46Z', '#c8243c', 2.5) + hl('M84 62 Q92 50 102 48') +
+    // 髪：額の上ともみあげだけ（顔・目・眉は隠さない）
+    path('M78 80 Q74 56 104 54 Q134 56 130 80 Q124 68 104 66 Q84 68 78 80Z', '#7a4a22', 3) + poly('77,80 85,78 86,96 79,92', '#7a4a22', 2.5) + poly('131,80 123,78 122,96 129,92', '#7a4a22', 2.5) +
+    // 金の王冠（5つの先端・宝石つき）
+    path('M82 66 L78 38 L93 52 L104 30 L115 52 L130 38 L126 66Z', GOLD, 3) + poly('82,66 126,66 125,58 83,58', '#e0a010', 2.5) +
+    circ(104, 44, 3.6, CAPE, 1.6) + circ(90, 62, 2.6, '#4fa8ff', 1.4) + circ(104, 62, 2.6, '#4fe08a', 1.4) + circ(118, 62, 2.6, '#4fa8ff', 1.4) +
+    circ(78, 38, 2.6, '#fff6b0', 1.4) + circ(130, 38, 2.6, '#fff6b0', 1.4) + hl('M88 52 L84 42') +
     gentleBrows(94, 114, 77, false)
   );
 }
@@ -2787,7 +3257,9 @@ function initDOM() {
     stageGrid: $('stage-grid'), selHero: $('sel-hero'), selBg: $('sel-bg'), compGrid: $('comp-grid'), compTitle: $('comp-title'), compSub: $('comp-sub'),
     btnContinue: $('btn-continue'), continueSub: $('continue-sub'), btnNew: $('btn-new'), btnCompChange: $('btn-comp-change'),
     cmpTitle: $('cmp-title'), cmpGrid: $('cmp-grid'), cmpRows: $('cmp-rows'), btnCmpBuy: $('btn-cmp-buy'), pauseLeft2: $('pause-left2'),
-    traderList: $('trader-list'), saveWarn: $('save-warn')
+    traderList: $('trader-list'), saveWarn: $('save-warn'),
+    ovWorlds: $('ov-worlds'), worldGrid: $('world-grid'), finalBox: $('final-box'), selHeroW: $('sel-hero-w'), selBgW: $('sel-bg-w'),
+    worldTag: $('world-tag'), stageTitle: $('stage-title'), clearTitle: $('clear-title')
   };
   const ui = { busy: false, enemyView: null, gearKey: '', allyKey: '', themeKey: '', lastLimit: 0, quitTimer: null, compMode: null, shopShown: false, cmpIndex: null };
   let last = performance.now();
@@ -2827,7 +3299,7 @@ function initDOM() {
   function flashRed() { el.flash.classList.remove('on'); void el.flash.offsetWidth; el.flash.classList.add('on'); }
   // 戦闘背景：ステージごとに差し替える
   function applyTheme(stageIndex) {
-    const st = STAGES[stageIndex]; if (!st || ui.themeKey === st.theme) return;
+    const st = stageAt(stageIndex); if (!st || ui.themeKey === st.theme) return;
     ui.themeKey = st.theme; el.bg.innerHTML = bgSvg(st.theme); el.stage.dataset.theme = st.theme;
   }
 
@@ -2836,7 +3308,7 @@ function initDOM() {
   function renderHp() { setBar(el.heroFill, el.heroNum, state.hero.hp, state.hero.maxHp); }
   function renderStats() {
     const h = state.hero, c = COMPANIONS[h.companion], p = c.passive, tag = '×' + p.mult;
-    el.stStones.textContent = h.stones; el.stAtk.textContent = shownAttack(h); el.stDef.textContent = shownDefense(h);   // 仲間の倍率を掛けたあとの数値
+    el.stStones.textContent = h.stones; el.stAtk.textContent = shownAttack(h); el.stDef.textContent = shownDefense(h) + '%';   // こうげき＝仲間の倍率を掛けたあとの数値／ぼうぎょ＝合計カット率（rev7：盾のカット×ナイトの倍率）
     setBoost(el.tileStones, p.kind === 'stones', tag); setBoost(el.tileAtk, p.kind === 'attack', tag);
     setBoost(el.tileDef, p.kind === 'defense', tag); setBoost(el.heroBar, p.kind === 'maxHp', tag);
     // バード同行のときは、いまのステージの宝箱率の実効値（％／フロア）も出す
@@ -2956,13 +3428,13 @@ function initDOM() {
     ui.lastLimit = state.timeLimit;
   }
   function renderHud() {
-    el.stageLabel.textContent = state.stageIndex == null ? '' : 'ステージ' + (state.stageIndex + 1);
+    el.stageLabel.textContent = state.stageIndex == null ? '' : isFinalStage() ? 'ラスボス' : WORLDS[currentWorld()].sym + ' ステージ' + (state.stageIndex + 1);   // rev8：どのワールドか分かるよう記号を付ける（ラスボスは専用表示）
     el.floorCount.textContent = state.stageIndex == null ? '' : 'フロア ' + (state.floorIndex + 1) + '／' + state.floorCount;
   }
   function renderAll() { renderHud(); renderHero(); renderEnemyBar(); renderQuestion(); renderTimer(); }
 
   /* ---------- 画面（フェーズ）の同期 ---------- */
-  const OVERLAYS = { title: 'ovTitle', stageSelect: 'ovStages', equip: 'ovEquip', shop: 'ovShop', stageClear: 'ovClear', gameOver: 'ovOver' };
+  const OVERLAYS = { title: 'ovTitle', worldSelect: 'ovWorlds', stageSelect: 'ovStages', equip: 'ovEquip', shop: 'ovShop', stageClear: 'ovClear', gameOver: 'ovOver' };
   function syncPhase() {
     const ph = state.phase;
     Object.keys(OVERLAYS).forEach(k => showOv(el[OVERLAYS[k]], k === ph));
@@ -2983,6 +3455,7 @@ function initDOM() {
     else if (ph === 'stageClear') { renderHero(); buildClear(); }
     else if (ph === 'gameOver') { renderHero(); buildOver(); }
     else if (ph === 'stageSelect') { ui.enemyView = null; buildStages(); }
+    else if (ph === 'worldSelect') { ui.enemyView = null; buildWorlds(); }
     else if (ph === 'title') { buildTitle(); }
   }
   async function introEnemy() {
@@ -2990,6 +3463,7 @@ function initDOM() {
     state.locked = true;
     Sound.play('enter');
     if (state.mimicFight) showBanner('ミミックだ！', 'boss');
+    else if (e.finalBoss) showBanner('ラスボス　' + e.name, 'boss');   // rev8
     else if (e.isBoss) showBanner('ボス　' + e.name, 'boss');
     else if (e.metal) showBanner('はぐれスライムだ！', 'boss');
     else showBanner('フロア ' + (state.floorIndex + 1) + ' ／ ' + state.floorCount, 'floor');
@@ -3002,7 +3476,7 @@ function initDOM() {
   function buildTitle() {
     const sv = readSave(), has = !!sv;
     el.btnContinue.hidden = !has;
-    if (has) el.continueSub.textContent = 'Lv ' + sv.level + '　◆' + sv.stones + '　なかま：' + COMPANIONS[sv.companion].name + (sv.shopDue.length ? '　トレジャーハンターが まっているよ！' : '');
+    if (has) el.continueSub.textContent = 'Lv ' + sv.level + '　◆' + sv.stones + '　なかま：' + COMPANIONS[sv.companion].name + (WORLD_IDS.some(w => sv.worlds[w].shopDue.length) ? '　トレジャーハンターが まっているよ！' : '');
     el.btnCompChange.hidden = !(has || state.active);
     const src = state.active ? state.hero : sv;
     $('title-art').innerHTML = '<div class="gate-bg">' + gateSvg() + '</div><div class="heroes">' +
@@ -3027,7 +3501,7 @@ function initDOM() {
     if (ui.compMode === 'new') {
       const r = newGame(id); if (!r.ok) { Sound.play('denied'); return; }
       showOv(el.ovComp, false); ui.compMode = null; ui.enemyView = null; ui.gearKey = ''; ui.allyKey = '';
-      Sound.play('select'); toStageSelect(); syncPhase();
+      Sound.play('select'); toWorldSelect(); syncPhase();   // rev8：新規開始のあとはワールド選択へ
     } else if (ui.compMode === 'change') {
       if (!state.active) loadGame();
       const r = setCompanion(id); if (!r.ok) { Sound.play('denied'); return; }
@@ -3037,24 +3511,67 @@ function initDOM() {
   }
 
   /* ---------- ステージ選択（全ステージ最初から選べる） ---------- */
-  function problemLabel(band) {
+  // 問題の内容の表示（ワールド対応）。たしざん「2けた＋1けた　くり上がり…」／ひきざん「3けた−3けた　くり下がり…」／かけざん「2けた×2けた」／わりざん「3けた÷2けた　しょうは 2けた」
+  const digitsOf = n => String(n).length;
+  function problemLabel(band, world) {
+    world = world || currentWorld();
+    if (world === 'sub') {
+      const bw = band.borrow <= 0 ? 'くり下がりなし' : band.borrow >= 1 ? 'くり下がりあり' : 'くり下がり あり・なし';
+      return band.digitsA + 'けた−' + band.digitsB + 'けた　' + bw;
+    }
+    if (world === 'mul') {
+      if (band.tens) return 'なんじゅう×なんじゅう';
+      const da = digitsOf(band.a[1]), db = digitsOf(band.b[1]);
+      return da + 'けた×' + db + 'けた' + (da === 1 && db === 1 ? '（くく）' : band.light ? '　くり上がり すくなめ' : band.a[0] >= 35 ? '　おおきめ' : '');
+    }
+    if (world === 'div') return digitsOf(band.v[1]) + 'けた÷' + digitsOf(band.d[1]) + 'けた　しょうは ' + digitsOf(band.q[1]) + 'けた';
     const carry = band.carry <= 0 ? 'くり上がりなし' : band.carry >= 1 ? 'くり上がりあり' : 'くり上がり あり・なし';
     return band.digitsA + 'けた＋' + band.digitsB + 'けた　' + carry;
   }
-  function buildStages() {
-    const prog = state.progress, h = state.hero;
-    el.selHero.innerHTML = `<span>Lv <b>${h.level}</b></span><span>ませき <b>◆${h.stones}</b></span><span>${esc(EQUIP[h.weapon].name)}</span><span>${esc(EQUIP[h.shield].name)}</span>` +
+  function heroChips(h) {
+    return `<span>Lv <b>${h.level}</b></span><span>ませき <b>◆${h.stones}</b></span><span>${esc(EQUIP[h.weapon].name)}</span><span>${esc(EQUIP[h.shield].name)}</span>` +
       `<span>やくそう <b>×${h.herbs}</b></span><span>なかま <b>${COMPANIONS[h.companion].name}</b></span>`;
+  }
+  /* ---------- ワールド選択（rev8） ---------- */
+  function buildWorlds() {
+    const h = state.hero, prog = state.progress, unlocked = finalUnlocked();
+    el.selHeroW.innerHTML = heroChips(h);
+    el.worldGrid.innerHTML = WORLD_IDS.map(id => {
+      const w = WORLDS[id], s = worldStatus(id), pct = Math.round(s.cleared / STAGES.length * 100);
+      const due = prog.worlds[id].shopDue.length > 0;
+      return `<button class="wcard${s.done ? ' done' : ''}" type="button" data-world="${id}">` +
+        `<span class="w-mark">${s.done ? '★ クリア！' : ''}</span>` +
+        `<span class="w-sym">${w.sym}</span><span class="w-name">${w.name}ワールド</span>` +
+        `<span class="w-bar"><i style="width:${pct}%"></i></span>` +
+        `<span class="w-info">クリア ${s.cleared}／${STAGES.length} ステージ${due ? '<br>トレジャーハンターが まっているよ！' : ''}<br>${w.desc}</span></button>`;
+    }).join('');
+    // ラスボスの入口：4ワールドすべての S12 を倒すと現れる。それまでは「？？？」のカゲ
+    const boss = MONSTERS.overlord;
+    const justUnlocked = unlocked && !prog.finalCleared && (!!ui.finalJustUnlocked || !!state.finalAppeared);   // レビュー修正：「あらわれた！」の演出は出現直後の1回だけ（ワールド選択を再訪・再読み込みするたびには出さない）。クリア画面を経由しない離脱（宝箱画面で「やめる」）でも出るよう、未消費の finalAppeared でも立てる
+    ui.finalJustUnlocked = false; state.finalAppeared = false;
+    el.finalBox.innerHTML = unlocked
+      ? (justUnlocked ? '<p class="final-new">ラスボスが あらわれた！</p>' : '') +
+        `<button class="fcard${prog.finalCleared ? ' beaten' : ''}" type="button" data-final="1"><span class="f-art">${enemySvg(Object.assign({ isBoss: true }, boss))}</span>` +
+        `<span class="f-txt"><span class="f-name">ラスボス　${boss.name}${prog.finalCleared ? '　★たおした！' : ''}</span>` +
+        `<span class="f-sub">${prog.finalCleared ? 'いつでも もういちど ちょうせんできるよ！' : 'たしざん・ひきざん・かけざん・わりざんが ぜんぶ でてくる さいごの たたかい！'}</span></span></button>`
+      : `<button class="fcard locked" type="button" disabled><span class="f-art">${enemySvg(Object.assign({ isBoss: true }, boss))}</span>` +
+        `<span class="f-txt"><span class="f-name">？？？</span><span class="f-sub">4つの ワールドの ステージ12を ぜんぶ クリアすると…？（あと ${WORLD_IDS.filter(id => !worldStatus(id).done).length}ワールド）</span></span></button>`;
+  }
+  function buildStages() {
+    const prog = state.progress, h = state.hero, world = currentWorld(), W = WORLDS[world], ws = worldStatus(world);
+    el.worldTag.innerHTML = `<b>${W.sym}</b> ${W.name}ワールド　クリア ${ws.cleared}／${STAGES.length}${ws.all ? '　★ぜんクリア！' : ''}`;
+    el.stageTitle.textContent = W.name + 'の ステージを えらべ！';
+    el.selHero.innerHTML = heroChips(h);
     el.stageGrid.innerHTML = STAGES.map((st, i) => {
       const cleared = prog.cleared.indexOf(i) >= 0;
-      const band = PROBLEM_BANDS[st.band], boss = MONSTERS[st.boss];
+      const band = bandFor(world, st.band), boss = MONSTERS[st.boss];
       const tl = stageTimeLimit(i, h);   // 仲間の倍率・武器・盾の延長を反映した、実際の制限時間
       const chestLine = COMPANIONS[h.companion].passive.kind === 'chest' ? `<span class="st-card-extra">たからばこ 1フロア ${chestPctText(h, st.floors)}</span>` : '';
       return `<button class="scard${cleared ? ' cleared' : ''}" type="button" data-stage="${i}">` +
         `<span class="s-num">ステージ ${i + 1}</span><span class="s-mark">${cleared ? '★クリア' : ''}</span>` +
         `<span class="s-art">${enemySvg(Object.assign({ isBoss: true }, boss))}</span>` +
         `<span class="s-name">${st.name}</span>` +
-        `<span class="s-info">${st.floors}フロア　ボス：${boss.name}<br>${problemLabel(band)}<br>せいげん ${tl}びょう${chestLine}</span></button>`;
+        `<span class="s-info">${st.floors}フロア　ボス：${boss.name}<br>${problemLabel(band, world)}<br>せいげん ${tl}びょう${chestLine}</span></button>`;
     }).join('');
     // クリア済みなのに まだ会っていないトレジャーハンターがいれば、ここから会いに行ける
     // 買い物がまだのステージごとにボタンを出す（複数）
@@ -3062,8 +3579,9 @@ function initDOM() {
     el.traderList.hidden = !dues.length;
     el.traderList.innerHTML = dues.map(n => `<button class="trader-due" type="button" data-trader="${n}">ステージ${n + 1}の トレジャーハンターに あう！</button>`).join('');
   }
-  function beginStage(i) {
-    const r = startStage(i);
+  // 画面側：ステージ i（0〜11）またはラスボス（FINAL_INDEX）を始める
+  function enterStageUI(i) {
+    const r = i === FINAL_INDEX ? startFinalStage() : startStage(i);
     if (!r.ok) { Sound.play('denied'); return; }
     ui.enemyView = null; ui.gearKey = ''; ui.allyKey = ''; ui.lastLimit = 0;
     applyTheme(i);
@@ -3092,8 +3610,9 @@ function initDOM() {
     $('shop-stones').textContent = 'ませき ◆×' + h.stones;
     $('shop-grid').innerHTML = shop.offers.map((o, i) => {
       const d = defOf(o.kind, o.id);
-      const stateTxt = o.sold ? 'かった！' : shop.boughtMain ? 'もう かえない' : h.stones < o.price ? 'ませきが たりない' : '';
-      const off = o.sold || shop.boughtMain || h.stones < o.price;
+      const owned = (o.kind === 'ring' ? h.ring : h[o.kind]) === o.id;   // レビュー修正：別ワールドで入手済み等で、すでに装備している品
+      const stateTxt = o.sold ? 'かった！' : owned ? 'そうびちゅう' : shop.boughtMain ? 'もう かえない' : h.stones < o.price ? 'ませきが たりない' : '';
+      const off = o.sold || owned || shop.boughtMain || h.stones < o.price;
       return `<button class="shop-item r-${o.rarity}${off ? ' off' : ''}" type="button" data-offer="${i}"><span class="i-art">${o.kind === 'ring' ? ringIconSvg(o.id) : equipIconSvg(o.id)}</span>` +
         `<span class="i-tag">${rarTag(o.rarity)}</span><span class="i-name">${d.name}</span><span class="i-desc">${d.desc}</span><span class="i-price">◆${o.price}</span><span class="i-state">${stateTxt}</span></button>`;
     }).join('');
@@ -3110,7 +3629,7 @@ function initDOM() {
     { k: 'dmgRate', label: 'ダメージ ばいりつ', def: 1, fmt: v => '×' + v },
     { k: 'extraChance', label: 'ついかダメージ', def: 0, fmt: v => Math.round(v * 100) + '%' },
     { k: 'timeBonus', label: 'せいげんじかん', def: 0, fmt: v => '+' + v + 'びょう' },
-    { k: 'reduce', label: 'うけるダメージ', def: 0, fmt: v => '−' + v }
+    { k: 'cut', label: 'ダメージカット', def: 0, fmt: v => Math.round(v * 100) + '%カット' }   // rev7：盾の軽減率（割合）
   ];
   function effectRows(oldD, newD) {
     const val = (d, r) => (d && d[r.k] != null ? d[r.k] : r.def);
@@ -3122,7 +3641,7 @@ function initDOM() {
   function openCompare(i) {
     const shop = state.shop, h = state.hero; if (!shop) return;
     const o = shop.offers[i]; if (!o) return;
-    if (o.sold || shop.boughtMain || h.stones < o.price) { Sound.play('denied'); return; }
+    if (o.sold || (o.kind === 'ring' ? h.ring : h[o.kind]) === o.id || shop.boughtMain || h.stones < o.price) { Sound.play('denied'); return; }
     ui.cmpIndex = i;
     const curId = o.kind === 'ring' ? h.ring : h[o.kind];
     const kindName = { weapon: 'ぶき', shield: 'たて', ring: 'ゆびわ' }[o.kind];
@@ -3152,15 +3671,19 @@ function initDOM() {
   /* ---------- クリア・ゲームオーバー ---------- */
   function statBox(label, val) { return `<div class="stat"><b>${label}</b><span>${val}</span></div>`; }
   function buildClear() {
-    const r = calcResult(), st = STAGES[state.stageIndex];
+    const r = calcResult(), st = stageAt(state.stageIndex), isFinal = isFinalStage();
     const star = r.accuracy >= 90 ? 3 : r.accuracy >= 70 ? 2 : 1;
-    $('clear-sub').innerHTML = (state.enemy ? state.enemy.name : 'ボス') + 'を たおした！<br>ステージ' + (state.stageIndex + 1) + '「' + st.name + '」クリア！';
+    el.clearTitle.textContent = isFinal ? 'ラスボス げきは！' : 'ステージクリア！';
+    $('clear-sub').innerHTML = (state.enemy ? state.enemy.name : 'ボス') + 'を たおした！<br>' + (isFinal
+      ? 'おめでとう！ きみは すべての ワールドを すくった ゆうしゃだ！<br>たしざん・ひきざん・かけざん・わりざん ぜんぶ マスター！<br>（これからも すきな ワールドで あそべるよ）'
+      : WORLDS[currentWorld()].name + ' ステージ' + (state.stageIndex + 1) + '「' + st.name + '」クリア！');
     $('clear-stars').innerHTML = [1, 2, 3].map(n => starSvg(n <= star ? '#ffc83a' : '#3b4585')).join('');
     $('clear-stats').innerHTML = statBox('せいかいりつ', r.accuracy + '<small>%</small>') + statBox('せいかい', r.correct + '<small>もん</small>') +
       statBox('たおした てき', r.defeated + '<small>たい</small>') + statBox('レベル', 'Lv ' + r.level);
-    const allDone = state.progress.cleared.length >= STAGES.length;
-    if (allDone) $('clear-sub').innerHTML += '<br>ワールド1 ぜんぶ クリア！ おめでとう！';
-    $('btn-clear-next').textContent = BALANCE.trader.afterClearChance >= 1 ? 'トレジャーハンターに あう' : 'ステージせんたくへ';
+    const allDone = !isFinal && state.progress.cleared.length >= STAGES.length;
+    if (allDone) $('clear-sub').innerHTML += '<br>' + WORLDS[currentWorld()].name + 'ワールド ぜんぶ クリア！ おめでとう！';
+    if (state.finalAppeared) { $('clear-sub').innerHTML += '<br><b style="color:#ffe27a">4つの ワールドを ぜんぶ クリア！ ワールドせんたくに ラスボスが あらわれた！</b>'; state.finalAppeared = false; ui.finalJustUnlocked = true; }   // 演出は出現直後の1回だけ：ここで消費し、ワールド選択のバナー表示へつなぐ
+    $('btn-clear-next').textContent = isFinal ? 'ワールドせんたくへ' : BALANCE.trader.afterClearChance >= 1 ? 'トレジャーハンターに あう' : 'ステージせんたくへ';
     const cf = $('confetti'); cf.innerHTML = '';
     const cols = ['#ffc83a', '#ff5a3a', '#5fd6ff', '#8dff86', '#d39bff'];
     for (let n = 0; n < 40; n++) {
@@ -3173,7 +3696,12 @@ function initDOM() {
   }
   function buildOver() {
     const r = calcResult();
-    $('over-sub').innerHTML = (state.enemy ? state.enemy.name : 'てき') + 'に やられてしまった…！<br>けいけんちも ませきも もちものも そのまま！ もういちど ちょうせんしよう！（ステージ' + (state.stageIndex + 1) + ' フロア' + (state.floorIndex + 1) + '）';
+    const os = state.overStones;   // gameOver() が記録した魔石の半減前後
+    const stoneMsg = os && os.before > 0
+      ? 'ませきが はんぶんに なってしまった（◆' + os.before + ' → ◆' + os.after + '）。<br>でも けいけんちと もちものは そのまま！ HPは かいふくしたよ。'
+      : 'けいけんちと もちものは そのまま！ HPは かいふくしたよ。';   // 魔石0のときは「はんぶん」を出さない
+    $('over-sub').innerHTML = esc(state.enemy ? state.enemy.name : 'てき') + 'に やられてしまった…！<br>' + stoneMsg + '<br>もういちど ちょうせんしよう！（' + (isFinalStage() ? 'ラスボス' : WORLDS[currentWorld()].name + ' ステージ' + (state.stageIndex + 1) + ' フロア' + (state.floorIndex + 1)) + '）';
+    $('btn-over-select').textContent = isFinalStage() ? 'ワールドせんたくへ' : 'ステージせんたくへ';
     $('over-stats').innerHTML = statBox('せいかいりつ', r.accuracy + '<small>%</small>') + statBox('たおした てき', r.defeated + '<small>たい</small>') +
       statBox('レベル', 'Lv ' + r.level) + statBox('せいかい', r.correct + '<small>もん</small>');
     Sound.play('gameover');
@@ -3182,7 +3710,7 @@ function initDOM() {
   /* ---------- 戦闘の演出 ---------- */
   function showLevelUp(lu) {
     el.lvup.innerHTML = `<div class="t1">レベルアップ！</div><div class="t2">Lv <b>${lu.level}</b></div>` +
-      `<div class="t3">さいだいHP +${lu.hpGain}　こうげき +${lu.attackGain}${lu.defenseGainShown > 0 ? '　ぼうぎょ +' + lu.defenseGainShown : ''}</div><div class="t4">HPが ${lu.healed} かいふく！</div>`;
+      `<div class="t3">さいだいHP +${lu.hpGain}${lu.attackGain > 0 ? '　こうげき +' + lu.attackGain : ''}</div><div class="t4">HPが ${lu.healed} かいふく！</div>`;
     el.lvup.classList.remove('show'); void el.lvup.offsetWidth; el.lvup.classList.add('show');
     playAnim(el.heroPos, 'lvglow', 1900); Sound.play('levelup');
   }
@@ -3206,19 +3734,27 @@ function initDOM() {
     const view = ui.enemyView;
     el.ans.classList.remove('empty');
     if (ev.correct) {
-      Sound.play('correct'); showMsg('せいかい！', 'ok');
+      Sound.play('correct'); showMsg(speedMsg(ev.speedMult), 'ok');
       playAnim(el.heroPos, 'attack', 900);
       await wait(330);
       Sound.play(ev.lightning ? 'thunder' : 'attack');
       fx(el.enemyFx, 'slash' + (ev.damage >= 20 ? ' big' : ''), slashHtml, 700);
       el.enemyBody.classList.add('hit'); playAnim(el.enemyBody, 'hit-anim', 560);
-      floatText(el.enemyFx, '-' + ev.damage, ev.damage >= 20 ? 'big' : (state.hero.buffs.length ? 'buffed' : ''));
+      // rev5：ダメージ数字の大きさ・色は速さ倍率の段階で決める（rush：金色・特大／fast：大きめ／それ未満：従来サイズ。バフ中は従来どおり橙ふち）
+      floatText(el.enemyFx, '-' + ev.damage, (ev.buffed ? 'buffed ' : '') + speedClass(ev.speedMult));
       if (ev.lightning) { floatText(el.enemyFx, '-' + ev.extraDamage, 'light'); showBanner('いなずま！ ついか +' + ev.extraDamage, 'hsp'); }
       if (ev.drained > 0) { floatText(el.heroFx, '+' + ev.drained, 'heal'); renderHp(); }
       setBar(el.enemyFill, el.enemyNum, ev.enemyHpAfter, view.maxHp);
       await wait(520);
       el.enemyBody.classList.remove('hit');
       if (ev.defeated) await playDefeat(ev);
+    } else if (ev.fled) {
+      Sound.play('wrong'); showMsg(ev.timeout ? 'じかんぎれ！' : 'ざんねん…', 'ng');
+      el.ans.className = 'ans reveal'; el.ans.textContent = ev.answer;
+      await wait(750);
+      showBanner('はぐれスライムは にげだした！', 'boss flee');
+      playAnim(el.enemyPos, 'flee', 0);          // 横に走り去ってフェードアウト（次の敵の表示 showEnemy でクラスは消える）
+      await wait(1000);
     } else {
       Sound.play('wrong'); showMsg(ev.timeout ? 'じかんぎれ！' : 'ざんねん…', 'ng');
       el.ans.className = 'ans reveal'; el.ans.textContent = ev.answer;
@@ -3399,13 +3935,14 @@ function initDOM() {
       return;
     }
     clearTimeout(ui.quitTimer); el.quit.classList.remove('armed'); el.quit.textContent = 'やめる';
-    toStageSelect(); syncPhase();
+    if (isFinalStage()) toWorldSelect(); else toStageSelect();   // rev8：ラスボスをやめたときはワールド選択へ
+    syncPhase();
   });
   // タイトル
   el.btnContinue.addEventListener('click', () => {
     Sound.init();
     const r = loadGame();
-    if (r.ok) { Sound.play('select'); ui.enemyView = null; ui.gearKey = ''; ui.allyKey = ''; toStageSelect(); syncPhase(); }
+    if (r.ok) { Sound.play('select'); ui.enemyView = null; ui.gearKey = ''; ui.allyKey = ''; toWorldSelect(); syncPhase(); }   // rev8：つづきからもワールド選択へ
     else { Sound.play('denied'); buildTitle(); }
   });
   el.btnNew.addEventListener('click', () => {
@@ -3427,9 +3964,22 @@ function initDOM() {
   // ステージ選択
   el.stageGrid.addEventListener('click', e => {
     const b = e.target.closest('[data-stage]'); if (!b || b.disabled) return;
-    Sound.init(); beginStage(Number(b.dataset.stage));
+    Sound.init(); enterStageUI(Number(b.dataset.stage));
   });
   $('btn-stage-title').addEventListener('click', () => { Sound.play('tap'); toTitle(); syncPhase(); });
+  $('btn-stage-worlds').addEventListener('click', () => { Sound.play('tap'); toWorldSelect(); syncPhase(); });   // rev8：ステージ選択 → ワールド選択へ戻る
+  // ワールド選択（rev8）：ワールドを選ぶ → そのワールドのステージ選択。ラスボスの入口（出現後だけ押せる）
+  el.worldGrid.addEventListener('click', e => {
+    const b = e.target.closest('[data-world]'); if (!b) return;
+    Sound.init();
+    const r = selectWorld(b.dataset.world);
+    if (r.ok) { Sound.play('select'); syncPhase(); } else Sound.play('denied');
+  });
+  el.finalBox.addEventListener('click', e => {
+    const b = e.target.closest('[data-final]'); if (!b || b.disabled) return;
+    Sound.init(); enterStageUI(FINAL_INDEX);
+  });
+  $('btn-world-title').addEventListener('click', () => { Sound.play('tap'); toTitle(); syncPhase(); });
   // クリア済みで まだ会っていないトレジャーハンターへ（宝箱の途中でやめた・再読み込みしたあとの導線）
   el.traderList.addEventListener('click', e => {
     const b = e.target.closest('[data-trader]'); if (!b) return;
@@ -3456,7 +4006,7 @@ function initDOM() {
   $('btn-cmp-cancel').addEventListener('click', () => { Sound.play('tap'); closeCompare(); });
   $('btn-shop-leave').addEventListener('click', () => { const r = shopLeave(); if (r.ok) { ui.shopShown = false; Sound.play('tap'); syncPhase(); } });
   $('btn-clear-next').addEventListener('click', () => { Sound.play('tap'); const r = afterClear(); if (r.ok) { ui.shopShown = false; syncPhase(); } });
-  $('btn-over-select').addEventListener('click', () => { Sound.play('tap'); toStageSelect(); syncPhase(); });
+  $('btn-over-select').addEventListener('click', () => { Sound.play('tap'); if (isFinalStage()) toWorldSelect(); else toStageSelect(); syncPhase(); });   // rev8：ラスボスで倒れたときはワールド選択へ
   document.addEventListener('pointerdown', () => Sound.init(), { once: false, passive: true });
   window.addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -3488,7 +4038,7 @@ function initDOM() {
 
   /* ---------- 初期描画 & メインループ ---------- */
   probeStore(); el.saveWarn.hidden = !saveStatus.failed;
-  el.selBg.innerHTML = selectBgSvg();
+  el.selBg.innerHTML = selectBgSvg(); el.selBgW.innerHTML = selectBgSvg();
   applyTheme(0);
   el.heroIdle.innerHTML = heroSvg(state.hero.weapon, state.hero.shield);
   buildSpecial(); renderAll(); calcSteps(); syncPhase();
@@ -3512,14 +4062,16 @@ function initDOM() {
    ===================================================================== */
 const __api = {
   BALANCE, COMPANIONS, MONSTERS, ITEMS, EQUIP, STAGES, PROBLEM_BANDS, COMPANION_ORDER, WEAPON_IDS, SHIELD_IDS, RING_IDS, BG_THEMES,
+  WORLDS, WORLD_IDS, WORLD_BANDS, FINAL_INDEX, FINAL_STAGE, stageAt, selectWorld, toWorldSelect, worldStatus, finalUnlocked, startFinalStage,
+  problemFor, finalProblem, bandFor, hasBorrow, newProgress,
   state, getState, setRng,
   newGame, loadGame, hasSave, readSave, saveGame, deleteSave, validateSave, setCompanion, toTitle,
-  startStage, toStageSelect, afterClear, pauseGame, resumeGame, inputDigit, backspace, clearInput, submitAnswer, tick,
+  startStage, toStageSelect, gameOver, afterClear, pauseGame, resumeGame, inputDigit, backspace, clearInput, submitAnswer, tick,
   castSpecial, useHerb, useRing,
   openChest, chestChoice, equipChoice, enterShop, visitTrader, shopBuy, shopBuyHerb, shopLeave, traderTierFor, pickByRarity, rollEquipId, rollRingId,
-  calcHeroDamage, calcDamageTaken, calcSpeedMult, applyEnemyReduction, gainXp, gainStones, xpNeeded, getTimeLimit, stageTimeLimit,
+  calcHeroDamage, calcDamageTaken, cutRate, monsterAttackBase, stageRepBook, repBookOf, REP_BOOK_DEFAULT, calcSpeedMult, speedTier, speedMsg, speedClass, applyEnemyReduction, gainXp, gainStones, xpNeeded, getTimeLimit, stageTimeLimit,
   chestBaseChance, chestChance, applyMult, effectiveStats, shownAttack, shownDefense, displayDefense, saveFailed, saveStatus, probeStore,
-  generateProblem, createEnemy, createHero, heroStatsAt, hasCarry, calcResult,
+  generateProblem, generateIndoProblem, INDO, createEnemy, createHero, heroStatsAt, hasCarry, calcResult,
   heroSvg, companionSvg, bgSvg, selectBgSvg, equipIconSvg, ringIconSvg,
   Sound
 };
