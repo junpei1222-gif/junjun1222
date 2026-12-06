@@ -1076,7 +1076,7 @@ const BALANCE = {
   // トレジャーハンター：ステージクリア（ボス撃破）後にだけ登場。品揃えはステージ番号（1〜12）で段階分け
   trader: {
     afterClearChance: 1,                  // クリア後に登場する確率（1 = 必ず）
-    offers: 4,                            // 並べる装備・指輪の数（1回の訪問で買えるのは1つまで）
+    offers: 4,                            // 並べるランダムな装備・指輪の数（1回の訪問で買えるのは1つまで）。rev17：これとは別に、常時販売の「伝説のつるぎ」が先頭に1つ加わる（最大 offers + 1 件）
     herbPerVisit: 3,                      // 薬草は1回の訪問で最大3個
     tiers: [                              // fromStage 以降のステージでは、shopTier ≦ maxTier の品が並ぶ
       { fromStage: 1, maxTier: 1 },       //   ステージ1〜4：弱め・安めの品のみ
@@ -1109,6 +1109,7 @@ const RING_IDS = ['power_ring', 'heal_ring', 'time_ring', 'guard_ring', 'revive_
 /* ---------- EQUIP：武器・盾 ---------- */
 // dmgFlat: 与ダメ加算 / dmgRate: 与ダメ倍率 / extraChance・extraRate: 追加ダメージ判定 / timeBonus: 制限時間(秒) / cut: 盾の被ダメ軽減率（0〜1。rev7：固定値の reduce から割合方式へ）
 // rarity: normal / rare / super ／ shopTier: 店に並ぶ段階（BALANCE.trader.tiers）／ price: 店の購入価格
+// fixedShop: true ＝ 常時販売（店に必ず並ぶ）・抽選対象外（宝箱・ミミック・店のランダム枠には出ない。shopTier は付けない）
 const EQUIP = {
   wood_stick:    { id: 'wood_stick',    slot: 'weapon', name: '木の棒',         price: 0,   rarity: 'normal', starter: true, desc: 'こうかなし（はじめの ぶき）' },
   bronze_sword:  { id: 'bronze_sword',  slot: 'weapon', name: 'どうのつるぎ',   price: 150, rarity: 'normal', shopTier: 1, dmgFlat: 3,  desc: 'ダメージ +3' },
@@ -1125,6 +1126,8 @@ const EQUIP = {
   ice_sword:     { id: 'ice_sword',     slot: 'weapon', name: 'こおりのつるぎ', price: 500, rarity: 'rare',   shopTier: 3, dmgFlat: 11, desc: 'ダメージ +11' },
   moon_sword:    { id: 'moon_sword',    slot: 'weapon', name: 'つきのつるぎ',   price: 600, rarity: 'rare',   shopTier: 3, dmgRate: 1.2, timeBonus: 5, desc: 'ダメージ 1.2ばい ／ せいげんじかん +5びょう' },
   light_sword:   { id: 'light_sword',   slot: 'weapon', name: 'ひかりのつるぎ', price: 840, rarity: 'super',  shopTier: 3, dmgRate: 1.5, desc: 'ダメージ 1.5ばい' },
+  // rev17：最強の武器（魔石9999・常時販売。抽選には出ない）
+  legend_sword:  { id: 'legend_sword',  slot: 'weapon', name: '伝説のつるぎ',   price: 9999, rarity: 'super', fixedShop: true, dmgFlat: 99, timeBonus: 99, desc: 'ダメージ +99 ／ せいげんじかん +99びょう' },
 
   wood_shield:    { id: 'wood_shield',    slot: 'shield', name: '木のたて',       price: 0,   rarity: 'normal', starter: true, desc: 'ダメージ 0%カット（はじめの たて）' },
   leather_shield: { id: 'leather_shield', slot: 'shield', name: 'かわのたて',     price: 150, rarity: 'normal', shopTier: 1, cut: 0.10, desc: 'ダメージ 10%カット' },
@@ -1567,7 +1570,7 @@ function validateWorldRec(r) {
 function validateShopSession(s, shopDue) {
   if (!s || typeof s !== 'object' || Array.isArray(s)) return null;
   if (!isInt(s.stage) || shopDue.indexOf(s.stage) < 0) return null;
-  if (!Array.isArray(s.offers) || s.offers.length > BALANCE.trader.offers) return null;
+  if (!Array.isArray(s.offers) || s.offers.length > BALANCE.trader.offers + 1) return null;   // rev17：+1 は常時販売の固定枠（伝説のつるぎ）
   const seen = {}, offers = [];
   for (const x of s.offers) {
     if (!x || typeof x !== 'object' || (x.kind !== 'weapon' && x.kind !== 'shield' && x.kind !== 'ring') || typeof x.id !== 'string') return null;
@@ -1575,9 +1578,14 @@ function validateShopSession(s, shopDue) {
     if (!d || (x.kind === 'ring' ? d.type !== 'ring' : d.slot !== x.kind)) return null;
     // 価格は保存値を信用せず現在の定数価格に置き換える（価格改定後も旧セーブの購入履歴・上限を保つ）。保存値は整数であることだけ確認
     if (!isInt(x.price) || typeof x.sold !== 'boolean' || seen[x.kind + ':' + x.id]) return null;
+    if (d.fixedShop && x.kind !== 'weapon') return null;   // rev17：固定枠（legend_sword）は武器の offer としてのみ有効（重複は seen で弾く＝最大1件）
     seen[x.kind + ':' + x.id] = true;
     offers.push({ kind: x.kind, id: x.id, price: d.price, rarity: d.rarity || 'normal', sold: x.sold });
   }
+  // rev17：構成の整合性。固定枠は最大1件で必ず先頭（index 0）・通常品は最大 BALANCE.trader.offers 件（rev16 以前の通常4件セッションはそのまま通る）
+  const fixedIdx = offers.map((x, i) => defOf(x.kind, x.id).fixedShop ? i : -1).filter(i => i >= 0);
+  if (fixedIdx.length > 1 || (fixedIdx.length === 1 && fixedIdx[0] !== 0)) return null;
+  if (offers.length - fixedIdx.length > BALANCE.trader.offers) return null;
   const soldN = offers.filter(x => x.sold).length;
   if (soldN > 1 || typeof s.boughtMain !== 'boolean') return null;
   if (!isInt(s.herbsBought) || s.herbsBought < 0 || s.herbsBought > BALANCE.trader.herbPerVisit) return null;
@@ -2435,7 +2443,7 @@ function useRing() {
    ===================================================================== */
 function chestPool(kind) {
   if (kind === 'ring') return RING_IDS;
-  return (kind === 'weapon' ? WEAPON_IDS : SHIELD_IDS).filter(id => !EQUIP[id].starter);
+  return (kind === 'weapon' ? WEAPON_IDS : SHIELD_IDS).filter(id => !EQUIP[id].starter && !EQUIP[id].fixedShop);   // rev17：常時販売（fixedShop）の品は抽選に混ぜない
 }
 // entries: [{id, rarity, ...}] からレア度の重みで抽選 → 同レア度内は均等。該当レア度の品がなければ、残ったレア度の重みで再配分
 // rev12：重みは宝箱用（既定 BALANCE.rarity.chest：73/22/5）と店用（BALANCE.rarity.shop：77/19/4）。レア度 'normal' の重みのキーは common
@@ -2562,6 +2570,9 @@ function enterShop() {
   chestPool('shield').forEach(id => { if (id !== hero.shield) add('shield', id); });
   RING_IDS.forEach(id => { if (id !== hero.ring) add('ring', id); });
   const offers = [];
+  WEAPON_IDS.forEach(id => {   // rev17：常時販売の品（伝説のつるぎ）を先頭に固定で並べる（すでに装備していれば並べない）。ランダム枠の件数の外数
+    if (EQUIP[id].fixedShop && id !== hero.weapon) offers.push({ kind: 'weapon', id, price: EQUIP[id].price, rarity: EQUIP[id].rarity || 'normal', sold: false });
+  });
   for (let n = 0; n < BALANCE.trader.offers && pool.length; n++) {
     const it = pickByRarity(pool, BALANCE.rarity.shop);
     pool.splice(pool.indexOf(it), 1);
@@ -3064,6 +3075,14 @@ function weaponShape(id) {
       return `<ellipse cx="160" cy="62" rx="18" ry="54" fill="#e8e0ff" opacity=".3"/>` +
         poly('154,126 154,52 160,24 166,52 166,126', '#f0ecff') + line('M160 52 L160 122', '#a89ae0', 2.5) + guard('#6a58b8') +
         path('M168 72 Q150 78 154 96 Q158 112 172 108 Q158 104 160 92 Q160 80 168 72Z', '#ffe27a', 2) + grip;
+    case 'legend_sword':
+      return `<ellipse cx="160" cy="68" rx="26" ry="62" fill="#fff0a0" opacity=".38"/><ellipse cx="160" cy="68" rx="16" ry="58" fill="#fff" opacity=".35"/>` +
+        poly('152,126 152,40 160,10 168,40 168,126', '#f4f8ff') + poly('160,10 168,40 168,126 160,126', '#dfe9ff', 0) + `<polygon points="152,126 152,40 160,10 168,40 168,126" fill="none" stroke="#ffd24a" stroke-width="2.5" stroke-linejoin="round"/>` +
+        line('M160 34 L160 118', '#ffd24a', 3) + line('M155 54 L155 112 M165 54 L165 112', '#fff', 1.8, .9) +
+        poly('130,128 160,118 190,128 184,138 160,134 136,138', GOLD, 2.5) + circ(130, 128, 4, '#ff5a8a', 1.5) + circ(190, 128, 4, '#4fa8ff', 1.5) +
+        poly('160,118 168,128 160,140 152,128', '#ff3a6a', 2) + line('M156 126 L160 121', '#fff', 1.8, .9) + grip +
+        `<g fill="#fff"><polygon points="132,52 134,59 141,59 135,63 138,70 132,66 126,70 129,63 123,59 130,59"/><polygon points="190,80 191,85 196,85 192,88 194,93 190,90 186,93 188,88 184,85 189,85"/><polygon points="180,22 181,26 185,26 182,28 183,32 180,30 177,32 178,28 175,26 179,26"/></g>` +
+        `<g fill="#ffd24a"><circle cx="142" cy="96" r="2.5"/><circle cx="178" cy="44" r="2.2"/><circle cx="146" cy="28" r="2"/></g>`;
     case 'light_sword':
       return `<ellipse cx="160" cy="70" rx="20" ry="66" fill="#fff6b0" opacity=".35"/>` +
         poly('153,126 153,40 160,10 167,40 167,126', '#fffdf0') + line('M160 40 L160 122', '#ffe27a', 3) + `<polygon points="153,126 153,40 160,10 167,40 167,126" fill="none" stroke="#ffd24a" stroke-width="2"/>` +
@@ -4218,7 +4237,7 @@ const __api = {
   newGame, loadGame, hasSave, readSave, saveGame, deleteSave, validateSave, setCompanion, toTitle,
   startStage, toStageSelect, gameOver, afterClear, pauseGame, resumeGame, inputDigit, backspace, clearInput, submitAnswer, tick,
   castSpecial, useHerb, useRing, setRing, consumeRing, queueGain,   // rev13：指輪の入手（残り回数を満タンに）・消費（テスト用に公開）
-  openChest, skipChest, chestChoice, equipChoice, enterShop, visitTrader, shopBuy, shopBuyHerb, shopLeave, traderTierFor, pickByRarity, rollEquipId, rollRingId,
+  chestPool, openChest, skipChest, chestChoice, equipChoice, enterShop, visitTrader, shopBuy, shopBuyHerb, shopLeave, traderTierFor, pickByRarity, rollEquipId, rollRingId,
   calcHeroDamage, calcDamageTaken, cutRate, monsterAttackBase, stageRepBook, repBookOf, REP_BOOK_DEFAULT, calcSpeedMult, speedTier, speedMsg, speedClass, applyEnemyReduction, gainXp, gainStones, xpNeeded, getTimeLimit, stageTimeLimit,
   chestBaseChance, chestChance, applyMult, effectiveStats, enemyHpText, shownAttack, shownDefense, displayDefense, saveFailed, saveStatus, probeStore,
   generateProblem, generateIndoProblem, INDO, createEnemy, createHero, heroStatsAt, hasCarry, calcResult,
