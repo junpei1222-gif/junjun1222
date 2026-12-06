@@ -1013,10 +1013,13 @@ const BALANCE = {
   inputMax: 4,                            // 答えの最大桁数（最大 99×99=9801・999×9=8991 も4桁。足し算は最大 999+999=1998）
   hero: {
     maxHp: 100, attack: 10, defense: 2,   // 勇者の基礎ステータス（Lv1）。rev10：防御はダメージ計算に復活（盾のカット後に固定値で引く。calcDamageTaken）
-    // rev10（成長仕様は rev10 最終形で確定）：レベル成長は全レベル共通の線形。レベルアップ回数 n = レベル−1 として
-    //   最大HP = 基礎 + maxHp × n（毎レベル +5）／ 攻撃 = 基礎 + attack × n（毎レベル +1）／ 防御 = 基礎 + defense × n（毎レベル +1）
-    //   切り替え・交互なし（Lv99 まで同じ）。例：Lv20 = HP195・攻撃29・防御21 ／ Lv45 = 320・54・46 ／ Lv99 = 590・108・100。heroStatsAt 参照（rev4〜rev9 はHPのみ成長だった）
+    // rev10：レベルアップ回数 n = レベル−1 として 最大HP = 基礎 + maxHp × n（毎レベル +5）／ 攻撃 = 基礎 + attack × n（毎レベル +1）。切り替え・交互なし（Lv99 まで同じ）
+    // rev16：防御は2段階。防御が defenseSoftAt（30）に届くまでは 基礎 + defense × n（毎レベル +1。基礎2なので Lv29 で 30）。
+    //   それより先は Lv29 → levelCap（Lv99）で defenseAtCap（40）まで一定の歩幅（10÷70 = 1/7 ずつ）で伸びる（内部値は小数で累積。Lv30 = 30+1/7・Lv36 = 31・Lv43 = 32・Lv50 = 33・Lv99 = 40 ちょうど）
+    //   実効防御は displayDefense（四捨五入）の整数で使う。例：Lv20 = HP195・攻撃29・防御21 ／ Lv45 = 320・54・防御 約32.3（表示32）／ Lv99 = 590・108・防御40。heroStatsAt 参照（rev4〜rev9 はHPのみ成長だった）
     growth: { maxHp: 5, attack: 1, defense: 1 },
+    defenseSoftAt: 30,                    // rev16：防御の線形成長（+1/レベル）をここで終える（基礎2 → Lv29 で到達）
+    defenseAtCap: 40,                     // rev16：Lv99（levelCap）の防御（内部値ちょうど）
     levelCap: 99
   },
   // rev12：必要経験値を二次式に（後半ほど上がりづらい）。Lv n → n+1 = round(base + step×k + quad×k²)（k = n−1）。Lv1→2 = 14 ／ Lv20→21 = 43 ／ Lv50→51 = 154 ／ Lv89→90 = 420
@@ -1339,8 +1342,13 @@ function passiveMult(companionId, kind) {
 }
 function heroStatsAt(level) {   // 仲間の倍率を含まない基礎値
   const h = BALANCE.hero, g = h.growth, n = Math.max(0, level - 1);
-  // rev10 最終形：全レベル共通で、レベルアップごとに HP +5・攻撃 +1・防御 +1（線形。すべて整数）
-  return { maxHp: h.maxHp + g.maxHp * n, attack: h.attack + g.attack * n, defense: h.defense + g.defense * n };
+  // HP +5・攻撃 +1 は全レベル共通の線形（rev10 最終形）。防御（rev16）：defenseSoftAt（30）までは +1/レベル（Lv29 で30）、それ以降は Lv99 で defenseAtCap（40）になる一定の歩幅（1/7）で伸びる。
+  //   内部値は小数（Lv30 = 30+1/7）。かけ算を先にして割るので、Lv36 = 31・Lv43 = 32・Lv50 = 33・Lv99 = 40 は誤差なしでちょうどになる。画面とダメージ計算は displayDefense（四捨五入の整数）を使う
+  const softLv = 1 + Math.round((h.defenseSoftAt - h.defense) / g.defense);   // 線形が終わるレベル（= 29）
+  const defense = n + 1 <= softLv
+    ? h.defense + g.defense * n
+    : h.defenseSoftAt + ((n + 1 - softLv) * (h.defenseAtCap - h.defenseSoftAt)) / (h.levelCap - softLv);
+  return { maxHp: h.maxHp + g.maxHp * n, attack: h.attack + g.attack * n, defense };
 }
 // 仲間の常時倍率を適用した実効ステータス（HP・攻撃・防御）。画面にもHP・攻撃・防御はこの数値を出す。rev10：defense はダメージ計算（calcDamageTaken）で盾のカット後に引かれる。ナイト同行の×1.2 はここで防御に1回だけ掛かる
 function effectiveStats(level, companionId) {
