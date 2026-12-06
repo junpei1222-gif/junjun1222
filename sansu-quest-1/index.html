@@ -81,8 +81,9 @@ button{font-family:inherit;cursor:pointer}
 .ground{position:absolute;inset:0;width:100%;height:100%}
 
 .hero-pos,.enemy-pos{position:absolute;bottom:7%;aspect-ratio:1}
-.hero-pos{left:5%;height:46%;z-index:3;transform-origin:50% 100%}
-.enemy-pos{right:7%;height:calc(60% * var(--es,1));z-index:2;transform-origin:50% 100%}
+.hero-pos{left:5%;height:46%;z-index:12;pointer-events:none;transform-origin:50% 100%}   /* rev3：ダメージ数字・演出（.fx）が装備オーバーレイ・ダイスより前面に出るよう 12（.msg/.banner 20・.lvup 21・モーダル 30+ より下） */
+.enemy-pos{right:7%;height:calc(60% * var(--es,1));z-index:12;pointer-events:none;transform-origin:50% 100%}
+.enemy-pos.chestmode{pointer-events:auto}   /* 宝箱モードだけ敵（宝箱）スプライトのクリックで開けられる */
 .shadow{position:absolute;left:12%;right:12%;bottom:-2%;height:9%;border-radius:50%;background:rgba(10,8,30,.4)}
 .hero-pos svg,.enemy-body svg{width:100%;height:100%;display:block;overflow:visible}
 .enemy-body,.hero-idle,.enemy-idle{position:absolute;inset:0}
@@ -225,7 +226,7 @@ button{font-family:inherit;cursor:pointer}
 .flash{position:absolute;inset:0;pointer-events:none;opacity:0;z-index:6;background:radial-gradient(circle at 50% 50%,transparent 45%,rgba(255,40,70,.6))}
 .flash.on{animation:flash .55s ease-out}
 @keyframes flash{0%{opacity:1}100%{opacity:0}}
-.msg{position:absolute;left:50%;top:7%;transform:translateX(-50%);z-index:7;pointer-events:none;opacity:0;white-space:nowrap;
+.msg{position:absolute;left:50%;top:7%;transform:translateX(-50%);z-index:20;pointer-events:none;opacity:0;white-space:nowrap;
   font-weight:900;font-size:clamp(16px,4.6vmin,36px);padding:.1em .9em;color:#fff;font-style:italic;
   clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);text-shadow:0 2px 0 rgba(0,0,0,.35)}
 .msg.ok{background:linear-gradient(#ffb347,#ff5a1a)}
@@ -242,7 +243,7 @@ button{font-family:inherit;cursor:pointer}
 }
 .buffs{position:absolute;left:8px;top:8px;display:flex;flex-direction:column;gap:4px;z-index:8;pointer-events:none}
 .chip{font-size:clamp(10px,2.2vmin,15px);font-weight:900;padding:2px 9px;border-radius:3px;background:rgba(8,10,28,.82);border-left:4px solid;white-space:nowrap}
-.lvup{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);z-index:9;text-align:center;pointer-events:none;opacity:0;width:96%}
+.lvup{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);z-index:21;text-align:center;pointer-events:none;opacity:0;width:96%}
 .lvup.show{animation:lvupPop 2.2s ease-out forwards}
 @keyframes lvupPop{
   0%{opacity:0;transform:translate(-50%,-50%) scale(.3)}
@@ -259,7 +260,7 @@ button{font-family:inherit;cursor:pointer}
 .lvup .t4{display:inline-block;margin-top:5px;font-weight:900;font-size:clamp(13px,3.4vmin,26px);color:#ffe27a;
   background:rgba(10,12,30,.82);border-left:5px solid #ff6a1a;padding:1px 14px;border-radius:3px}
 /* ---------- ダンジョン用の追加スタイル（技名バナー・宝箱・魔石・エフェクト） ---------- */
-.banner{position:absolute;left:50%;top:26%;z-index:8;pointer-events:none;opacity:0;white-space:nowrap;transform:translate(-50%,0);
+.banner{position:absolute;left:50%;top:26%;z-index:20;pointer-events:none;opacity:0;white-space:nowrap;transform:translate(-50%,0);
   font-weight:900;font-style:italic;font-size:clamp(20px,6vmin,46px);padding:.12em 1.1em;color:#fff;letter-spacing:.04em;
   clip-path:polygon(14px 0,100% 0,calc(100% - 14px) 100%,0 100%);text-shadow:0 3px 0 rgba(0,0,0,.45)}
 .banner rt{font-size:.4em;font-style:normal}
@@ -276,7 +277,7 @@ button{font-family:inherit;cursor:pointer}
   100%{opacity:0;transform:translate(-50%,-10px) scale(1)}
 }
 .msg.special{background:linear-gradient(#ff7a5a,#b0102a)}
-.chest-btn{position:absolute;right:10%;bottom:3%;z-index:9;display:none;border:none;border-radius:8px;padding:.35em 1.5em;font-weight:900;
+.chest-btn{position:absolute;right:10%;bottom:3%;z-index:13;display:none;border:none;border-radius:8px;padding:.35em 1.5em;font-weight:900;
   font-size:clamp(18px,4.6vmin,32px);color:#fff;font-style:italic;background:linear-gradient(#ffd45a,#e0701a);
   box-shadow:0 6px 0 #7a3a00,0 0 0 2px rgba(255,255,255,.3) inset,0 10px 14px rgba(0,0,0,.4);text-shadow:0 2px 0 rgba(90,30,0,.5);animation:btnBob 1.2s ease-in-out infinite}
 .chest-btn.show{display:block}
@@ -610,7 +611,7 @@ button{font-family:inherit;cursor:pointer}
 
 /* ---------- 仲間（主人公の隣に常時表示） ---------- */
 .hero-pos{left:15%}
-.ally-pos{position:absolute;bottom:7%;left:1.5%;height:37%;aspect-ratio:1;z-index:2;transform-origin:50% 100%}
+.ally-pos{position:absolute;bottom:7%;left:1.5%;height:37%;aspect-ratio:1;z-index:12;pointer-events:none;transform-origin:50% 100%}
 .ally-pos svg{width:100%;height:100%;display:block;overflow:visible}
 .ally-idle{position:absolute;inset:0;transform-origin:50% 100%;animation:idle 2.6s ease-in-out infinite;animation-delay:-1.2s}
 .ally-pos.tired .ally-idle{animation-duration:4.6s;filter:saturate(.55) brightness(.9)}
@@ -942,22 +943,23 @@ const BALANCE = {
   inputMax: 4,                            // 答えの最大桁数（最大 999+999=1998）
   hero: {
     maxHp: 100, attack: 10, defense: 2,   // 勇者の基礎ステータス（Lv1）
-    growth: { maxHp: 6, attack: 1.2, defense: 0.5 },   // レベルが1上がるごとの上昇（最大HP・攻撃は切り捨て／防御は小数のまま保持し、表示だけ四捨五入）
-    levelCap: 50
+    growth: { maxHp: 6, attack: 1.2, defense: 0 },   // レベルが1上がるごとの上昇（最大HP・攻撃は切り捨て／防御は小数のまま保持し、表示だけ四捨五入）。rev3：防御は成長しない（装備・仲間で補う）
+    levelCap: 99
   },
   xp: { base: 40, step: 18 },             // Lv n → n+1 に必要な経験値 = base + step×(n−1)（rev2調整：継続設計に合わせ成長を緩やかに）
   levelUpHealRate: 0.10,                  // レベルアップ時：最大HP増加分 + 最大HPのこの割合を回復（rev2調整：回復しすぎ防止）
   speed: { min: 0.7, max: 1.5 },          // 速さ倍率：残り時間の割合 0→min、1→max（直線）
   hpPerBook: 6,                           // ゲーム内HP = 本の体力 × これ
   attackBase: 3, attackPerBook: 1.25,     // 敵の攻撃力 = attackBase + attackPerBook × 本の体力（rev2調整：勇者の防御成長に合わせ引き上げ）
-  floorInflation: 0.12,                   // 登場順インデックスごとの HP・攻撃・経験値の上乗せ係数
+  floorInflation: 0.12,                   // 登場順インデックスごとの HP・攻撃の上乗せ係数（rev3：報酬には掛けない）
   boss: { hp: 2.2, attack: 2.2 },         // ボスの別枠倍率（インフレ係数は掛けない）
   enemySpecialEvery: 3,                   // 敵のスペシャルは敵の攻撃◯回ごと
   slowFactor: 0.75,                       // 「じかんをちぢめる」系の敵スペシャルを受けた次の1問の制限時間倍率
   drainRate: 0.5,                         // 吸収技：与えたダメージのこの割合を敵が回復
-  rewardXp:     { weak: 8, normal: 12, strong: 20, boss: 40 },   // 倒したときの経験値（基本値。rev2調整：序盤の稼ぎ効率を下げる）
-  rewardStones: { weak: 10, normal: 15, strong: 25, boss: 50 },   // 倒したときの魔石（基本値。メイジ同行で×1.5）
-  metal: {                                // はぐれメタル枠（メタルミラージ）
+  // rev3：報酬は「問題帯（ステージ番号・0始まり）× 敵区分」。帯ベース = base + perStage × stageIndex、報酬 = round(帯ベース × 区分倍率)。登場順インフレは掛けない。魔石はメイジ同行で×1.5
+  rewardBand: { xpBase: 6, xpPerStage: 2, stonesBase: 8, stonesPerStage: 2 },
+  rewardTierMult: { weak: 0.5, normal: 1, strong: 1.6, boss: 3 },
+  metal: {                                // はぐれスライム枠（内部id: metal_almiraj）
     chance: 0.03,                         // 通常フロアごとの出現確率（通常敵と差し替え）
     bandUp: 2,                            // 問題の難易度帯を上げる段数
     damageTakenMult: 0.25,                // 受けるダメージの倍率（大幅軽減）
@@ -1003,13 +1005,13 @@ const BALANCE = {
 /* ---------- ITEMS：薬草・指輪 ---------- */
 // rarity / shopTier：店の品揃え・宝箱ダイス目5／ミミック報酬の抽選用（武器・盾と同じレア度の重み付け）
 const ITEMS = {
-  herb:        { id: 'herb', type: 'consumable', name: 'やくそう', price: 30, healRate: 0.30, desc: 'HPを さいだいHPの 30%かいふく' },
-  power_ring:  { id: 'power_ring',  type: 'ring', name: 'ちからの指輪',     price: 70,  rarity: 'normal', shopTier: 1, kind: 'power',  mult: 3, questions: 1, color: '#ff7a3a', desc: 'つぎの1もん、せいかいで ダメージ3ばい' },
-  heal_ring:   { id: 'heal_ring',   type: 'ring', name: 'かいふくの指輪',   price: 90,  rarity: 'normal', shopTier: 2, kind: 'heal',   color: '#4fe08a', desc: 'HPが ぜんかいふく' },
-  time_ring:   { id: 'time_ring',   type: 'ring', name: '時間の指輪',       price: 90,  rarity: 'normal', shopTier: 1, kind: 'time',   sec: 60, questions: 3, color: '#4fd6ff', desc: 'せいげんじかん+60びょう（3もん）' },
-  guard_ring:  { id: 'guard_ring',  type: 'ring', name: 'まもりの指輪',     price: 110, rarity: 'rare',   shopTier: 2, kind: 'guard',  questions: 3, color: '#ffd24a', desc: '3もんのあいだ ダメージむこう（ぼうぎょむしには きかない）' },
-  revive_ring: { id: 'revive_ring', type: 'ring', name: '復活の指輪',       price: 150, rarity: 'rare',   shopTier: 3, kind: 'revive', healRate: 0.50, color: '#ff6aa8', passive: true, desc: 'もっているだけで HP0のとき じどうでふっかつ（こわれる）' },
-  genki_ring:  { id: 'genki_ring',  type: 'ring', name: 'げんきの指輪',     price: 90,  rarity: 'normal', shopTier: 2, kind: 'ally',   color: '#b88aff', desc: 'つかれた なかまが げんきに！ スペシャルが もう1かい つかえる' }
+  herb:        { id: 'herb', type: 'consumable', name: 'やくそう', price: 90, healRate: 0.30, desc: 'HPを さいだいHPの 30%かいふく' },
+  power_ring:  { id: 'power_ring',  type: 'ring', name: 'ちからの指輪',     price: 210, rarity: 'normal', shopTier: 1, kind: 'power',  mult: 3, questions: 1, color: '#ff7a3a', desc: 'つぎの1もん、せいかいで ダメージ3ばい' },
+  heal_ring:   { id: 'heal_ring',   type: 'ring', name: 'かいふくの指輪',   price: 270, rarity: 'normal', shopTier: 2, kind: 'heal',   color: '#4fe08a', desc: 'HPが ぜんかいふく' },
+  time_ring:   { id: 'time_ring',   type: 'ring', name: '時間の指輪',       price: 270, rarity: 'normal', shopTier: 1, kind: 'time',   sec: 60, questions: 3, color: '#4fd6ff', desc: 'せいげんじかん+60びょう（3もん）' },
+  guard_ring:  { id: 'guard_ring',  type: 'ring', name: 'まもりの指輪',     price: 330, rarity: 'rare',   shopTier: 2, kind: 'guard',  questions: 3, color: '#ffd24a', desc: '3もんのあいだ ダメージむこう（ぼうぎょむしには きかない）' },
+  revive_ring: { id: 'revive_ring', type: 'ring', name: '復活の指輪',       price: 450, rarity: 'rare',   shopTier: 3, kind: 'revive', healRate: 0.50, color: '#ff6aa8', passive: true, desc: 'もっているだけで HP0のとき じどうでふっかつ（こわれる）' },
+  genki_ring:  { id: 'genki_ring',  type: 'ring', name: 'げんきの指輪',     price: 270, rarity: 'normal', shopTier: 2, kind: 'ally',   color: '#b88aff', desc: 'つかれた なかまが げんきに！ スペシャルが もう1かい つかえる' }
 };
 const RING_IDS = ['power_ring', 'heal_ring', 'time_ring', 'guard_ring', 'revive_ring', 'genki_ring'];
 
@@ -1018,25 +1020,25 @@ const RING_IDS = ['power_ring', 'heal_ring', 'time_ring', 'guard_ring', 'revive_
 // rarity: normal / rare / super ／ shopTier: 店に並ぶ段階（BALANCE.trader.tiers）／ price: 店の購入価格
 const EQUIP = {
   wood_stick:    { id: 'wood_stick',    slot: 'weapon', name: '木の棒',         price: 0,   rarity: 'normal', starter: true, desc: 'こうかなし（はじめの ぶき）' },
-  bronze_sword:  { id: 'bronze_sword',  slot: 'weapon', name: 'どうのつるぎ',   price: 45,  rarity: 'normal', shopTier: 1, dmgFlat: 3,  desc: 'ダメージ +3' },
-  iron_sword:    { id: 'iron_sword',    slot: 'weapon', name: 'てつのつるぎ',   price: 90,  rarity: 'normal', shopTier: 1, dmgFlat: 6,  desc: 'ダメージ +6' },
-  twin_sword:    { id: 'twin_sword',    slot: 'weapon', name: 'ふたごのつるぎ', price: 100, rarity: 'normal', shopTier: 2, dmgFlat: 4, timeBonus: 3, desc: 'ダメージ +4 ／ せいげんじかん +3びょう' },
-  wind_sword:    { id: 'wind_sword',    slot: 'weapon', name: 'かぜのつるぎ',   price: 120, rarity: 'normal', shopTier: 2, timeBonus: 5, desc: 'せいげんじかん +5びょう' },
-  silver_sword:  { id: 'silver_sword',  slot: 'weapon', name: 'ぎんのつるぎ',   price: 150, rarity: 'rare',   shopTier: 2, dmgFlat: 9,  desc: 'ダメージ +9' },
-  hourglass_sword: { id: 'hourglass_sword', slot: 'weapon', name: 'すなどけいのつるぎ', price: 150, rarity: 'rare', shopTier: 3, timeBonus: 10, desc: 'せいげんじかん +10びょう' },
-  thunder_sword: { id: 'thunder_sword', slot: 'weapon', name: 'いなずまのつるぎ', price: 160, rarity: 'rare', shopTier: 2, extraChance: 0.20, extraRate: 0.5, desc: 'せいかいで 20%で ついかダメージ（こうげきの はんぶん）' },
-  flame_sword:   { id: 'flame_sword',   slot: 'weapon', name: 'ほのおのつるぎ', price: 180, rarity: 'rare',   shopTier: 3, dmgRate: 1.3, desc: 'ダメージ 1.3ばい' },
-  light_sword:   { id: 'light_sword',   slot: 'weapon', name: 'ひかりのつるぎ', price: 280, rarity: 'super',  shopTier: 3, dmgRate: 1.5, desc: 'ダメージ 1.5ばい' },
+  bronze_sword:  { id: 'bronze_sword',  slot: 'weapon', name: 'どうのつるぎ',   price: 150, rarity: 'normal', shopTier: 1, dmgFlat: 3,  desc: 'ダメージ +3' },
+  iron_sword:    { id: 'iron_sword',    slot: 'weapon', name: 'てつのつるぎ',   price: 270, rarity: 'normal', shopTier: 1, dmgFlat: 6,  desc: 'ダメージ +6' },
+  twin_sword:    { id: 'twin_sword',    slot: 'weapon', name: 'ふたごのつるぎ', price: 300, rarity: 'normal', shopTier: 2, dmgFlat: 4, timeBonus: 3, desc: 'ダメージ +4 ／ せいげんじかん +3びょう' },
+  wind_sword:    { id: 'wind_sword',    slot: 'weapon', name: 'かぜのつるぎ',   price: 360, rarity: 'normal', shopTier: 2, timeBonus: 5, desc: 'せいげんじかん +5びょう' },
+  silver_sword:  { id: 'silver_sword',  slot: 'weapon', name: 'ぎんのつるぎ',   price: 450, rarity: 'rare',   shopTier: 2, dmgFlat: 9,  desc: 'ダメージ +9' },
+  hourglass_sword: { id: 'hourglass_sword', slot: 'weapon', name: 'すなどけいのつるぎ', price: 450, rarity: 'rare', shopTier: 3, timeBonus: 10, desc: 'せいげんじかん +10びょう' },
+  thunder_sword: { id: 'thunder_sword', slot: 'weapon', name: 'いなずまのつるぎ', price: 480, rarity: 'rare', shopTier: 2, extraChance: 0.20, extraRate: 0.5, desc: 'せいかいで 20%で ついかダメージ（こうげきの はんぶん）' },
+  flame_sword:   { id: 'flame_sword',   slot: 'weapon', name: 'ほのおのつるぎ', price: 540, rarity: 'rare',   shopTier: 3, dmgRate: 1.3, desc: 'ダメージ 1.3ばい' },
+  light_sword:   { id: 'light_sword',   slot: 'weapon', name: 'ひかりのつるぎ', price: 840, rarity: 'super',  shopTier: 3, dmgRate: 1.5, desc: 'ダメージ 1.5ばい' },
 
   wood_shield:    { id: 'wood_shield',    slot: 'shield', name: '木のたて',       price: 0,   rarity: 'normal', starter: true, desc: 'こうかなし（はじめの たて）' },
-  leather_shield: { id: 'leather_shield', slot: 'shield', name: 'かわのたて',     price: 45,  rarity: 'normal', shopTier: 1, reduce: 2, desc: 'うけるダメージ −2' },
-  bronze_shield:  { id: 'bronze_shield',  slot: 'shield', name: 'どうのたて',     price: 60,  rarity: 'normal', shopTier: 1, reduce: 3, desc: 'うけるダメージ −3' },
-  iron_shield:    { id: 'iron_shield',    slot: 'shield', name: 'てつのたて',     price: 90,  rarity: 'normal', shopTier: 1, reduce: 5, desc: 'うけるダメージ −5' },
-  gale_shield:    { id: 'gale_shield',    slot: 'shield', name: 'はやてのたて',   price: 140, rarity: 'normal', shopTier: 2, timeBonus: 10, desc: 'せいげんじかん +10びょう' },
-  water_shield:   { id: 'water_shield',   slot: 'shield', name: 'みずのたて',     price: 160, rarity: 'rare',   shopTier: 2, reduce: 3, timeBonus: 5, desc: 'うけるダメージ −3 ／ せいげんじかん +5びょう' },
-  silver_shield:  { id: 'silver_shield',  slot: 'shield', name: 'ぎんのたて',     price: 170, rarity: 'rare',   shopTier: 3, reduce: 6, timeBonus: 4, desc: 'うけるダメージ −6 ／ せいげんじかん +4びょう' },
-  cloud_shield:   { id: 'cloud_shield',   slot: 'shield', name: 'くものたて',     price: 190, rarity: 'rare',   shopTier: 3, timeBonus: 15, desc: 'せいげんじかん +15びょう' },
-  dragon_shield:  { id: 'dragon_shield',  slot: 'shield', name: 'ドラゴンのたて', price: 230, rarity: 'super',  shopTier: 3, reduce: 8, desc: 'うけるダメージ −8' }
+  leather_shield: { id: 'leather_shield', slot: 'shield', name: 'かわのたて',     price: 150, rarity: 'normal', shopTier: 1, reduce: 2, desc: 'うけるダメージ −2' },
+  bronze_shield:  { id: 'bronze_shield',  slot: 'shield', name: 'どうのたて',     price: 180, rarity: 'normal', shopTier: 1, reduce: 3, desc: 'うけるダメージ −3' },
+  iron_shield:    { id: 'iron_shield',    slot: 'shield', name: 'てつのたて',     price: 270, rarity: 'normal', shopTier: 1, reduce: 5, desc: 'うけるダメージ −5' },
+  gale_shield:    { id: 'gale_shield',    slot: 'shield', name: 'はやてのたて',   price: 420, rarity: 'normal', shopTier: 2, timeBonus: 10, desc: 'せいげんじかん +10びょう' },
+  water_shield:   { id: 'water_shield',   slot: 'shield', name: 'みずのたて',     price: 480, rarity: 'rare',   shopTier: 2, reduce: 3, timeBonus: 5, desc: 'うけるダメージ −3 ／ せいげんじかん +5びょう' },
+  silver_shield:  { id: 'silver_shield',  slot: 'shield', name: 'ぎんのたて',     price: 510, rarity: 'rare',   shopTier: 3, reduce: 6, timeBonus: 4, desc: 'うけるダメージ −6 ／ せいげんじかん +4びょう' },
+  cloud_shield:   { id: 'cloud_shield',   slot: 'shield', name: 'くものたて',     price: 570, rarity: 'rare',   shopTier: 3, timeBonus: 15, desc: 'せいげんじかん +15びょう' },
+  dragon_shield:  { id: 'dragon_shield',  slot: 'shield', name: 'ドラゴンのたて', price: 800, rarity: 'super',  shopTier: 3, reduce: 8, desc: 'うけるダメージ −8' }
 };
 const WEAPON_IDS = Object.keys(EQUIP).filter(k => EQUIP[k].slot === 'weapon');
 const SHIELD_IDS = Object.keys(EQUIP).filter(k => EQUIP[k].slot === 'shield');
@@ -1100,12 +1102,12 @@ const MONSTERS = {
   dark_griffin: { id: 'dark_griffin', name: 'ダークグリフォン', book: 8, tier: 'strong', shape: 'griffin', color: '#5a4a7a', color2: '#2a1a4a', dark: true, special: { name: 'やみのかぎづめ', mult: 1.9, drain: true } },
   frost_manticore: { id: 'frost_manticore', name: 'フロストマンティコア', book: 8, tier: 'strong', shape: 'manticore', color: '#7ac8e8', color2: '#3a7aa8', frost: true, special: { name: 'こごえるしっぽ', mult: 1.9, slow: true } },
   ghost_squid: { id: 'ghost_squid', name: 'ゴーストスクイッド', book: 7, tier: 'normal', shape: 'squid', color: '#bfe8ff', color2: '#7aa8d8', ghost: true, special: { name: 'ゴーストタッチ', mult: 1.9, slow: true } },
-  metal_almiraj: { id: 'metal_almiraj', name: 'メタルミラージ', book: 3, tier: 'normal', shape: 'almiraj', color: '#c8d0dc', color2: '#6a7488', metal: true, special: { name: 'メタルタックル', mult: 1.5 } }
+  metal_almiraj: { id: 'metal_almiraj', name: 'はぐれスライム', book: 3, tier: 'normal', shape: 'slime', color: '#c8d0dc', color2: '#6a7488', metal: true, special: { name: 'はぐれタックル', mult: 1.5 } }
 };
 
 /* ---------- 問題の難易度帯（足し算のみ）----------
    digitsA/digitsB: 桁数 / carry: くり上がりのある問題にする確率 / time: 制限時間（秒）
-   STAGES[i].band で参照。メタルミラージは band + metal.bandUp（最後の帯が上限）。 */
+   STAGES[i].band で参照。はぐれスライム（metal_almiraj）は band + metal.bandUp（最後の帯が上限）。 */
 const PROBLEM_BANDS = [
   { digitsA: 1, digitsB: 1, carry: 0,    time: 15 },   // 0: S1  1けた+1けた（くり上がりなし）
   { digitsA: 1, digitsB: 1, carry: 0.6,  time: 16 },   // 1: S2  1けた+1けた（くり上がりあり）
@@ -1310,15 +1312,16 @@ function validateShopSession(s, shopDue) {
     if (!x || typeof x !== 'object' || (x.kind !== 'weapon' && x.kind !== 'shield' && x.kind !== 'ring') || typeof x.id !== 'string') return null;
     const d = defOf(x.kind, x.id);
     if (!d || (x.kind === 'ring' ? d.type !== 'ring' : d.slot !== x.kind)) return null;
-    if (!isInt(x.price) || x.price !== d.price || typeof x.sold !== 'boolean' || seen[x.kind + ':' + x.id]) return null;
+    // 価格は保存値を信用せず現在の定数価格に置き換える（価格改定後も旧セーブの購入履歴・上限を保つ）。保存値は整数であることだけ確認
+    if (!isInt(x.price) || typeof x.sold !== 'boolean' || seen[x.kind + ':' + x.id]) return null;
     seen[x.kind + ':' + x.id] = true;
-    offers.push({ kind: x.kind, id: x.id, price: x.price, rarity: d.rarity || 'normal', sold: x.sold });
+    offers.push({ kind: x.kind, id: x.id, price: d.price, rarity: d.rarity || 'normal', sold: x.sold });
   }
   const soldN = offers.filter(x => x.sold).length;
   if (soldN > 1 || typeof s.boughtMain !== 'boolean') return null;
   if (!isInt(s.herbsBought) || s.herbsBought < 0 || s.herbsBought > BALANCE.trader.herbPerVisit) return null;
   if (!isInt(s.herbPrice) || s.herbPrice < 0 || !isInt(s.tier) || s.tier < 1) return null;
-  return { stage: s.stage, offers, herbPrice: s.herbPrice, boughtMain: s.boughtMain || soldN > 0, herbsBought: s.herbsBought, tier: s.tier };
+  return { stage: s.stage, offers, herbPrice: ITEMS.herb.price, boughtMain: s.boughtMain || soldN > 0, herbsBought: s.herbsBought, tier: s.tier };
 }
 function readSave() {
   const s = getStore(); if (!s) return null;
@@ -1486,21 +1489,26 @@ function calcDamageTaken(enemyAttack, hero, opts) {
    敵の生成
    ===================================================================== */
 function monsterAttackBase(m) { return BALANCE.attackBase + BALANCE.attackPerBook * m.book; }
-function createEnemy(id, orderIdx, isBoss) {
+// rev3：報酬 = round(帯ベース(ステージ番号・0始まり) × 区分倍率)。はぐれスライムは計算後に metal.rewardMult を掛ける
+function rewardFor(tier, stageIdx) {
+  const si = Math.max(0, Math.floor(Number(stageIdx) || 0)), R = BALANCE.rewardBand, k = BALANCE.rewardTierMult[tier];
+  return { xp: Math.round((R.xpBase + R.xpPerStage * si) * k), stones: Math.round((R.stonesBase + R.stonesPerStage * si) * k) };
+}
+function createEnemy(id, orderIdx, isBoss, stageIdx) {
   const m = MONSTERS[id];
   const infl = 1 + BALANCE.floorInflation * orderIdx;
   const metal = !!m.metal;
-  let hp, atk, xp, stones;
+  let hp, atk;
   if (isBoss) {
     hp = m.book * BALANCE.hpPerBook * BALANCE.boss.hp;
     atk = monsterAttackBase(m) * BALANCE.boss.attack;
-    xp = BALANCE.rewardXp.boss; stones = BALANCE.rewardStones.boss;
   } else {
     hp = m.book * BALANCE.hpPerBook * (metal ? 1 : infl);        // メタルはHPを水増ししない
     atk = monsterAttackBase(m) * infl;
-    xp = BALANCE.rewardXp[m.tier] * infl; stones = BALANCE.rewardStones[m.tier];
-    if (metal) { xp *= BALANCE.metal.rewardMult; stones *= BALANCE.metal.rewardMult; }
   }
+  const rw = rewardFor(isBoss ? 'boss' : m.tier, stageIdx);
+  let xp = rw.xp, stones = rw.stones;
+  if (metal && !isBoss) { xp *= BALANCE.metal.rewardMult; stones *= BALANCE.metal.rewardMult; }
   hp = Math.max(1, Math.round(hp));
   return {
     id, name: m.name, shape: m.shape, color: m.color, color2: m.color2, scale: m.scale || 1,
@@ -1516,7 +1524,7 @@ function spawnFloorEnemy(i) {
   const isBoss = i === st.floors - 1;
   let id = isBoss ? st.boss : st.enemies[i];
   if (!isBoss && chance(BALANCE.metal.chance)) id = METAL_ID;
-  return createEnemy(id, i, isBoss);
+  return createEnemy(id, i, isBoss, state.stageIndex);
 }
 
 /* =====================================================================
@@ -1969,7 +1977,7 @@ function openChest(face) {
     }
     case 6:
       ev.kind = 'mimic'; ev.mimic = true;
-      state.mimicFight = true; clearEnemyBuffs(); state.enemy = createEnemy('mimic', state.floorIndex, false);
+      state.mimicFight = true; clearEnemyBuffs(); state.enemy = createEnemy('mimic', state.floorIndex, false, state.stageIndex);
       state.resume = null; beginBattle();
       break;
   }
@@ -2263,6 +2271,9 @@ function monsterBody(e) {
       if (e.id === 'poison_slime') s += `<g fill="#d8b0ff" fill-opacity=".8" stroke="${OL}" stroke-width="2"><circle cx="40" cy="70" r="7"/><circle cx="168" cy="84" r="5"/><circle cx="156" cy="52" r="4"/></g>` + poly('94,150 98,162 102,150', '#fff', 1.5);
       if (e.id === 'red_slime') s += line('M118 70 Q126 54 120 42 Q138 56 134 76', '#ffd24a', 4, .9);
       if (e.crown) s += poly('72,66 78,32 93,50 104,26 115,50 130,32 136,66', GOLD, 3) + circ(104, 52, 4.5, '#ff3a5a', 1.5) + circ(82, 56, 3, '#5fd6ff', 1.5) + circ(126, 56, 3, '#5fd6ff', 1.5);
+      // rev3：はぐれスライム（metal）は金属のつやを足す（体の上の白いハイライト帯＋きらめき）
+      if (e.metal) s += line('M34 150 Q40 128 58 112', '#fff', 7, .85) + line('M118 74 Q134 80 144 98', '#fff', 6, .7) +
+        `<g fill="#fff"><polygon points="156,62 159,70 167,70 161,75 163,83 156,78 149,83 151,75 145,70 153,70" opacity=".9"/><polygon points="44,92 46,97 51,97 47,100 48,105 44,102 40,105 41,100 37,97 42,97" opacity=".8"/></g>`;
       return s;
     }
     case 'mimic':
@@ -2980,7 +2991,7 @@ function initDOM() {
     Sound.play('enter');
     if (state.mimicFight) showBanner('ミミックだ！', 'boss');
     else if (e.isBoss) showBanner('ボス　' + e.name, 'boss');
-    else if (e.metal) showBanner('はぐれメタルだ！', 'boss');
+    else if (e.metal) showBanner('はぐれスライムだ！', 'boss');
     else showBanner('フロア ' + (state.floorIndex + 1) + ' ／ ' + state.floorCount, 'floor');
     await wait(750);
     if (state.enemy === e && state.phase === 'battle') { state.locked = false; resetClock(); }
