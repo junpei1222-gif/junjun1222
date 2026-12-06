@@ -801,6 +801,38 @@ button{font-family:inherit;cursor:pointer}
   .bar.hero-hp{height:clamp(20px,5.6vw,28px)}
   .bar.hero-hp .gnum{font-size:clamp(12px,3.6vw,17px)}
 }
+
+/* =====================================================================
+   rev18：iPad（タブレット帯）のレイアウト補正 ── 既存ルールは変更せず、ここに上書きだけを足す
+   ・スマホ帯（〜560px）と PC の広い表示（1400px 超／pointer:fine）にはマッチしない
+   ===================================================================== */
+/* ---- タブレット縦持ち（iPad 744×1133 など）：HUD を折り返し、キーパッド側の高さを抑えてステージを確保 ---- */
+@media (min-width:561px) and (max-width:1100px) and (max-aspect-ratio:1/1){
+  .hud{flex-wrap:wrap;gap:4px 6px}
+  .hud .hero-hud,.hud .enemy-hud{flex:1 1 100%;order:2}
+  .hud .enemy-hud{order:3}
+  .center-hud{order:1;flex:1 1 100%;flex-wrap:wrap;justify-content:space-between;gap:4px;align-self:stretch}
+  .stat-tile{flex-wrap:wrap}
+  .side{flex:0 0 37%}
+  .key{font-size:clamp(24px,5.6vmin,46px)}
+  .qrow{font-size:clamp(30px,7.4vmin,60px)}
+  .spell{min-height:clamp(40px,6.4vmin,48px)}
+}
+/* ---- タブレット横持ち（iPad 1133×744〜Pro 12.9" 1366×1024、高さ〜1100px）：HUD を2段組み（1段目＝中央パーツ全幅／2段目＝勇者・敵）にし、loadout を締めて敵と重ならないようにする ---- */
+@media (min-aspect-ratio:1/1) and (min-width:900px) and (max-width:1400px) and (min-height:481px) and (max-height:1100px) and (pointer:coarse){
+  #game-root{gap:8px;padding-top:8px;padding-left:max(8px,env(safe-area-inset-left));padding-right:max(8px,env(safe-area-inset-right));padding-bottom:max(8px,env(safe-area-inset-bottom))}
+  .main{gap:6px}
+  .side{gap:6px}
+  .qrow{font-size:clamp(28px,7.6vh,56px)}
+  .spell{min-height:42px}
+  .hud{flex-wrap:wrap;gap:6px 10px}
+  .center-hud{order:1;flex:1 1 100%;flex-wrap:wrap;justify-content:space-between;gap:6px;align-self:stretch}
+  .hud .hero-hud{order:2}
+  .hud .enemy-hud{order:3}
+  .loadout{width:min(44%,340px)}
+  .stat-tile{flex-wrap:wrap}
+  .stat-tile b{font-size:clamp(17px,3.6vmin,28px)}
+}
 </style>
 </head>
 <body>
