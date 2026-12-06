@@ -238,6 +238,7 @@ button{font-family:inherit;cursor:pointer}
 .msg{position:absolute;left:50%;top:7%;transform:translateX(-50%);z-index:20;pointer-events:none;opacity:0;white-space:pre;text-align:center;line-height:1.25;
   font-weight:900;font-size:clamp(16px,4.6vmin,36px);padding:.1em .9em;color:#fff;font-style:italic;
   clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);text-shadow:0 2px 0 rgba(0,0,0,.35)}
+.msg.wrap{white-space:normal;width:max-content;max-width:88%;box-sizing:border-box}   /* rev15 レビュー対応：長い一言（中断の警告）だけ折り返す。他のメッセージは white-space:pre のまま */
 .msg.ok{background:linear-gradient(#ffb347,#ff5a1a)}
 .msg.ng{background:linear-gradient(#7a86ff,#3a3fc0)}
 .msg.magic{background:linear-gradient(#a78bff,#5a2fd6)}
@@ -268,6 +269,7 @@ button{font-family:inherit;cursor:pointer}
 .lvup .t3{font-weight:800;font-size:clamp(10px,2.4vmin,17px);color:#cfe0ff;text-shadow:0 2px 0 #000,0 0 6px #000;margin-top:2px}
 .lvup .t4{display:inline-block;margin-top:5px;font-weight:900;font-size:clamp(13px,3.4vmin,26px);color:#ffe27a;
   background:rgba(10,12,30,.82);border-left:5px solid #ff6a1a;padding:1px 14px;border-radius:3px}
+.lvup .t5{display:table;margin:4px auto 0;border-left-color:#5fd0ff}   /* rev14：「（仲間名）が げんきに なった！」はHP回復の行の下に別行で出す */
 /* ---------- ダンジョン用の追加スタイル（技名バナー・宝箱・魔石・エフェクト） ---------- */
 .banner{position:absolute;left:50%;top:26%;z-index:20;pointer-events:none;opacity:0;white-space:nowrap;transform:translate(-50%,0);
   font-weight:900;font-style:italic;font-size:clamp(20px,6vmin,46px);padding:.12em 1.1em;color:#fff;letter-spacing:.04em;
@@ -291,6 +293,11 @@ button{font-family:inherit;cursor:pointer}
   box-shadow:0 6px 0 #7a3a00,0 0 0 2px rgba(255,255,255,.3) inset,0 10px 14px rgba(0,0,0,.4);text-shadow:0 2px 0 rgba(90,30,0,.5);animation:btnBob 1.2s ease-in-out infinite}
 .chest-btn.show{display:block}
 .chest-btn:active{transform:translateY(5px);box-shadow:0 1px 0 #7a3a00;animation:none}
+/* rev15：宝箱を開けずに次へ進む。「あける」の左隣に並べる（控えめな青系。ステージを中断する quit-btn とは別物：宝箱フェーズでは quit-btn は隠す） */
+.chest-skip-btn{position:absolute;right:calc(10% + clamp(124px,30vmin,214px));bottom:3%;z-index:13;display:none;border:none;border-radius:8px;padding:.45em 1.1em;font-weight:900;
+  font-size:clamp(12px,3vmin,20px);color:#fff;background:linear-gradient(#6a74c8,#3a4290);box-shadow:0 5px 0 #141a48,0 0 0 1.5px rgba(255,255,255,.16) inset,0 8px 12px rgba(0,0,0,.4)}
+.chest-skip-btn.show{display:block}
+.chest-skip-btn:active{transform:translateY(4px);box-shadow:0 1px 0 #141a48}
 .dmg.stone{top:58%;font-size:clamp(16px,4.4vmin,34px);-webkit-text-stroke:4px #1a6a8a;color:#c8f6ff;animation-delay:.3s}
 .slash.dark svg{filter:drop-shadow(0 0 6px #8a6aff) drop-shadow(0 0 12px #fff)}
 .slash.dark path{stroke:#e2d8ff}
@@ -478,6 +485,8 @@ button{font-family:inherit;cursor:pointer}
 .enemy-pos.chestmode .enemy-idle{animation:chestBob 1.1s ease-in-out infinite;filter:drop-shadow(0 0 10px #ffd45a)}
 @keyframes chestBob{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-4%) scale(1.04)}}
 .enemy-pos.defeated .enemy-idle{animation:none}
+/* rev11-2：撃破した敵は次の showEnemy / showChestInSlot（className を作り直す）まで隠し続ける。playAnim が 800ms 後に .defeat を外しても opacity が 1 に戻らない */
+.enemy-pos.defeated .enemy-body{opacity:0}
 .stage.chest-on .buffs{display:none}
 .stage.bossfloor{border-color:#7a2230}
 
@@ -504,6 +513,7 @@ button{font-family:inherit;cursor:pointer}
 .pad .key.back:active,.pad .key.back.pressed{box-shadow:0 1px 0 #36081a}
 #game-root.chest-phase .pad{display:none}
 #game-root.chest-phase .qpanel{opacity:.35;pointer-events:none}
+#game-root.chest-phase #quit-btn{display:none}   /* rev15：宝箱フェーズでは「ステージを やめる」を隠す（「あけずに すすむ」と取り違えない） */
 .dice-label{white-space:nowrap}
 
 /* ステージ選択 */
@@ -800,7 +810,7 @@ button{font-family:inherit;cursor:pointer}
         <div class="statrow" id="statrow">
           <div class="stat-tile st-stone" id="tile-stones"><i>ませき</i><b id="st-stones">0</b></div>
           <div class="stat-tile st-atk" id="tile-atk"><i>こうげき</i><b id="st-atk">0</b></div>
-          <div class="stat-tile st-def" id="tile-def"><i>ぼうぎょ</i><b id="st-def">0%</b></div>
+          <div class="stat-tile st-def" id="tile-def"><i>ぼうぎょ</i><b id="st-def">0</b></div>
         </div>
         <div class="bar sbar xp"><div class="fill" id="xp-fill"></div><span class="gnum" id="xp-num"></span></div>
       </div>
@@ -812,7 +822,7 @@ button{font-family:inherit;cursor:pointer}
           <svg class="on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>
           <svg class="off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M17 9l5 6M22 9l-5 6"/></svg>
         </button>
-        <button class="quit-btn" id="quit-btn" type="button" tabindex="-1">やめる</button>
+        <button class="quit-btn" id="quit-btn" type="button" tabindex="-1">ステージを やめる</button>
       </div>
       <div class="hp enemy-hud">
         <div class="unit-label" id="enemy-name">&nbsp;</div>
@@ -848,6 +858,7 @@ button{font-family:inherit;cursor:pointer}
       <div class="lvup" id="lvup"></div>
       <div class="banner" id="banner"></div>
       <button class="chest-btn" id="chest-btn" type="button" tabindex="-1">あける</button>
+      <button class="chest-skip-btn" id="chest-skip-btn" type="button">あけずに すすむ</button>
       <div class="dice-wrap" id="dice-wrap"><div class="dice" id="dice"></div><div class="dice-label" id="dice-label"></div></div>
     </section>
 
@@ -906,9 +917,9 @@ button{font-family:inherit;cursor:pointer}
   <div class="overlay" id="ov-companion">
     <div class="card wide"><div class="card-in">
       <h2 class="sec-title" id="comp-title">なかまを えらべ！</h2>
-      <p class="sec-sub" id="comp-sub">なかまは かならず 1にん。ひよう なし！ いつも ちからを かしてくれるよ。スペシャルは 1ステージに 1かいだけ</p>
+      <p class="sec-sub" id="comp-sub">なかまは かならず 1にん。ひよう なし！ いつも ちからを かしてくれるよ。スペシャルは 1ステージに 1かい。レベルアップすると もう1かい つかえるよ</p>
       <div class="pick-grid" id="comp-grid"></div>
-      <div class="sub-row"><button class="ghost-btn" id="btn-comp-back" type="button">もどる</button></div>
+      <div class="sub-row"><button class="ghost-btn" id="btn-comp-back" type="button">タイトルへ もどる</button></div>
     </div></div>
   </div>
   <!-- さいしょから の確認 -->
@@ -916,7 +927,7 @@ button{font-family:inherit;cursor:pointer}
     <div class="card"><div class="card-in">
       <h2 class="sec-title">さいしょから はじめる？</h2>
       <p class="sub">いままでの レベルや もちものが きえて、さいしょから やりなおしになるよ。</p>
-      <div class="sub-row"><button class="big-btn" id="btn-confirm-yes" type="button" style="font-size:clamp(14px,3.4vmin,26px)">さいしょから する</button><button class="ghost-btn" id="btn-confirm-no" type="button">やめる</button></div>
+      <div class="sub-row"><button class="big-btn" id="btn-confirm-yes" type="button" style="font-size:clamp(14px,3.4vmin,26px)">さいしょから する</button><button class="ghost-btn" id="btn-confirm-no" type="button">やめておく</button></div>
     </div></div>
   </div>
   <!-- 装備選択（宝箱で見つけたとき） -->
@@ -934,7 +945,7 @@ button{font-family:inherit;cursor:pointer}
       <p class="shop-note" id="shop-note">ステージクリア ごほうびに おみせを ひらいたよ！ とくべつな しなものは どれか 1つだけ（えらぶと くらべる がめんが でるよ）。やくそうは 1かいに 3こまで！</p>
       <div class="shop-grid" id="shop-grid"></div>
       <div class="shop-herb" id="shop-herb"></div>
-      <div class="sub-row"><button class="big-btn" id="btn-shop-leave" type="button" style="font-size:clamp(14px,3.4vmin,26px);margin-top:4px">ステージせんたくへ</button></div>
+      <div class="sub-row"><button class="big-btn" id="btn-shop-leave" type="button" style="font-size:clamp(14px,3.4vmin,26px);margin-top:4px">店を出る</button></div>
     </div></div>
   </div>
   <!-- 購入前の比較（今の装備 ↔ 買う装備） -->
@@ -943,7 +954,7 @@ button{font-family:inherit;cursor:pointer}
       <h2 class="sec-title" id="cmp-title">くらべてみよう</h2>
       <div class="cmp-grid" id="cmp-grid"></div>
       <div class="cmp-rows" id="cmp-rows"></div>
-      <div class="sub-row"><button class="big-btn" id="btn-cmp-buy" type="button" style="font-size:clamp(14px,3.4vmin,26px)">かう</button><button class="ghost-btn" id="btn-cmp-cancel" type="button">やめる</button></div>
+      <div class="sub-row"><button class="big-btn" id="btn-cmp-buy" type="button" style="font-size:clamp(14px,3.4vmin,26px)">かう</button><button class="ghost-btn" id="btn-cmp-cancel" type="button">かわない</button></div>
     </div></div>
   </div>
   <!-- 一時停止 -->
@@ -969,7 +980,7 @@ button{font-family:inherit;cursor:pointer}
   <div class="overlay" id="ov-over">
     <div class="card"><div class="card-in">
       <h2 class="result-title bad">ゲームオーバー</h2>
-      <p class="sub" id="over-sub">やられてしまった…！ ませきは はんぶんに なるけど、けいけんちと もちものは そのまま！ もういちど ちょうせんしよう！</p>
+      <p class="sub" id="over-sub">やられてしまった…！ でも けいけんちと もちものは そのまま！ HPは かいふくしたよ。 もういちど ちょうせんしよう！</p>
       <div class="stats" id="over-stats"></div>
       <div class="sub-row"><button class="big-btn" id="btn-over-select" type="button">ステージせんたくへ</button></div>
     </div></div>
@@ -998,11 +1009,16 @@ const BALANCE = {
   defaultCompanion: 'knight',             // テスト・初期状態用の仮の仲間（実際のゲームでは必ず自分で選ぶ）
   inputMax: 4,                            // 答えの最大桁数（最大 99×99=9801・999×9=8991 も4桁。足し算は最大 999+999=1998）
   hero: {
-    maxHp: 100, attack: 10, defense: 2,   // 勇者の基礎ステータス（Lv1）。rev7：defense はセーブ・内部互換のためステータスとして残すが、ダメージ計算には使わない（軽減は盾の cut とナイト同行の倍率だけ。calcDamageTaken / cutRate）
-    growth: { maxHp: 6, attack: 0, defense: 0 },   // レベルが1上がるごとの上昇（最大HP・攻撃は切り捨て／防御は小数のまま保持し、表示だけ四捨五入）。rev4：成長は最大HPのみ（+6/レベル）。攻撃の基礎値（10）はレベルで変わらず、攻撃ステータスは基礎値＋武器・仲間倍率で決まる（速さ倍率はダメージ計算時 calcHeroDamage で掛かる）／防御も成長しない。rev3：防御は成長しない（装備・仲間で補う）
+    maxHp: 100, attack: 10, defense: 2,   // 勇者の基礎ステータス（Lv1）。rev10：防御はダメージ計算に復活（盾のカット後に固定値で引く。calcDamageTaken）
+    // rev10（成長仕様は rev10 最終形で確定）：レベル成長は全レベル共通の線形。レベルアップ回数 n = レベル−1 として
+    //   最大HP = 基礎 + maxHp × n（毎レベル +5）／ 攻撃 = 基礎 + attack × n（毎レベル +1）／ 防御 = 基礎 + defense × n（毎レベル +1）
+    //   切り替え・交互なし（Lv99 まで同じ）。例：Lv20 = HP195・攻撃29・防御21 ／ Lv45 = 320・54・46 ／ Lv99 = 590・108・100。heroStatsAt 参照（rev4〜rev9 はHPのみ成長だった）
+    growth: { maxHp: 5, attack: 1, defense: 1 },
     levelCap: 99
   },
-  xp: { base: 40, step: 18 },             // Lv n → n+1 に必要な経験値 = base + step×(n−1)（rev2調整：継続設計に合わせ成長を緩やかに）
+  // rev12：必要経験値を二次式に（後半ほど上がりづらい）。Lv n → n+1 = round(base + step×k + quad×k²)（k = n−1）。Lv1→2 = 14 ／ Lv20→21 = 43 ／ Lv50→51 = 154 ／ Lv89→90 = 420
+  //   旧（rev2〜rev11）は線形 40 + 18×k。legacy は旧セーブの読み込み検証用（旧カーブで保存された「次レベルまでの進捗 xp」を不正扱いにしない。上限の目安にだけ使う）
+  xp: { base: 14, step: 0.65, quad: 0.045, legacy: { base: 40, step: 18 } },
   levelUpHealRate: 0.10,                  // レベルアップ時：最大HP増加分 + 最大HPのこの割合を回復（rev2調整：回復しすぎ防止）
   speed: { min: 0.7, max: 1.5 },          // 速さ倍率：残り時間の割合 0→min、1→max（直線）
   hpPerBook: 6,                           // ゲーム内HP = 本の体力 × これ
@@ -1010,7 +1026,7 @@ const BALANCE = {
   //   狙い：標準到達レベルの勇者（仲間ハンター＝HP倍率なし・木のたて＝カット0%）が通常敵の通常攻撃で倒れるまで 2〜4回（ステージ内の中央値3回）、ボスは2回。
   //   ステージが進むほど（attackPerStage 項と本の体力の上昇で）単調に強くなる。スペシャル倍率（1.5〜2.2）は従来どおり攻撃力に掛かる。
   attackBase: 10, attackPerBook: 7, attackPerStage: 1.2,
-  cutMax: 0.5,                            // rev7：盾のカット率（ナイト同行の×1.2 を含む）の上限
+  cutMax: 0.5,                            // rev7：盾のカット率の上限（rev10：ナイトの倍率は防御力側に移ったので盾単体の値の上限）
   floorInflation: 0.12,                   // 登場順インデックスごとの HP の上乗せ係数（rev3：報酬には掛けない。rev7：攻撃には掛けない）
   // rev7：ボスの攻撃 = そのステージの通常敵の代表攻撃（登場する通常敵の本の体力の中央値で、上の式に当てはめた値）× boss.attack（→標準勇者で約2回）。ボスのHPは従来どおり 本の体力×hpPerBook×boss.hp
   boss: { hp: 3.5, attack: 1.5 },
@@ -1028,7 +1044,7 @@ const BALANCE = {
   rewardTierMult: { weak: 0.5, normal: 1, strong: 1.6, boss: 3 },
   metal: {                                // はぐれスライム枠（内部id: metal_almiraj）。rev6：問題は常にインド式プール・制限時間は半分・不正解／時間切れで逃げる（ダメージなし・報酬なし）
     chance: 0.03,                         // 通常フロアごとの出現確率（通常敵と差し替え）
-    damageTakenMult: 0.25,                // 受けるダメージの倍率（大幅軽減）
+    hp: 3,                                // rev10：HPは3固定（ステージ・登場順のインフレなし）。受けるダメージは攻撃の種類を問わず 1ヒット＝1（applyEnemyReduction・ビッグバン）。旧 damageTakenMult（0.25）は廃止
     rewardMult: 5,                        // 経験値・魔石の倍率
     timeMult: 0.5                         // rev6：制限時間の基準（そのステージの通常問題の制限時間）に掛ける倍率。短い（半分）
   },
@@ -1046,7 +1062,9 @@ const BALANCE = {
   // レア度の重み付け抽選（宝箱の武器／盾・ミミック報酬・トレジャーハンターの品揃え）
   rarity: {
     order: ['normal', 'rare', 'super'],
-    weights: { normal: 70, rare: 25, super: 5 },      // ふつう70% ／ レア25% ／ 超レア5%
+    // rev12：レアの希釈。宝箱（武器／盾・指輪・ミミック報酬）と店で比率を分ける（旧：どちらも 70/25/5）。RARITY_CHEST / RARITY_SHOP 相当
+    chest: { common: 73, rare: 22, super: 5 },        // 宝箱：ふつう73% ／ レア22% ／ 超レア5%（キー common = レア度 'normal'）
+    shop:  { common: 77, rare: 19, super: 4 },        // 店：ふつう77% ／ レア19% ／ 超レア4%
     names: { normal: 'ふつう', rare: 'レア', super: '超レア' }
   },
   // トレジャーハンター：ステージクリア（ボス撃破）後にだけ登場。品揃えはステージ番号（1〜12）で段階分け
@@ -1062,6 +1080,7 @@ const BALANCE = {
   },
   herbMax: 5,                             // 薬草の所持上限（上限なら買えない・宝箱でも増えない）
   herbHealRate: 0.30,                     // 薬草：最大HPのこの割合を回復（ITEMS.herb.healRate が優先）
+  ringMaxUses: 3,                         // rev13：すべての指輪は この回数つかうと こわれる（入手のたびに この回数にもどる）
   reviveHealRate: 0.50,                   // 復活の指輪：最大HPのこの割合で復活（ITEMS.revive_ring.healRate が優先）
   pause: { perStage: 3 },                 // 一時停止は1ステージ3回まで
   save: { key: 'sq1_save_v2', version: 2 },   // localStorage のキー（他と衝突しない名前）
@@ -1072,12 +1091,12 @@ const BALANCE = {
 // rarity / shopTier：店の品揃え・宝箱ダイス目5／ミミック報酬の抽選用（武器・盾と同じレア度の重み付け）
 const ITEMS = {
   herb:        { id: 'herb', type: 'consumable', name: 'やくそう', price: 90, healRate: 0.30, desc: 'HPを さいだいHPの 30%かいふく' },
-  power_ring:  { id: 'power_ring',  type: 'ring', name: 'ちからの指輪',     price: 210, rarity: 'normal', shopTier: 1, kind: 'power',  mult: 3, questions: 1, color: '#ff7a3a', desc: 'つぎの1もん、せいかいで ダメージ3ばい' },
-  heal_ring:   { id: 'heal_ring',   type: 'ring', name: 'かいふくの指輪',   price: 270, rarity: 'normal', shopTier: 2, kind: 'heal',   color: '#4fe08a', desc: 'HPが ぜんかいふく' },
-  time_ring:   { id: 'time_ring',   type: 'ring', name: '時間の指輪',       price: 270, rarity: 'normal', shopTier: 1, kind: 'time',   sec: 60, questions: 3, color: '#4fd6ff', desc: 'せいげんじかん+60びょう（3もん）' },
-  guard_ring:  { id: 'guard_ring',  type: 'ring', name: 'まもりの指輪',     price: 330, rarity: 'rare',   shopTier: 2, kind: 'guard',  questions: 3, color: '#ffd24a', desc: '3もんのあいだ ダメージむこう（ぼうぎょむしには きかない）' },
-  revive_ring: { id: 'revive_ring', type: 'ring', name: '復活の指輪',       price: 450, rarity: 'rare',   shopTier: 3, kind: 'revive', healRate: 0.50, color: '#ff6aa8', passive: true, desc: 'もっているだけで HP0のとき じどうでふっかつ（こわれる）' },
-  genki_ring:  { id: 'genki_ring',  type: 'ring', name: 'げんきの指輪',     price: 270, rarity: 'normal', shopTier: 2, kind: 'ally',   color: '#b88aff', desc: 'つかれた なかまが げんきに！ スペシャルが もう1かい つかえる' }
+  power_ring:  { id: 'power_ring',  type: 'ring', name: 'ちからの指輪',     price: 210, rarity: 'normal', shopTier: 1, kind: 'power',  mult: 3, questions: 1, color: '#ff7a3a', desc: 'つぎの1もん、せいかいで ダメージ3ばい（3かい つかうと こわれる）' },
+  heal_ring:   { id: 'heal_ring',   type: 'ring', name: 'かいふくの指輪',   price: 270, rarity: 'normal', shopTier: 2, kind: 'heal',   color: '#4fe08a', desc: 'HPが ぜんかいふく（3かい つかうと こわれる）' },
+  time_ring:   { id: 'time_ring',   type: 'ring', name: '時間の指輪',       price: 270, rarity: 'normal', shopTier: 1, kind: 'time',   sec: 60, questions: 3, color: '#4fd6ff', desc: 'せいげんじかん+60びょう（3もん）（3かい つかうと こわれる）' },
+  guard_ring:  { id: 'guard_ring',  type: 'ring', name: 'まもりの指輪',     price: 330, rarity: 'rare',   shopTier: 2, kind: 'guard',  questions: 3, color: '#ffd24a', desc: '3もんのあいだ ダメージむこう（ぼうぎょむしには きかない）（3かい つかうと こわれる）' },
+  revive_ring: { id: 'revive_ring', type: 'ring', name: '復活の指輪',       price: 450, rarity: 'rare',   shopTier: 3, kind: 'revive', healRate: 0.50, color: '#ff6aa8', passive: true, desc: 'もっているだけで HP0のとき じどうでふっかつ（3かい つかうと こわれる）' },
+  genki_ring:  { id: 'genki_ring',  type: 'ring', name: 'げんきの指輪',     price: 270, rarity: 'normal', shopTier: 2, kind: 'ally',   color: '#b88aff', desc: 'つかれた なかまが げんきに！ スペシャルが もう1かい つかえる（3かい つかうと こわれる）' }
 };
 const RING_IDS = ['power_ring', 'heal_ring', 'time_ring', 'guard_ring', 'revive_ring', 'genki_ring'];
 
@@ -1094,6 +1113,11 @@ const EQUIP = {
   hourglass_sword: { id: 'hourglass_sword', slot: 'weapon', name: 'すなどけいのつるぎ', price: 450, rarity: 'rare', shopTier: 3, timeBonus: 10, desc: 'せいげんじかん +10びょう' },
   thunder_sword: { id: 'thunder_sword', slot: 'weapon', name: 'いなずまのつるぎ', price: 480, rarity: 'rare', shopTier: 2, extraChance: 0.20, extraRate: 0.5, desc: 'せいかいで 20%で ついかダメージ（こうげきの はんぶん）' },
   flame_sword:   { id: 'flame_sword',   slot: 'weapon', name: 'ほのおのつるぎ', price: 540, rarity: 'rare',   shopTier: 3, dmgRate: 1.3, desc: 'ダメージ 1.3ばい' },
+  // rev12：武器 +4（既存の数値・価格は変更なし）
+  bamboo_sword:  { id: 'bamboo_sword',  slot: 'weapon', name: 'たけのつるぎ',   price: 210, rarity: 'normal', shopTier: 1, dmgFlat: 5,  desc: 'ダメージ +5' },
+  star_sword:    { id: 'star_sword',    slot: 'weapon', name: 'ほしのつるぎ',   price: 390, rarity: 'normal', shopTier: 2, dmgFlat: 7, timeBonus: 2, desc: 'ダメージ +7 ／ せいげんじかん +2びょう' },
+  ice_sword:     { id: 'ice_sword',     slot: 'weapon', name: 'こおりのつるぎ', price: 500, rarity: 'rare',   shopTier: 3, dmgFlat: 11, desc: 'ダメージ +11' },
+  moon_sword:    { id: 'moon_sword',    slot: 'weapon', name: 'つきのつるぎ',   price: 600, rarity: 'rare',   shopTier: 3, dmgRate: 1.2, timeBonus: 5, desc: 'ダメージ 1.2ばい ／ せいげんじかん +5びょう' },
   light_sword:   { id: 'light_sword',   slot: 'weapon', name: 'ひかりのつるぎ', price: 840, rarity: 'super',  shopTier: 3, dmgRate: 1.5, desc: 'ダメージ 1.5ばい' },
 
   wood_shield:    { id: 'wood_shield',    slot: 'shield', name: '木のたて',       price: 0,   rarity: 'normal', starter: true, desc: 'ダメージ 0%カット（はじめの たて）' },
@@ -1104,6 +1128,11 @@ const EQUIP = {
   water_shield:   { id: 'water_shield',   slot: 'shield', name: 'みずのたて',     price: 480, rarity: 'rare',   shopTier: 2, cut: 0.25, timeBonus: 5, desc: 'ダメージ 25%カット ／ せいげんじかん +5びょう' },
   silver_shield:  { id: 'silver_shield',  slot: 'shield', name: 'ぎんのたて',     price: 510, rarity: 'rare',   shopTier: 3, cut: 0.30, timeBonus: 4, desc: 'ダメージ 30%カット ／ せいげんじかん +4びょう' },
   cloud_shield:   { id: 'cloud_shield',   slot: 'shield', name: 'くものたて',     price: 570, rarity: 'rare',   shopTier: 3, cut: 0.20, timeBonus: 15, desc: 'ダメージ 20%カット ／ せいげんじかん +15びょう' },
+  // rev12：盾 +4（既存の数値・価格は変更なし）
+  bamboo_shield:  { id: 'bamboo_shield',  slot: 'shield', name: 'たけのたて',     price: 210, rarity: 'normal', shopTier: 1, cut: 0.18, desc: 'ダメージ 18%カット' },
+  steel_shield:   { id: 'steel_shield',   slot: 'shield', name: 'はがねのたて',   price: 330, rarity: 'normal', shopTier: 2, cut: 0.22, desc: 'ダメージ 22%カット' },
+  star_shield:    { id: 'star_shield',    slot: 'shield', name: 'ほしのたて',     price: 450, rarity: 'normal', shopTier: 2, cut: 0.20, timeBonus: 8, desc: 'ダメージ 20%カット ／ せいげんじかん +8びょう' },
+  ice_shield:     { id: 'ice_shield',     slot: 'shield', name: 'こおりのたて',   price: 540, rarity: 'rare',   shopTier: 3, cut: 0.28, timeBonus: 6, desc: 'ダメージ 28%カット ／ せいげんじかん +6びょう' },
   dragon_shield:  { id: 'dragon_shield',  slot: 'shield', name: 'ドラゴンのたて', price: 800, rarity: 'super',  shopTier: 3, cut: 0.40, desc: 'ダメージ 40%カット' }
 };
 const WEAPON_IDS = Object.keys(EQUIP).filter(k => EQUIP[k].slot === 'weapon');
@@ -1111,15 +1140,15 @@ const SHIELD_IDS = Object.keys(EQUIP).filter(k => EQUIP[k].slot === 'shield');
 const START_WEAPON = 'wood_stick', START_SHIELD = 'wood_shield';
 
 /* ---------- COMPANIONS：仲間（必須・無料）の常時倍率とスペシャル ----------
-   passive.kind：defense＝防御（rev7：盾のカット率×mult。上限は BALANCE.cutMax）/ time＝制限時間 / attack＝攻撃力 / maxHp＝最大HP / stones＝魔石獲得 / chest＝宝箱の出現率
+   passive.kind：defense＝防御力（rev10：防御力×mult。rev7〜rev9 は盾のカット率×mult だった）/ time＝制限時間 / attack＝攻撃力 / maxHp＝最大HP / stones＝魔石獲得 / chest＝宝箱の出現率
    スペシャルは 1ステージ1回・コストなし（使うと仲間が「疲れる」。げんきの指輪かステージ開始で回復）
      guard：ステージの間ずっと、受けるダメージを count 回まで無効（防御無視には効かない）
      time ：今の敵との戦闘中、制限時間 timeMult 倍
      mult ：今の敵との戦闘中、ダメージ mult 倍 ＋ 与えたダメージの drain 割を吸収してHP回復
      bard ：今の敵との戦闘中、制限時間 timeMult 倍 ＆ ダメージ mult 倍
-     heal ：HP完全回復 ／ nuke：今の敵に min(現在HP, max(floor(現在HP×rate), flat)) のダメージ（rev5：HPの小さい敵は flat で倒しきり、大きい敵には rate 割が効く。メタルの軽減は受けない） */
+     heal ：HP完全回復 ／ nuke：今の敵に min(現在HP, max(floor(現在HP×rate), flat)) のダメージ（rev5：HPの小さい敵は flat で倒しきり、大きい敵には rate 割が効く。rev10：はぐれスライムには割合・flat を無視して 1） */
 const COMPANIONS = {
-  knight: { id: 'knight', name: 'ナイト',     color: '#8aa0c8', color2: '#4a5f90', passive: { kind: 'defense', mult: 1.2, label: 'ぼうぎょ（たてのカット）×1.2' },   // rev7：たてのカット率が ×1.2（上限50%）。cutRate 参照
+  knight: { id: 'knight', name: 'ナイト',     color: '#8aa0c8', color2: '#4a5f90', passive: { kind: 'defense', mult: 1.2, label: 'ぼうぎょ ×1.2' },   // rev10：ぼうぎょ（防御力）が ×1.2（effectiveStats で切り上げ）。rev7〜rev9 は たてのカット率 ×1.2 だった
             sp: { name: 'ガード', kind: 'guard', count: 3, short: 'ステージちゅう 3かい ダメージむこう',
                   desc: 'ステージの あいだ ずっと、うけるダメージを 3かいまで むこうにする（ぼうぎょむしには きかない）' } },
   ninja:  { id: 'ninja',  name: 'ニンジャ',   color: '#3a3f6a', color2: '#d11f3b', passive: { kind: 'time', mult: 1.2, label: 'せいげんじかん ×1.2' },
@@ -1130,7 +1159,7 @@ const COMPANIONS = {
                   desc: 'いまの てきと たたかう あいだ、ダメージ 1.5ばい。あたえた ダメージの 30%を HPにして かいふく' } },
   mage:   { id: 'mage',   name: 'メイジ',     color: '#7a4ad0', color2: '#4a2a90', passive: { kind: 'stones', mult: 1.5, label: 'ませき ×1.5' },
             sp: { name: 'ビッグバン', kind: 'nuke', rate: 0.8, flat: 100, short: 'てきのHPの80%か 100の おおきいほう',
-                  desc: 'いまの てきに、いまの HPの 80%か 100の うち、おおきいほうの ダメージ（HPが 100いかの てきは たおしきる）' } },
+                  desc: 'いまの てきに、いまの HPの 80%か 100の うち、おおきいほうの ダメージ（HPが 100いかの てきは たおしきる。はぐれスライムには 1しか はいらない）' } },
   priest: { id: 'priest', name: 'プリースト', color: '#f4f0ff', color2: '#c8a8ff', passive: { kind: 'maxHp', mult: 1.2, label: 'さいだいHP ×1.2' },
             sp: { name: 'いやしのいのり', kind: 'heal', short: 'HPが ぜんかいふく',
                   desc: 'HPが ぜんかいふく（すぐに）' } },
@@ -1307,34 +1336,54 @@ function passiveMult(companionId, kind) {
 }
 function heroStatsAt(level) {   // 仲間の倍率を含まない基礎値
   const h = BALANCE.hero, g = h.growth, n = Math.max(0, level - 1);
-  return { maxHp: Math.floor(h.maxHp + g.maxHp * n), attack: Math.floor(h.attack + g.attack * n), defense: h.defense + g.defense * n };   // rev7：防御は内部互換のために保持するだけ（戦闘計算には使わない）
+  // rev10 最終形：全レベル共通で、レベルアップごとに HP +5・攻撃 +1・防御 +1（線形。すべて整数）
+  return { maxHp: h.maxHp + g.maxHp * n, attack: h.attack + g.attack * n, defense: h.defense + g.defense * n };
 }
-// 仲間の常時倍率を適用した実効ステータス（HP・攻撃・防御）。画面にもHP・攻撃はこの数値を出す。rev7：defense は内部互換のために残すだけでダメージには効かない（画面の「ぼうぎょ」は cutRate の%）
+// 仲間の常時倍率を適用した実効ステータス（HP・攻撃・防御）。画面にもHP・攻撃・防御はこの数値を出す。rev10：defense はダメージ計算（calcDamageTaken）で盾のカット後に引かれる。ナイト同行の×1.2 はここで防御に1回だけ掛かる
 function effectiveStats(level, companionId) {
   const b = heroStatsAt(level);
   return { maxHp: applyMult(b.maxHp, passiveMult(companionId, 'maxHp')), attack: applyMult(b.attack, passiveMult(companionId, 'attack')),
            defense: applyMult(b.defense, passiveMult(companionId, 'defense')) };
 }
 function displayDefense(v) { return Math.round(Number(v) || 0); }   // 防御の表示用（整数）
-function xpNeeded(level) { return BALANCE.xp.base + BALANCE.xp.step * Math.max(0, (level | 0) - 1); }
+// rev10：敵HPの表示文字列。通常の敵は「残り / 最大」の数字、はぐれスライム（ボス以外の metal）は残りHPを ♥（残り）と ♡（減った分）で見せる（例：3つのうち2つ残り → ♥♥♡）
+function enemyHpText(enemy, hp) {
+  const max = enemy.maxHp, cur = Math.max(0, Math.min(max, hp));
+  if (enemy.metal && !enemy.isBoss) return '♥'.repeat(cur) + '♡'.repeat(max - cur);
+  return Math.max(0, hp) + ' / ' + max;
+}
+function xpNeeded(level) { const X = BALANCE.xp, k = Math.max(0, (level | 0) - 1); return Math.round(X.base + X.step * k + X.quad * k * k); }   // rev12：二次式（旧：線形 40 + 18k）
 // 自前プロパティかどうか（"constructor" など継承プロパティを有効なIDとして通さない）
 const own = (obj, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(obj, k);
 function equipOf(id) { return own(EQUIP, id) ? EQUIP[id] : null; }
 function defOf(kind, id) { return kind === 'ring' ? (own(ITEMS, id) ? ITEMS[id] : undefined) : (own(EQUIP, id) ? EQUIP[id] : undefined); }
-// 画面表示用：こうげき＝（仲間倍率後の攻撃＋武器の加算）×武器の倍率（速さ倍率1.0のときの値）／ ぼうぎょ（rev7）＝合計軽減率（盾のカット×ナイト同行の倍率、上限50%）の整数%。画面では「48%」のように % を付けて出す
+// 画面表示用：こうげき＝（仲間倍率後の攻撃＋武器の加算）×武器の倍率（速さ倍率1.0のときの値）／ ぼうぎょ（rev10）＝防御力（仲間倍率後）を整数にした数値。盾のカット率（%）は盾の装備表示側に出る（cutRate）
 function shownAttack(hero) { hero = hero || state.hero; const w = equipOf(hero.weapon) || {}; return Math.round((hero.attack + (w.dmgFlat || 0)) * (w.dmgRate || 1)); }
-function shownDefense(hero) { return Math.round(cutRate(hero) * 100); }   // cutRate は整数%に丸め済み。計算（calcDamageTaken）と同じ関数
+function shownDefense(hero) { hero = hero || state.hero; return displayDefense(hero.defense); }   // rev10：計算（calcDamageTaken）が引く値と同じ displayDefense
 
 function createHero(companionId) {
   const cid = own(COMPANIONS, companionId) ? companionId : BALANCE.defaultCompanion;
   const s = effectiveStats(1, cid);
   return {
     level: 1, xp: 0, hp: s.maxHp, maxHp: s.maxHp, attack: s.attack, defense: s.defense,
-    stones: BALANCE.startStones, weapon: START_WEAPON, shield: START_SHIELD, ring: null, herbs: 0,
+    stones: BALANCE.startStones, weapon: START_WEAPON, shield: START_SHIELD, ring: null, ringUses: null, herbs: 0,
     companion: cid, buffs: []
   };
 }
-// レベルと仲間からステータスを作り直す（仲間変更・読み込み時）。レベルで変わるのは最大HPのみで、攻撃・防御は基礎値＋仲間倍率（rev4）
+// rev13：指輪の入手（宝箱・店・選択画面すべてここ経由）。装備して残り回数を満タン（ringMaxUses）に戻す。id が null なら指輪なし（ringUses も null）
+function setRing(hero, id) {
+  hero.ring = id || null;
+  hero.ringUses = id ? BALANCE.ringMaxUses : null;
+}
+// rev13：指輪を1回分消費する。壊れたら（残り0）手放して true を返す。残り回数が異常値でも満タンから数える
+function consumeRing(hero) {
+  if (!hero.ring) return false;
+  const left = (isInt(hero.ringUses) && hero.ringUses >= 1 ? hero.ringUses : BALANCE.ringMaxUses) - 1;
+  if (left <= 0) { hero.ring = null; hero.ringUses = null; return true; }
+  hero.ringUses = left;
+  return false;
+}
+// レベルと仲間からステータスを作り直す（仲間変更・読み込み時）。rev10：最大HP・攻撃・防御はレベルから heroStatsAt で再計算し、仲間倍率を掛ける（旧セーブも自動で新式になる）
 function applyCompanionStats(hero) {
   const s = effectiveStats(hero.level, hero.companion);
   hero.maxHp = s.maxHp; hero.attack = s.attack; hero.defense = s.defense;
@@ -1412,7 +1461,6 @@ function resetState(keepHero) {
     timeLeft: 0, timeLimit: 0, slowNext: false, curSlow: false, locked: false, paused: false,
     chest: null, shop: null, pending: null, queue: [], resume: null, mimicFight: false,
     bossDefeated: false,     // ボス撃破でステージクリア確定（その後のミミック戦で倒れてもクリア）
-    overStones: null,        // rev5.1 ゲームオーバー時の魔石 { before, after }（半減前後。画面表示用）
     run: freshRun(), stats: freshStats(), progress, active
   });
 }
@@ -1437,7 +1485,7 @@ function serializeSave() {
     worlds[w] = { cleared: r.cleared.slice(), shopDue: r.shopDue.slice(), shopSession: r.shopSession ? JSON.parse(JSON.stringify(r.shopSession)) : null };
   });
   return { v: BALANCE.save.version, level: h.level, xp: h.xp, stones: h.stones, weapon: h.weapon, shield: h.shield,
-    herbs: h.herbs, ring: h.ring || null, companion: h.companion, hp: h.hp, worlds: worlds, finalCleared: !!state.progress.finalCleared };
+    herbs: h.herbs, ring: h.ring || null, ringUses: h.ring ? h.ringUses : null, companion: h.companion, hp: h.hp, worlds: worlds, finalCleared: !!state.progress.finalCleared };
 }
 const isInt = v => typeof v === 'number' && Number.isInteger(v);
 // セーブの成否（画面の警告用）。保存を試みて失敗したら failed=true、成功したら false に戻る。state には入れない（リセットで消えないように）
@@ -1447,12 +1495,21 @@ function saveFailed() { return saveStatus.failed; }
 function validateSave(o) {
   if (!o || typeof o !== 'object' || Array.isArray(o) || o.v !== BALANCE.save.version) return null;
   if (!isInt(o.level) || o.level < 1 || o.level > BALANCE.hero.levelCap) return null;
-  if (!isInt(o.xp) || o.xp < 0 || (o.level < BALANCE.hero.levelCap && o.xp >= xpNeeded(o.level))) return null;
+  // rev12：新カーブでは旧セーブの xp が新しい必要量を超えていることがある（読み込み後の最初の gainXp でまとめてレベルアップ）。上限は「新旧カーブの大きい方の必要量 − 1」
+  { const lg = BALANCE.xp.legacy, xpMax = Math.max(xpNeeded(o.level), lg.base + lg.step * (o.level - 1));
+    if (!isInt(o.xp) || o.xp < 0 || (o.level < BALANCE.hero.levelCap && o.xp >= xpMax)) return null; }
   if (!isInt(o.stones) || o.stones < 0 || o.stones > 99999999) return null;
   // ID は必ず自前プロパティで確認する（"constructor" / "__proto__" などの継承プロパティを通さない）
   if (!own(EQUIP, o.weapon) || EQUIP[o.weapon].slot !== 'weapon' || !own(EQUIP, o.shield) || EQUIP[o.shield].slot !== 'shield') return null;
   if (!isInt(o.herbs) || o.herbs < 0 || o.herbs > BALANCE.herbMax) return null;
   if (o.ring !== null && (typeof o.ring !== 'string' || RING_IDS.indexOf(o.ring) < 0 || !own(ITEMS, o.ring) || ITEMS[o.ring].type !== 'ring')) return null;
+  // rev13：ringUses は任意項目。指輪ありで項目なし（旧セーブ）→ 残り満タン。指輪ありで項目あり → 1〜ringMaxUses の整数。指輪なしなら無視（null）
+  let ringUses = null;
+  if (o.ring !== null) {
+    if (o.ringUses === undefined || o.ringUses === null) ringUses = BALANCE.ringMaxUses;
+    else if (isInt(o.ringUses) && o.ringUses >= 1 && o.ringUses <= BALANCE.ringMaxUses) ringUses = o.ringUses;
+    else return null;
+  }
   if (!own(COMPANIONS, o.companion)) return null;
   // hp は任意項目（rev5）。ある場合は整数で 0〜100000 でなければ不正。無い（旧セーブ）場合は通し、読み込み側で全回復として扱う
   if (o.hp !== undefined && (!isInt(o.hp) || o.hp < 0 || o.hp > 100000)) return null;
@@ -1476,7 +1533,7 @@ function validateSave(o) {
       worlds[w] = rec;
     }
   }
-  return { level: o.level, xp: o.xp, stones: o.stones, weapon: o.weapon, shield: o.shield, herbs: o.herbs, ring: o.ring, companion: o.companion, hp: o.hp === undefined ? null : o.hp, worlds, finalCleared, migrated };
+  return { level: o.level, xp: o.xp, stones: o.stones, weapon: o.weapon, shield: o.shield, herbs: o.herbs, ring: o.ring, ringUses, companion: o.companion, hp: o.hp === undefined ? null : o.hp, worlds, finalCleared, migrated };
 }
 // 1ワールド分の記録 { cleared, shopDue, shopSession }（または旧形式のセーブ本体）の検証。cleared が壊れていれば null（セーブ全体を無効にする）
 function validateWorldRec(r) {
@@ -1539,8 +1596,12 @@ function loadGame() {
   if (!d) return { ok: false, reason: safeGet() == null ? 'none' : 'corrupt' };
   resetState(false);
   const h = createHero(d.companion);
-  Object.assign(h, { level: d.level, xp: d.xp, stones: d.stones, weapon: d.weapon, shield: d.shield, herbs: d.herbs, ring: d.ring });
+  Object.assign(h, { level: d.level, xp: d.xp, stones: d.stones, weapon: d.weapon, shield: d.shield, herbs: d.herbs, ring: d.ring, ringUses: d.ringUses });
+  // rev12 レビュー対応：旧カーブで保存された xp が新しい必要量を超えていたら、読み込み時に静かに精算してレベルへ回す（表示・演出・回復なし）。
+  //   これをしないと「EXP 111 / 17」の表示や、最初の撃破での大量レベルアップ表示が起きる。Lv99（levelCap）では止まる。精算してからステータスを再計算する（下の applyCompanionStats）
+  while (h.level < BALANCE.hero.levelCap && h.xp >= xpNeeded(h.level)) { h.xp -= xpNeeded(h.level); h.level += 1; }
   applyCompanionStats(h);
+  // rev12 レビュー対応：精算でレベルが上がっても HP は保存値のまま（新しい最大HPを超える場合だけ最大HPに丸める。回復はしない。null＝満タンは満タンのまま）
   // rev5：保存されたHPを復元（1〜maxHp に収める）。旧セーブ（hp なし）は全回復
   h.hp = d.hp == null ? h.maxHp : Math.min(h.maxHp, Math.max(1, d.hp));
   state.hero = h; state.progress = newProgress(d.worlds, d.finalCleared); state.active = true;
@@ -1832,23 +1893,23 @@ function calcHeroDamage(timeLeft, timeLimit, hero) {
   hero.buffs.forEach(b => { if ((b.kind === 'mult' || b.kind === 'power') && b.mult) v *= b.mult; });
   return Math.max(1, Math.round(v));
 }
+// rev10：はぐれスライム（metal）は攻撃の種類・強さを問わず 1ヒット＝1（入力が正なら 1、0以下なら 0）。通常の敵は従来どおり最低1。damageTakenMult は廃止
 function applyEnemyReduction(dmg, enemy) {
-  const m = enemy && enemy.damageTakenMult != null ? enemy.damageTakenMult : 1;
-  return Math.max(1, Math.round(dmg * m));
+  if (enemy && enemy.metal) return dmg > 0 ? 1 : 0;
+  return Math.max(1, Math.round(dmg));
 }
-// rev7：被ダメージの軽減率（0〜BALANCE.cutMax）。= 装備中の盾の cut × ナイト同行の倍率（passive.kind 'defense'。×1.2）、上限 cutMax（50%）。
-// 整数%に丸めて返す（例：0.4×1.2=0.48）ので、画面の「ぼうぎょ 48%」と実際の軽減率が必ず一致する（表示値＝実際の軽減）。表示（shownDefense）と計算（calcDamageTaken）は同じこの関数を使う
+// 被ダメージの%軽減率（0〜BALANCE.cutMax）。rev10：装備中の盾の cut だけ（ナイト同行の×1.2 は防御力側＝effectiveStats に移った）。整数%に丸めて返す。盾の表示（%）と計算（calcDamageTaken）は同じこの関数
 function cutRate(hero) {
   hero = hero || state.hero;
   const sh = equipOf(hero.shield) || {};
-  const r = (Number(sh.cut) || 0) * passiveMult(hero.companion, 'defense');
+  const r = Number(sh.cut) || 0;
   return clamp(Math.round(r * 100) / 100, 0, BALANCE.cutMax);
 }
-// 勇者が受けるダメージ。opts: { mult（技倍率）, pierce（防御無視：盾のカット・ガード・ナイトの無効・まもりの指輪すべて無効） }
-// rev7：ダメージ = max(1, round( round(敵の攻撃 × 技倍率) × (1 − cutRate) ))。丸めは2回：①技倍率を掛けたところで整数に丸める → ②そのあとカットを掛けて整数に丸める（従来どおりの順序）。
+// 勇者が受けるダメージ。opts: { mult（技倍率）, pierce（防御無視：盾のカット・防御力の引き算・ガード・ナイトの無効・まもりの指輪すべて無効） }
+// rev10：ダメージ = max(1, round( round(敵の攻撃 × 技倍率) × (1 − cutRate) ) − 防御力)。盾の%カットのあとに防御力（displayDefense(hero.defense)。ナイト同行の×1.2 込み）を固定値で引く。
+//   pierce（精神波・雷撃）は盾のカットも防御力の引き算も効かない。丸めは2回（rev7 から）：①技倍率を掛けたところで整数に丸める → ②そのあとカットを掛けて整数に丸める（従来どおりの順序）。
 //   例：S1 アルミラージの技（攻撃38・技倍率1.7）を かわのたて（10%カット）で受ける → ① round(38×1.7)=round(64.6)=65 → ② round(65×0.90)=round(58.5)=59（丸めを一度にまとめた round(38×1.7×0.90)=58 にはならない）
 //   ②は .5 の境界で浮動小数点誤差（例：45×(1−0.30)=31.499999999999996）により1ずれないよう、微小な補正 1e-9 を足してから丸める（この箇所だけ。①や敵の攻撃の生成には使わない）
-// 勇者の基礎 defense（固定値の引き算）はもう使わない
 // ※ナイトのスペシャル（無効回数）の消費は enemyAttacks が行う（ここは計算だけ）
 function calcDamageTaken(enemyAttack, hero, opts) {
   hero = hero || state.hero; opts = opts || {};
@@ -1856,7 +1917,8 @@ function calcDamageTaken(enemyAttack, hero, opts) {
   if (opts.pierce) return Math.max(1, atk);
   if (hasBuff('guard', hero)) return 0;
   if (state.run && state.run.guards > 0) return 0;
-  return Math.max(1, Math.round(atk * (1 - cutRate(hero)) + 1e-9));   // +1e-9：.5 境界の浮動小数点誤差対策（31.499999999999996 → 32）
+  const cut = Math.round(atk * (1 - cutRate(hero)) + 1e-9);   // +1e-9：.5 境界の浮動小数点誤差対策（31.499999999999996 → 32）
+  return Math.max(1, cut - displayDefense(hero.defense));     // rev10：%カットのあとに防御力を引く（最低1）
 }
 
 /* =====================================================================
@@ -1896,7 +1958,7 @@ function createEnemy(id, orderIdx, isBoss, stageIdx) {
     atk = m.finalBoss ? BALANCE.finalBoss.attack                                                   // rev8：ラスボスの攻撃は固定値（BALANCE.finalBoss.attack）
       : monsterAttackBase({ book: stageRepBook(stageIdx) }, stageIdx) * BALANCE.boss.attack;   // rev7：そのステージの通常敵の代表攻撃 × boss.attack（ボス自身の本の体力は攻撃に使わない）
   } else {
-    hp = m.book * BALANCE.hpPerBook * (metal ? 1 : infl);        // メタルはHPを水増ししない
+    hp = metal ? BALANCE.metal.hp : m.book * BALANCE.hpPerBook * infl;   // rev10：はぐれスライムはHP固定（BALANCE.metal.hp = 3。インフレなし）
     atk = monsterAttackBase(m, stageIdx);                         // rev7：攻撃にフロアインフレは掛けない
   }
   const rw = rewardFor(isBoss ? 'boss' : m.tier, stageIdx);
@@ -1908,7 +1970,6 @@ function createEnemy(id, orderIdx, isBoss, stageIdx) {
     head: m.head, crown: !!m.crown, dark: !!m.dark, frost: !!m.frost, ghost: !!m.ghost, finalBoss: !!m.finalBoss,
     maxHp: hp, hp, attack: Math.round(atk), xp: Math.round(xp), stones: Math.round(stones),
     tier: isBoss ? 'boss' : m.tier, isBoss: !!isBoss, metal,
-    damageTakenMult: metal ? BALANCE.metal.damageTakenMult : 1,
     special: Object.assign({}, m.special), attackCount: 0, orderIdx
   };
 }
@@ -2048,14 +2109,12 @@ function toTitle() {
   autoSave();
   return { ok: true };
 }
-// rev5.1 ゲームオーバー仕様：魔石は半分（端数切り捨て）／HPは全回復／ステージ選択へ戻る。経験値・レベル・装備・薬草・指輪・仲間・クリア記録は保持。
-// 半減前後の魔石は state.overStones に記録（ゲームオーバー画面の表示用）。HP0のままセーブすると詰むので、魔石半減→HP全回復のあとに autoSave する。
-// 冪等：すでに gameOver のときは何もしない（二重呼び出しで魔石が二重に半減／overStones・セーブが上書きされるのを防ぐ）。
+// rev11-1 ゲームオーバー仕様：デスペナルティなし（rev5.1 の魔石半減を廃止）。HPは全回復／ステージ選択へ戻る。魔石・経験値・レベル・装備・薬草・指輪・仲間・クリア記録は保持。
+// HP0のままセーブすると詰むので、HP全回復のあとに autoSave する。
+// 冪等：すでに gameOver のときは何もしない（二重呼び出しでHP全回復・セーブが重複実行されるのを防ぐ）。
 function gameOver() {
   if (state.phase === 'gameOver') return;
-  const h = state.hero, before = h.stones;
-  h.stones = Math.floor(before / 2);
-  state.overStones = { before, after: h.stones };
+  const h = state.hero;
   state.phase = 'gameOver'; state.problem = null; state.input = ''; state.paused = false;
   h.hp = h.maxHp; autoSave();
 }
@@ -2120,7 +2179,7 @@ function newEvent(kind) {
     heroHpBefore: hero.hp, heroHpAfter: hero.hp, enemyHpBefore: enemy.hp, enemyHpAfter: enemy.hp,
     damage: 0, extraDamage: 0, lightning: false, multiplier: 1, drained: 0, buffed: false,
     enemyAttack: null, fled: false, defeated: false, heroDown: false, revived: false,
-    xp: 0, stones: 0, levelUps: [], chest: false, expired: [], phaseAfter: null
+    xp: 0, stones: 0, levelUps: [], companionRecovered: false, chest: false, expired: [], phaseAfter: null
   };
 }
 
@@ -2139,6 +2198,7 @@ function resolveQuestion(kind) {
     ev.speedMult = calcSpeedMult(state.timeLeft, state.timeLimit);   // rev5：画面表示用に速さ倍率だけを記録（ダメージ計算は calcHeroDamage 内で同じ値を掛けている）
     const total = applyEnemyReduction(base + extra, enemy);
     ev.damage = applyEnemyReduction(base, enemy); ev.extraDamage = total - ev.damage;
+    if (ev.extraDamage <= 0) ev.lightning = false;   // rev10：はぐれスライムは1回の正解＝合計1なので、いなずまの追加ダメージ（0）の演出は出さない
     const dealt = Math.min(enemy.hp, total);
     enemy.hp = Math.max(0, enemy.hp - total);
     ev.enemyHpAfter = enemy.hp;
@@ -2214,8 +2274,9 @@ function damageHero(dmg, ev) {
       clearStage();
     } else if (hero.ring === 'revive_ring') {
       const rate = ITEMS.revive_ring.healRate != null ? ITEMS.revive_ring.healRate : BALANCE.reviveHealRate;
-      hero.hp = Math.max(1, Math.round(hero.maxHp * rate)); hero.ring = null;
-      if (ev) ev.revived = true;
+      hero.hp = Math.max(1, Math.round(hero.maxHp * rate));
+      const broken = consumeRing(hero);   // rev13：発動のたびに1回消費（3回目の発動でも復活は成功し、そのあと壊れる）
+      if (ev) { ev.revived = true; ev.ringBroken = broken; ev.ringName = ITEMS.revive_ring.name; ev.ringUsesLeft = hero.ring ? hero.ringUses : 0; }
     } else {
       hero.hp = 0; if (ev) ev.heroDown = true;
       gameOver();
@@ -2244,6 +2305,9 @@ function defeatEnemy(ev) {
   ev.stones = gainStones(enemy.stones, hero);
   const g = gainXp(ev.xp, hero);
   ev.levelUps = g.levelUps; state.stats.maxLevel = Math.max(state.stats.maxLevel, hero.level);
+  // rev14：レベルアップしたら、疲れている仲間が元気になり、同じステージでスペシャルをもう一度使える（連続レベルアップでも回復は1回・疲れていなければ何も起きない）
+  ev.companionRecovered = false;
+  if (g.levelUps.length > 0 && state.run.tired) { state.run.tired = false; ev.companionRecovered = true; }
   ev.heroHpAfter = hero.hp;
   clearEnemyBuffs();
   ev.chest = false;
@@ -2291,7 +2355,7 @@ function castSpecial() {
   if (sp.kind === 'heal' && hero.hp >= hero.maxHp) return fail('full');
   state.run.tired = true;
   const ev = { ok: true, kind: sp.kind, name: sp.name, companion: c.id, heroHpBefore: hero.hp, heroHpAfter: hero.hp,
-    enemyHpBefore: enemy.hp, enemyHpAfter: enemy.hp, damage: 0, defeated: false, xp: 0, stones: 0, levelUps: [], chest: false, guards: 0 };
+    enemyHpBefore: enemy.hp, enemyHpAfter: enemy.hp, damage: 0, defeated: false, xp: 0, stones: 0, levelUps: [], companionRecovered: false, chest: false, guards: 0 };
   // げんきの指輪で再発動したとき、前のスペシャルのバフが重ならないよう先に取り除く（ガード残り回数は下で代入＝リセット）
   hero.buffs = hero.buffs.filter(b => b.source !== 'special');
   const buff = extra => addBuff(Object.assign({ id: c.id, source: 'special', scope: 'enemy', name: sp.name }, extra));
@@ -2302,8 +2366,8 @@ function castSpecial() {
     case 'bard':  buff({ kind: 'mult', mult: sp.mult, timeMult: sp.timeMult }); refreshCurrentTime(); break;
     case 'heal':  hero.hp = hero.maxHp; ev.heroHpAfter = hero.hp; break;
     case 'nuke': {
-      // rev5：min(現在HP, max(floor(現在HP×rate), flat))。HPの小さい敵は flat(100) で倒しきり、大きい敵には80%。メタルの軽減は受けない（現行どおり）
-      ev.damage = Math.max(1, Math.min(enemy.hp, Math.max(Math.floor(enemy.hp * sp.rate), sp.flat)));
+      // rev5：min(現在HP, max(floor(現在HP×rate), flat))。HPの小さい敵は flat(100) で倒しきり、大きい敵には80%。rev10：はぐれスライムには割合・flat を無視して 1
+      ev.damage = enemy.metal ? 1 : Math.max(1, Math.min(enemy.hp, Math.max(Math.floor(enemy.hp * sp.rate), sp.flat)));
       enemy.hp = Math.max(0, enemy.hp - ev.damage); ev.enemyHpAfter = enemy.hp;
       if (enemy.hp <= 0) { defeatEnemy(ev); continueAfterDefeat(ev); }
       break;
@@ -2337,7 +2401,10 @@ function useRing() {
   if (r.passive) return fail('passive');
   if (r.kind === 'heal' && hero.hp >= hero.maxHp) return fail('full');
   if (r.kind === 'ally' && !state.run.tired) return fail('notTired');   // 仲間が疲れていないときは使えない（指輪は残る）
-  const ev = { ok: true, ringId: r.id, kind: r.kind, name: r.name, heroHpBefore: hero.hp, heroHpAfter: hero.hp };
+  // rev13 レビュー対応：バフ系（power / time / guard）は、同じ指輪のバフが state.hero.buffs に残っている間は再使用できない（効果の乗算・延長の重ねがけを防ぐ。失敗なので回数は減らない）。
+  //   バフは対象の問題が終わる（tickBuffs で remaining 0）と消えるので、そのあとはまた使える。かいふく・げんきは即時効果でバフを持たないため対象外
+  if ((r.kind === 'power' || r.kind === 'time' || r.kind === 'guard') && hero.buffs.some(b => b.id === r.id)) return fail('active');
+  const ev = { ok: true, ringId: r.id, kind: r.kind, name: r.name, broken: false, usesLeft: 0, heroHpBefore: hero.hp, heroHpAfter: hero.hp };
   const buff = extra => addBuff(Object.assign({ id: r.id, source: 'ring', name: r.name, remaining: r.questions }, extra));
   switch (r.kind) {
     case 'power': buff({ kind: 'power', mult: r.mult }); break;
@@ -2346,7 +2413,8 @@ function useRing() {
     case 'guard': buff({ kind: 'guard' }); break;
     case 'ally':  state.run.tired = false; ev.restored = true; break;   // 仲間が元気になり、スペシャルがもう1回使える
   }
-  hero.ring = null;
+  ev.broken = consumeRing(hero);   // rev13：使用成功のたびに1回消費。3回目で壊れる（失敗した呼び出しは上で return 済みなので消費しない）
+  ev.usesLeft = hero.ring ? hero.ringUses : 0;
   autoSave();
   return ev;
 }
@@ -2358,10 +2426,11 @@ function chestPool(kind) {
   if (kind === 'ring') return RING_IDS;
   return (kind === 'weapon' ? WEAPON_IDS : SHIELD_IDS).filter(id => !EQUIP[id].starter);
 }
-// entries: [{id, rarity, ...}] からレア度の重み（70/25/5）で抽選 → 同レア度内は均等。該当レア度の品がなければ、残ったレア度の重みで再配分
-function pickByRarity(entries) {
+// entries: [{id, rarity, ...}] からレア度の重みで抽選 → 同レア度内は均等。該当レア度の品がなければ、残ったレア度の重みで再配分
+// rev12：重みは宝箱用（既定 BALANCE.rarity.chest：73/22/5）と店用（BALANCE.rarity.shop：77/19/4）。レア度 'normal' の重みのキーは common
+function pickByRarity(entries, weights) {
   if (!entries.length) return null;
-  const w = BALANCE.rarity.weights;
+  const src = weights || BALANCE.rarity.chest, w = { normal: src.common, rare: src.rare, super: src.super };
   const avail = BALANCE.rarity.order.filter(r => entries.some(e => e.rarity === r));
   if (!avail.length) return pickOne(entries);
   const total = avail.reduce((s, r) => s + w[r], 0);
@@ -2381,8 +2450,8 @@ function rollRingId() {
 function queueGain(kind, id) {
   const hero = state.hero;
   if (kind === 'ring') {
-    if (!hero.ring) { hero.ring = id; return 'auto'; }
-    if (hero.ring === id) return 'same';
+    if (!hero.ring) { setRing(hero, id); return 'auto'; }
+    if (hero.ring === id) { setRing(hero, id); return 'same'; }   // rev13：同じ指輪をもう1つ手に入れたら、残り回数が満タンにもどる
   } else if (hero[kind] === id) return 'same';
   state.queue.push({ kind, newId: id, oldId: kind === 'ring' ? hero.ring : hero[kind] });
   return 'choose';
@@ -2397,7 +2466,7 @@ function equipChoice(keepNew) {
   if (state.phase !== 'equip' || !state.pending) return { ok: false, reason: 'phase' };
   const p = state.pending, hero = state.hero;
   const kept = keepNew ? p.newId : p.oldId;
-  if (p.kind === 'ring') hero.ring = kept; else hero[p.kind] = kept;
+  if (p.kind === 'ring') { if (keepNew) setRing(hero, kept); } else hero[p.kind] = kept;   // rev13：指輪は新しい方を選んだときだけ残り回数を満タンに。「このまま」なら今の指輪の残り回数を保つ
   const done = { ok: true, kind: p.kind, keptNew: !!keepNew, kept, discarded: keepNew ? p.oldId : p.newId };
   resolveQueue();
   done.phase = state.phase;
@@ -2441,6 +2510,17 @@ function openChest(face) {
   return ev;
 }
 
+// rev15：宝箱を開けずに次へ進む（「あけずに すすむ」）。報酬なし・ミミックにならない。開封後の「次へ進む」と同じ proceed() を通る
+//   （最終フロアの宝箱ならステージクリアへ。クリア記録はボスを倒した時点で確定済み）
+function skipChest() {
+  if (state.phase !== 'chest' || !state.chest || state.chest.opened || state.paused) return { ok: false, reason: 'phase' };
+  if (state.locked) return { ok: false, reason: 'locked' };   // rev15 レビュー対応：演出中（ロック中）は失敗
+  state.queue = []; state.resume = null; state.pending = null;
+  proceed();
+  autoSave();
+  return { ok: true, phase: state.phase };
+}
+
 /* =====================================================================
    トレジャーハンター（ステージクリア後のみ）
    ===================================================================== */
@@ -2472,7 +2552,7 @@ function enterShop() {
   RING_IDS.forEach(id => { if (id !== hero.ring) add('ring', id); });
   const offers = [];
   for (let n = 0; n < BALANCE.trader.offers && pool.length; n++) {
-    const it = pickByRarity(pool);
+    const it = pickByRarity(pool, BALANCE.rarity.shop);
     pool.splice(pool.indexOf(it), 1);
     offers.push({ kind: it.kind, id: it.id, price: defOf(it.kind, it.id).price, rarity: it.rarity, sold: false });
   }
@@ -2492,7 +2572,7 @@ function shopBuy(index) {
   if (hero.stones < o.price) return { ok: false, reason: 'stones' };
   hero.stones -= o.price; o.sold = true; shop.boughtMain = true;
   const replaced = o.kind === 'ring' ? hero.ring : hero[o.kind];
-  if (o.kind === 'ring') hero.ring = o.id; else hero[o.kind] = o.id;
+  if (o.kind === 'ring') setRing(hero, o.id); else hero[o.kind] = o.id;
   autoSave();
   return { ok: true, kind: o.kind, itemId: o.id, price: o.price, replaced, phase: state.phase };
 }
@@ -2960,6 +3040,19 @@ function weaponShape(id) {
       return `<path d="M155 126 Q150 100 156 84 Q150 66 158 50 Q160 36 160 18 Q170 40 166 56 Q172 72 166 88 Q170 106 165 126Z" fill="none" stroke="#ff9a3a" stroke-width="10" opacity=".35"/>` +
         path('M155 126 Q150 100 156 84 Q150 66 158 50 Q160 36 160 18 Q170 40 166 56 Q172 72 166 88 Q170 106 165 126Z', '#ff5a22') +
         path('M158 124 Q156 100 160 84 Q158 66 162 50 Q166 66 164 84 Q166 104 163 124Z', '#ffd24a', 0) + guard(GOLD) + grip;
+    // rev12：追加の武器4種（固定リストの追随）
+    case 'bamboo_sword':
+      return poly('154,126 154,60 160,44 166,60 166,126', '#b8e07a') + line('M154 84 L166 84 M154 106 L166 106', '#6a9a30', 2.5) + line('M160 50 L160 122', '#e4f8b8', 2.2, .8) + guard('#8a6a2a') + grip;
+    case 'star_sword':
+      return poly('154,126 154,50 160,28 166,50 166,126', '#fff2b0') + line('M160 50 L160 122', '#e8c040', 2.5) + guard('#c89a2a') +
+        poly('160,84 164,94 175,94 166,100 170,111 160,104 150,111 154,100 145,94 156,94', '#ffd24a', 2) + grip;
+    case 'ice_sword':
+      return `<polygon points="153,126 153,44 160,16 167,44 167,126" fill="none" stroke="#9ae4ff" stroke-width="9" opacity=".35"/>` +
+        poly('153,126 153,44 160,16 167,44 167,126', '#d8f4ff') + line('M160 46 L160 122 M156 62 L160 72 L156 82 M164 90 L160 100 L164 110', '#6ac0f0', 2.2) + poly('144,124 176,124 172,134 148,134', '#5aa8e0', 2.5) + circ(160, 129, 4, '#fff', 1.5) + grip;
+    case 'moon_sword':
+      return `<ellipse cx="160" cy="62" rx="18" ry="54" fill="#e8e0ff" opacity=".3"/>` +
+        poly('154,126 154,52 160,24 166,52 166,126', '#f0ecff') + line('M160 52 L160 122', '#a89ae0', 2.5) + guard('#6a58b8') +
+        path('M168 72 Q150 78 154 96 Q158 112 172 108 Q158 104 160 92 Q160 80 168 72Z', '#ffe27a', 2) + grip;
     case 'light_sword':
       return `<ellipse cx="160" cy="70" rx="20" ry="66" fill="#fff6b0" opacity=".35"/>` +
         poly('153,126 153,40 160,10 167,40 167,126', '#fffdf0') + line('M160 40 L160 122', '#ffe27a', 3) + `<polygon points="153,126 153,40 160,10 167,40 167,126" fill="none" stroke="#ffd24a" stroke-width="2"/>` +
@@ -2990,6 +3083,18 @@ function shieldShape(id) {
     case 'cloud_shield':
       return circ(50, 144, 12, '#fff', 3) + circ(62, 134, 15, '#fff', 3) + circ(75, 144, 12, '#fff', 3) + `<ellipse cx="62" cy="150" rx="22" ry="14" fill="#fff"/>` +
         path('M42 152 Q62 166 82 152', '#bfe4ff', 2.5) + circ(62, 142, 7, '#7ac8ff', 2) + `<polygon points="62,134 64,140 70,140 65,144 67,150 62,146 57,150 59,144 54,140 60,140" fill="#fff6b0"/>`;
+    // rev12：追加の盾4種（固定リストの追随）
+    case 'bamboo_shield':
+      return path('M44 114 L80 114 L78 150 L62 174 L46 150Z', '#b8e07a') + path('M50 120 L74 120 L72 148 L62 164 L52 148Z', '#d8f4a0', 2) + line('M50 134 L74 134 M52 148 L72 148 M62 120 L62 164', '#6a9a30', 2.5);
+    case 'steel_shield':
+      return path('M42 112 L82 112 L82 146 L62 176 L42 146Z', '#8a96aa') + path('M49 119 L75 119 L75 144 L62 164 L49 144Z', '#c4cedc', 2.5) +
+        line('M49 132 L75 132 M62 119 L62 164', '#5a6678', 2.5) + circ(62, 132, 4.5, '#e8eef6', 1.5) + circ(47, 117, 2.5, '#e8eef6', 1) + circ(77, 117, 2.5, '#e8eef6', 1);
+    case 'star_shield':
+      return circ(62, 142, 27, '#3a5ab8', 3) + circ(62, 142, 21, '#5a7ae0', 2) +
+        poly('62,124 66,136 79,136 69,144 73,157 62,149 51,157 55,144 45,136 58,136', '#ffd24a', 2);
+    case 'ice_shield':
+      return path('M42 112 L82 112 L82 146 L62 176 L42 146Z', '#7ac8f0') + path('M49 119 L75 119 L75 144 L62 164 L49 144Z', '#d8f4ff', 2.5) +
+        line('M62 122 L62 160 M52 130 L72 150 M72 130 L52 150', '#4aa8e0', 2.5) + circ(62, 140, 4, '#fff', 1.5);
     case 'dragon_shield':
       return poly('40,116 48,104 56,114 62,100 68,114 76,104 84,116', '#e8c030', 2.5) + path('M42 114 L82 114 L82 148 L62 176 L42 148Z', '#c0302a') + path('M48 120 L76 120 L76 146 L62 166 L48 146Z', '#2a8a4a', 2.5) +
         path('M54 128 Q62 124 70 128 Q66 140 62 154 Q58 140 54 128Z', GOLD, 2) + poly('58,128 62,122 66,128', '#fff', 1);
@@ -3243,7 +3348,7 @@ function initDOM() {
     stage: $('stage'), bg: $('stage-bg'), heroPos: $('hero-pos'), heroIdle: $('hero-idle'), heroFx: $('hero-fx'),
     allyPos: $('ally-pos'), allyIdle: $('ally-idle'), allyFx: $('ally-fx'), allyName: $('ally-name'),
     enemyPos: $('enemy-pos'), enemyBody: $('enemy-body'), enemyIdle: $('enemy-idle'), enemyFx: $('enemy-fx'),
-    flash: $('flash'), msg: $('msg'), banner: $('banner'), buffs: $('buffs'), lvup: $('lvup'), chestBtn: $('chest-btn'),
+    flash: $('flash'), msg: $('msg'), banner: $('banner'), buffs: $('buffs'), lvup: $('lvup'), chestBtn: $('chest-btn'), chestSkip: $('chest-skip-btn'),
     heroLv: $('hero-lv'), heroBar: $('hero-hp-bar'), heroFill: $('hero-hp-fill'), heroNum: $('hero-hp-num'), compChip: $('comp-chip'),
     tileStones: $('tile-stones'), tileAtk: $('tile-atk'), tileDef: $('tile-def'), stStones: $('st-stones'), stAtk: $('st-atk'), stDef: $('st-def'),
     xpFill: $('xp-fill'), xpNum: $('xp-num'), gear: $('gear'),
@@ -3261,7 +3366,7 @@ function initDOM() {
     ovWorlds: $('ov-worlds'), worldGrid: $('world-grid'), finalBox: $('final-box'), selHeroW: $('sel-hero-w'), selBgW: $('sel-bg-w'),
     worldTag: $('world-tag'), stageTitle: $('stage-title'), clearTitle: $('clear-title')
   };
-  const ui = { busy: false, enemyView: null, gearKey: '', allyKey: '', themeKey: '', lastLimit: 0, quitTimer: null, compMode: null, shopShown: false, cmpIndex: null };
+  const ui = { busy: false, enemyView: null, gearKey: '', allyKey: '', themeKey: '', lastLimit: 0, quitTimer: null, compMode: null, shopShown: false, cmpIndex: null, msgHoldUntil: 0 };
   let last = performance.now();
   function resetClock() { last = performance.now(); }
   const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -3282,7 +3387,13 @@ function initDOM() {
     setGauge(fill, num, hp, max, Math.max(0, hp) + ' / ' + max);
     fill.classList.toggle('low', hp / max < 0.3);
   }
-  function showMsg(text, cls) { el.msg.textContent = text; el.msg.className = 'msg ' + cls; void el.msg.offsetWidth; el.msg.classList.add('show'); }
+  // rev10：敵のHPバー。表示文字列は enemyHpText に集約（はぐれスライムは♥♡、通常は数字）。バーは従来どおり
+  function setEnemyBar(e, hp) {
+    setGauge(el.enemyFill, el.enemyNum, hp, e.maxHp, enemyHpText(e, hp));
+    el.enemyFill.classList.toggle('low', hp / e.maxHp < 0.3);
+  }
+  function showMsg(text, cls, wrap) { el.msg.textContent = text; el.msg.className = 'msg ' + cls + (wrap ? ' wrap' : '');   // rev15 レビュー対応：wrap 指定時だけ折り返しクラスを付ける（次の showMsg で外れる）
+ void el.msg.offsetWidth; el.msg.classList.add('show'); }
   function showBanner(text, cls) { el.banner.textContent = text; el.banner.className = 'banner ' + (cls || ''); void el.banner.offsetWidth; el.banner.classList.add('show'); }
   function fx(container, cls, html, ms) {
     const d = document.createElement('div'); d.className = cls; d.innerHTML = html || ''; container.appendChild(d);
@@ -3308,7 +3419,7 @@ function initDOM() {
   function renderHp() { setBar(el.heroFill, el.heroNum, state.hero.hp, state.hero.maxHp); }
   function renderStats() {
     const h = state.hero, c = COMPANIONS[h.companion], p = c.passive, tag = '×' + p.mult;
-    el.stStones.textContent = h.stones; el.stAtk.textContent = shownAttack(h); el.stDef.textContent = shownDefense(h) + '%';   // こうげき＝仲間の倍率を掛けたあとの数値／ぼうぎょ＝合計カット率（rev7：盾のカット×ナイトの倍率）
+    el.stStones.textContent = h.stones; el.stAtk.textContent = shownAttack(h); el.stDef.textContent = shownDefense(h);   // こうげき＝仲間の倍率を掛けたあとの数値／ぼうぎょ＝防御力の数値（rev10：ナイト同行で×1.2。盾のカット%は盾の表示側）
     setBoost(el.tileStones, p.kind === 'stones', tag); setBoost(el.tileAtk, p.kind === 'attack', tag);
     setBoost(el.tileDef, p.kind === 'defense', tag); setBoost(el.heroBar, p.kind === 'maxHp', tag);
     // バード同行のときは、いまのステージの宝箱率の実効値（％／フロア）も出す
@@ -3362,7 +3473,7 @@ function initDOM() {
     b.classList.toggle('active-sp', h.buffs.some(x => x.source === 'special') || (sp.kind === 'guard' && state.run.guards > 0));
     const st = b.querySelector('.sp-status');
     if (sp.kind === 'guard' && state.run.guards > 0) st.textContent = 'ガード のこり ' + state.run.guards + 'かい' + (tired ? '（つかれた…）' : '');
-    else st.textContent = tired ? 'つかった（なかまは つかれた…）' : '1ステージに 1かい';
+    else st.textContent = tired ? 'つかった（なかまは つかれた…）' : 'つかえるよ';   // rev14 レビュー対応：「1ステージに 1かい」だけだとレベルアップでの再使用が伝わらないため、準備状態の表示に変更（ルール説明は仲間選択画面と失敗メッセージ側に寄せた）
   }
   function renderItems() {
     const h = state.hero, r = h.ring ? ITEMS[h.ring] : null, tired = state.run.tired;
@@ -3372,7 +3483,7 @@ function initDOM() {
       `<button class="item-btn${h.herbs > 0 ? '' : ' empty'}" type="button" tabindex="-1" data-kind="herb" data-act="herb">` +
       `<span class="item-key">H</span><span class="row">${herbIconSvg()}<span class="nm">やくそう</span><span class="ct">×${h.herbs}</span></span><span class="sub">HP ${Math.round(ITEMS.herb.healRate * 100)}%かいふく</span></button>` +
       `<button class="item-btn${r ? '' : ' empty'}${allyRing && !tired ? ' nouse' : ''}" type="button" tabindex="-1" data-kind="ring" data-act="ring"${r && r.passive ? ' data-passive="1"' : ''}${allyRing ? ' data-ally="1"' : ''}>` +
-      `<span class="item-key">R</span><span class="row">${r ? ringIconSvg(r.id) : ''}<span class="nm">${r ? r.name : 'ゆびわ なし'}</span></span>` +
+      `<span class="item-key">R</span><span class="row">${r ? ringIconSvg(r.id) : ''}<span class="nm">${r ? r.name : 'ゆびわ なし'}</span>${r ? `<span class="ct">あと${h.ringUses}かい</span>` : ''}</span>` +
       `<span class="sub">${ringSub}</span></button>`;
   }
   function renderPause() {
@@ -3388,7 +3499,7 @@ function initDOM() {
   function renderEnemyBar() {
     const e = ui.enemyView;
     if (!e) { setGauge(el.enemyFill, el.enemyNum, 0, 1, ''); el.enemyName.innerHTML = '&nbsp;'; return; }
-    setBar(el.enemyFill, el.enemyNum, e.hp, e.maxHp);
+    setEnemyBar(e, e.hp);
     el.enemyName.innerHTML = enemyLabel(e);
   }
   function showEnemy(e, animate) {
@@ -3440,9 +3551,11 @@ function initDOM() {
     Object.keys(OVERLAYS).forEach(k => showOv(el[OVERLAYS[k]], k === ph));
     if (ph !== 'shop') showOv(el.ovCompare, false);
     showOv(el.ovPause, !!state.paused && ph === 'battle');
+    if (ph === 'chest') disarmQuit();   // rev15 レビュー対応：戦闘→宝箱フェーズへ移る際に中断の確認状態（armed）を解除（宝箱をまたいで残さない）
     root.classList.toggle('chest-phase', ph === 'chest');
     el.stage.classList.toggle('chest-on', ph === 'chest');
     el.chestBtn.classList.toggle('show', ph === 'chest' && !!state.chest && !state.chest.opened);
+    el.chestSkip.classList.toggle('show', ph === 'chest' && !!state.chest && !state.chest.opened);   // rev15
     if (ph === 'battle') {
       el.heroPos.classList.remove('down');
       applyTheme(state.stageIndex); buildSpecial();
@@ -3487,13 +3600,13 @@ function initDOM() {
     ui.compMode = mode;
     const cur = mode === 'change' && state.active ? state.hero.companion : null;
     el.compTitle.textContent = mode === 'new' ? 'ぼうけんの なかまを えらべ！' : 'なかまを かえる';
-    el.compSub.textContent = 'なかまは かならず 1にん（ひよう なし！）。いつも ちからを かしてくれるよ。スペシャルは 1ステージに 1かいだけ。あとから タイトルで かえられるよ';
+    el.compSub.textContent = 'なかまは かならず 1にん（ひよう なし！）。いつも ちからを かしてくれるよ。スペシャルは 1ステージに 1かい。レベルアップすると もう1かい つかえるよ。あとから タイトルで かえられるよ';
     el.compGrid.innerHTML = COMPANION_ORDER.map(id => {
       const c = COMPANIONS[id], sp = c.sp;
       return `<button class="pcard${cur === id ? ' sel' : ''}" type="button" data-comp="${id}" style="--cc:${c.color}">` +
         `<span class="c-art">${companionSvg(id, false)}</span><span class="c-name">${c.name}</span>` +
         `<span class="c-pass">いつも ${c.passive.label}</span>` +
-        `<span class="c-sp"><b>スペシャル：${sp.name}</b> <i>1ステージに 1かい</i><br>${sp.desc}</span></button>`;
+        `<span class="c-sp"><b>スペシャル：${sp.name}</b> <i>1ステージに 1かい（レベルアップで もう1かい）</i><br>${sp.desc}</span></button>`;
     }).join('');
     showOv(el.ovComp, true);
   }
@@ -3597,8 +3710,9 @@ function initDOM() {
     $('equip-sub').textContent = 'どちらを つかう？（えらばなかった ほうは なくなるよ）';
     const card = (id, isNew) => {
       const d = defOf(p.kind, id);
+      const left = p.kind === 'ring' ? `<span class="e-desc">あと${isNew ? BALANCE.ringMaxUses : state.hero.ringUses}かい</span>` : '';   // rev13：指輪は残り回数も見せる（あたらしい指輪は満タン）
       return `<button class="eq-card${isNew ? ' new' : ''}" type="button" data-keep="${isNew ? 1 : 0}"><span class="e-tag">${isNew ? 'あたらしい' : 'いまの'}</span>` +
-        `<span class="e-art">${p.kind === 'ring' ? ringIconSvg(id) : equipIconSvg(id)}</span><span class="e-name">${d.name}</span>${p.kind === 'ring' ? '' : rarTag(d.rarity)}<span class="e-desc">${d.desc}</span><span class="e-use">${isNew ? 'これにする' : 'このまま'}</span></button>`;
+        `<span class="e-art">${p.kind === 'ring' ? ringIconSvg(id) : equipIconSvg(id)}</span><span class="e-name">${d.name}</span>${p.kind === 'ring' ? '' : rarTag(d.rarity)}<span class="e-desc">${d.desc}</span>${left}<span class="e-use">${isNew ? 'これにする' : 'このまま'}</span></button>`;
     };
     $('equip-grid').innerHTML = card(p.oldId, false) + card(p.newId, true);
     Sound.play('chest');
@@ -3650,7 +3764,7 @@ function initDOM() {
       if (!id) return `<div class="cmp-card"><span class="e-tag">いまの</span><span class="e-art"></span><span class="e-name">なし</span><span class="e-desc">（なにも もっていない）</span></div>`;
       const d = defOf(o.kind, id);
       return `<div class="cmp-card${isNew ? ' new' : ''}"><span class="e-tag">${isNew ? 'かう' : 'いまの'}</span><span class="e-art">${o.kind === 'ring' ? ringIconSvg(id) : equipIconSvg(id)}</span>` +
-        `<span class="e-name">${d.name}</span>${rarTag(d.rarity)}<span class="e-desc">${d.desc}</span></div>`;
+        `<span class="e-name">${d.name}</span>${rarTag(d.rarity)}<span class="e-desc">${d.desc}</span>${o.kind === 'ring' ? `<span class="e-desc">あと${isNew ? BALANCE.ringMaxUses : h.ringUses}かい</span>` : ''}</div>`;
     };
     el.cmpGrid.innerHTML = card(curId, false) + card(o.id, true);
     el.cmpRows.innerHTML = (o.kind === 'ring' ? '' : effectRows(defOf(o.kind, curId), defOf(o.kind, o.id))) +
@@ -3696,11 +3810,9 @@ function initDOM() {
   }
   function buildOver() {
     const r = calcResult();
-    const os = state.overStones;   // gameOver() が記録した魔石の半減前後
-    const stoneMsg = os && os.before > 0
-      ? 'ませきが はんぶんに なってしまった（◆' + os.before + ' → ◆' + os.after + '）。<br>でも けいけんちと もちものは そのまま！ HPは かいふくしたよ。'
-      : 'けいけんちと もちものは そのまま！ HPは かいふくしたよ。';   // 魔石0のときは「はんぶん」を出さない
-    $('over-sub').innerHTML = esc(state.enemy ? state.enemy.name : 'てき') + 'に やられてしまった…！<br>' + stoneMsg + '<br>もういちど ちょうせんしよう！（' + (isFinalStage() ? 'ラスボス' : WORLDS[currentWorld()].name + ' ステージ' + (state.stageIndex + 1) + ' フロア' + (state.floorIndex + 1)) + '）';
+    // rev11-1：魔石は減らない（デスペナルティ廃止）。失うものがないことを伝える
+    const keepMsg = 'でも けいけんちと もちものは そのまま！ HPは かいふくしたよ。';
+    $('over-sub').innerHTML = esc(state.enemy ? state.enemy.name : 'てき') + 'に やられてしまった…！<br>' + keepMsg + '<br>もういちど ちょうせんしよう！（' + (isFinalStage() ? 'ラスボス' : WORLDS[currentWorld()].name + ' ステージ' + (state.stageIndex + 1) + ' フロア' + (state.floorIndex + 1)) + '）';
     $('btn-over-select').textContent = isFinalStage() ? 'ワールドせんたくへ' : 'ステージせんたくへ';
     $('over-stats').innerHTML = statBox('せいかいりつ', r.accuracy + '<small>%</small>') + statBox('たおした てき', r.defeated + '<small>たい</small>') +
       statBox('レベル', 'Lv ' + r.level) + statBox('せいかい', r.correct + '<small>もん</small>');
@@ -3708,22 +3820,24 @@ function initDOM() {
   }
 
   /* ---------- 戦闘の演出 ---------- */
-  function showLevelUp(lu) {
+  function showLevelUp(lu, recoveredName) {
     el.lvup.innerHTML = `<div class="t1">レベルアップ！</div><div class="t2">Lv <b>${lu.level}</b></div>` +
-      `<div class="t3">さいだいHP +${lu.hpGain}${lu.attackGain > 0 ? '　こうげき +' + lu.attackGain : ''}</div><div class="t4">HPが ${lu.healed} かいふく！</div>`;
+      `<div class="t3">さいだいHP +${lu.hpGain}${lu.attackGain > 0 ? '　こうげき +' + lu.attackGain : ''}${lu.defenseGainShown > 0 ? '　ぼうぎょ +' + lu.defenseGainShown : ''}</div><div class="t4">HPが ${lu.healed} かいふく！</div>` +
+      (recoveredName ? `<div class="t4 t5">${recoveredName}が げんきに なった！</div>` : '');
     el.lvup.classList.remove('show'); void el.lvup.offsetWidth; el.lvup.classList.add('show');
     playAnim(el.heroPos, 'lvglow', 1900); Sound.play('levelup');
   }
   async function playDefeat(ev) {
     const e = ui.enemyView;
-    setBar(el.enemyFill, el.enemyNum, 0, e.maxHp);
+    setEnemyBar(e, 0);
     el.enemyPos.classList.add('defeated');
     playAnim(el.enemyBody, 'defeat', 800); Sound.play('defeat');
     floatText(el.enemyFx, 'EXP +' + ev.xp, 'xp'); floatText(el.enemyFx, 'ませき ◆+' + ev.stones, 'stone');
     renderStats(); renderXp();
     await wait(850);
+    let recoveredName = ev.companionRecovered ? COMPANIONS[state.hero.companion].name : null;   // rev14：回復の文言は最初のレベルアップ表示にだけ添える
     for (const lu of ev.levelUps) {
-      renderHero(); showLevelUp(lu);
+      renderHero(); showLevelUp(lu, recoveredName); recoveredName = null;   // renderHero → renderAlly / renderSpecial が state.run.tired を見て通常の見た目・ボタンに戻す
       await wait(1500);
     }
     if (ev.mimicRewards) { showBanner('ミミックの たからを てにいれた！', 'item'); Sound.play('chest'); await wait(900); }
@@ -3731,6 +3845,7 @@ function initDOM() {
   }
   async function playResolution(ev) {
     ui.busy = true; state.locked = true;
+    { const hold = ui.msgHoldUntil - performance.now(); if (hold > 0) await wait(hold); ui.msgHoldUntil = 0; }   // rev13 レビュー対応：指輪の破損通知の表示時間（復活の指輪側の wait(900) に倣う）。busy 中なのでタイマーは進まない
     const view = ui.enemyView;
     el.ans.classList.remove('empty');
     if (ev.correct) {
@@ -3744,7 +3859,7 @@ function initDOM() {
       floatText(el.enemyFx, '-' + ev.damage, (ev.buffed ? 'buffed ' : '') + speedClass(ev.speedMult));
       if (ev.lightning) { floatText(el.enemyFx, '-' + ev.extraDamage, 'light'); showBanner('いなずま！ ついか +' + ev.extraDamage, 'hsp'); }
       if (ev.drained > 0) { floatText(el.heroFx, '+' + ev.drained, 'heal'); renderHp(); }
-      setBar(el.enemyFill, el.enemyNum, ev.enemyHpAfter, view.maxHp);
+      setEnemyBar(view, ev.enemyHpAfter);
       await wait(520);
       el.enemyBody.classList.remove('hit');
       if (ev.defeated) await playDefeat(ev);
@@ -3776,7 +3891,7 @@ function initDOM() {
         if (a.drain) floatText(el.enemyFx, '+' + a.drain, 'heal');
         if (a.slow) showMsg('じかんが ちぢんだ！', 'ng');
       }
-      if (a.drain && view) setBar(el.enemyFill, el.enemyNum, view.hp, view.maxHp);
+      if (a.drain && view) setEnemyBar(view, view.hp);
       setBar(el.heroFill, el.heroNum, ev.revived ? 0 : ev.heroHpAfter, state.hero.maxHp);
       await wait(620);
       el.heroPos.classList.remove('hit');
@@ -3784,6 +3899,7 @@ function initDOM() {
         Sound.play('revive'); showBanner('ふっかつの ゆびわ！', 'item'); playAnim(el.heroPos, 'revive', 1700); fx(el.heroFx, 'ring', '', 1200);
         setBar(el.heroFill, el.heroNum, ev.heroHpAfter, state.hero.maxHp); ui.gearKey = ''; renderGear(); renderItems();
         await wait(1000);
+        if (ev.ringBroken) { Sound.play('denied'); showMsg(ev.ringName + 'が こわれた！', 'ng'); await wait(900); }   // rev13：3回目の発動で壊れた
       }
       if (ev.heroDown) { el.heroPos.classList.add('down'); el.allyPos.classList.add('down'); await wait(1000); el.allyPos.classList.remove('down'); }
     }
@@ -3807,10 +3923,11 @@ function initDOM() {
     const ev = submitAnswer();
     if (ev.ok) playResolution(ev);
   }
-  const REASONS = { used: 'もう つかった！ つぎの ステージで また つかえるよ', full: 'HPは まんたん！', none: 'もっていない！', passive: 'じどうで はつどうするよ', notTired: 'なかまは まだ げんきだよ！', phase: '' };
+  const REASONS = { used: 'もう つかった！ レベルアップか つぎの ステージで また つかえるよ', full: 'HPは まんたん！', none: 'もっていない！', passive: 'じどうで はつどうするよ', notTired: 'なかまは まだ げんきだよ！', active: 'もう こうかが でているよ！', phase: '' };   // rev14 レビュー対応：used はレベルアップでも再使用できることを伝える文言に
   function denyUse(btn, reason) {
     Sound.play('denied'); if (btn) playAnim(btn, 'deny', 320);
-    if (REASONS[reason]) showMsg(REASONS[reason], 'ng');
+    // rev13 レビュー対応（第2ラウンド Low）：破損通知の保持中は失敗メッセージで上書きしない（音と揺れで知らせる）。保持が切れた後の待機だけが残る不整合もこれで消える
+    if (REASONS[reason] && performance.now() >= (ui.msgHoldUntil || 0)) showMsg(REASONS[reason], 'ng');
   }
   async function doSpecial() {
     if (ui.busy || state.locked || state.paused || state.phase !== 'battle') return;
@@ -3830,7 +3947,7 @@ function initDOM() {
       fx(el.enemyFx, 'burst', '', 700); Sound.play('magic');
       el.enemyBody.classList.add('hit'); playAnim(el.enemyBody, 'hit-anim', 560);
       floatText(el.enemyFx, '-' + r.damage, 'big magic');
-      setBar(el.enemyFill, el.enemyNum, r.enemyHpAfter, view.maxHp);
+      setEnemyBar(view, r.enemyHpAfter);
       await wait(650); el.enemyBody.classList.remove('hit');
       if (r.defeated) await playDefeat(r);
       ui.busy = false; state.locked = false; resetClock();
@@ -3858,6 +3975,7 @@ function initDOM() {
       fx(el.heroFx, r.kind === 'heal' ? 'aura heal' : r.kind === 'power' ? 'aura' : 'aura def', '', 1000);
       if (r.kind === 'heal') floatText(el.heroFx, '+' + (r.heroHpAfter - r.heroHpBefore), 'heal');
     }
+    if (r.broken) { showMsg(name + 'が こわれた！', 'ng'); ui.msgHoldUntil = performance.now() + 900; }   // rev13：3回目の使用で壊れた。rev13 レビュー対応：直後の「じかんぎれ！」等で即上書きされないよう、playResolution が900msぶん待つ
     renderHero(); renderTimer();
   }
   // 一時停止：1ステージ3回まで（残りは ボタンの横に表示。0回になったら押せない）
@@ -3879,7 +3997,7 @@ function initDOM() {
   async function doOpenChest() {
     if (ui.busy || state.phase !== 'chest' || !state.chest || state.chest.opened) return;
     ui.busy = true; state.locked = true;
-    el.chestBtn.classList.remove('show'); el.enemyPos.classList.remove('chestmode');
+    el.chestBtn.classList.remove('show'); el.chestSkip.classList.remove('show'); el.enemyPos.classList.remove('chestmode');   // rev15：開封中は「あけずに すすむ」も隠す
     const ev = openChest();
     el.diceWrap.classList.add('show'); el.diceLabel.textContent = '';
     el.dice.className = 'dice rolling';
@@ -3905,7 +4023,17 @@ function initDOM() {
     syncPhase();
   }
 
+  // rev15：宝箱を開けずに次のフロアへ。報酬なし・ミミックにもならない（skipChest は openChest と同じ proceed 経路）
+  function doSkipChest() {
+    if (ui.busy || state.phase !== 'chest' || !state.chest || state.chest.opened) return;
+    const r = skipChest(); if (!r.ok) return;
+    Sound.play('tap');
+    syncPhase();
+  }
+
   /* ---------- イベント配線 ---------- */
+  const QUIT_TEXT = 'ステージを やめる', QUIT_ARMED_TEXT = 'ほんとうに やめる？', QUIT_WARN_MSG = 'ステージを やめると、とちゅうの たたかいは なくなります';   // rev15
+  function disarmQuit() { clearTimeout(ui.quitTimer); el.quit.classList.remove('armed'); el.quit.textContent = QUIT_TEXT; }   // rev15 レビュー対応：中断の確認状態を解除（タイマー解除・文言を戻す）
   const KEYS = ['7', '8', '9', '4', '5', '6', '1', '2', '3', 'back', '0', 'ok'];
   el.pad.innerHTML = KEYS.map(k => k === 'back' ? '<button class="key back" type="button" tabindex="-1" data-k="back">⌫</button>'
     : k === 'ok' ? '<button class="key ok" type="button" tabindex="-1" data-k="ok">OK</button>'
@@ -3923,6 +4051,7 @@ function initDOM() {
     if (b.dataset.act === 'herb') doHerb(); else doRing();
   });
   el.chestBtn.addEventListener('click', () => { Sound.init(); doOpenChest(); });
+  el.chestSkip.addEventListener('click', () => { Sound.init(); doSkipChest(); });   // rev15
   el.enemyPos.addEventListener('click', () => { if (state.phase === 'chest') doOpenChest(); });
   el.mute.addEventListener('click', () => { Sound.init(); Sound.setMuted(!Sound.muted); el.mute.classList.toggle('muted', Sound.muted); if (!Sound.muted) Sound.play('tap'); });
   el.pauseBtn.addEventListener('click', () => { Sound.init(); doPause(); });
@@ -3930,11 +4059,12 @@ function initDOM() {
   el.quit.addEventListener('click', () => {
     if (state.stageIndex == null || ui.busy || state.paused || (state.phase !== 'battle' && state.phase !== 'chest')) return;
     if (!el.quit.classList.contains('armed')) {
-      el.quit.classList.add('armed'); el.quit.textContent = 'ほんとうに？';
-      clearTimeout(ui.quitTimer); ui.quitTimer = setTimeout(() => { el.quit.classList.remove('armed'); el.quit.textContent = 'やめる'; }, 2600);
+      el.quit.classList.add('armed'); el.quit.textContent = QUIT_ARMED_TEXT;
+      showMsg(QUIT_WARN_MSG, 'ng', true);   // rev15：押すと何が起きるかを一言で見せる
+      clearTimeout(ui.quitTimer); ui.quitTimer = setTimeout(() => { el.quit.classList.remove('armed'); el.quit.textContent = QUIT_TEXT; }, 2600);
       return;
     }
-    clearTimeout(ui.quitTimer); el.quit.classList.remove('armed'); el.quit.textContent = 'やめる';
+    disarmQuit();
     if (isFinalStage()) toWorldSelect(); else toStageSelect();   // rev8：ラスボスをやめたときはワールド選択へ
     syncPhase();
   });
@@ -4023,7 +4153,16 @@ function initDOM() {
       }
       return;
     }
-    if (state.phase === 'chest') { if (k === 'Enter' || k === ' ') { e.preventDefault(); doOpenChest(); } return; }
+    if (state.phase === 'chest') {
+      if (k === 'Enter' || k === ' ') {
+        // rev15 レビュー対応：宝箱の2ボタン（あける／あけずに すすむ）にフォーカスがあるときは、そのボタン自身の操作（クリック）を優先し、宝箱は開けない。
+        // rev15 レビュー対応（第2ラウンド Low）：対象をこの2ボタンに限定する。音声ボタン等にフォーカスが残っている場合は従来どおり開封ショートカットを働かせる（Enter で音声が切り替わってしまうのを防ぐ）
+        const ae = document.activeElement;
+        if (ae === el.chestBtn || ae === el.chestSkip) return;
+        e.preventDefault(); doOpenChest();
+      }
+      return;
+    }
     if (state.phase !== 'battle') return;
     if (/^[0-9]$/.test(k)) { e.preventDefault(); pressDigit(k); }
     else if (k === 'Enter') { e.preventDefault(); doSubmit(); }
@@ -4067,10 +4206,10 @@ const __api = {
   state, getState, setRng,
   newGame, loadGame, hasSave, readSave, saveGame, deleteSave, validateSave, setCompanion, toTitle,
   startStage, toStageSelect, gameOver, afterClear, pauseGame, resumeGame, inputDigit, backspace, clearInput, submitAnswer, tick,
-  castSpecial, useHerb, useRing,
-  openChest, chestChoice, equipChoice, enterShop, visitTrader, shopBuy, shopBuyHerb, shopLeave, traderTierFor, pickByRarity, rollEquipId, rollRingId,
+  castSpecial, useHerb, useRing, setRing, consumeRing, queueGain,   // rev13：指輪の入手（残り回数を満タンに）・消費（テスト用に公開）
+  openChest, skipChest, chestChoice, equipChoice, enterShop, visitTrader, shopBuy, shopBuyHerb, shopLeave, traderTierFor, pickByRarity, rollEquipId, rollRingId,
   calcHeroDamage, calcDamageTaken, cutRate, monsterAttackBase, stageRepBook, repBookOf, REP_BOOK_DEFAULT, calcSpeedMult, speedTier, speedMsg, speedClass, applyEnemyReduction, gainXp, gainStones, xpNeeded, getTimeLimit, stageTimeLimit,
-  chestBaseChance, chestChance, applyMult, effectiveStats, shownAttack, shownDefense, displayDefense, saveFailed, saveStatus, probeStore,
+  chestBaseChance, chestChance, applyMult, effectiveStats, enemyHpText, shownAttack, shownDefense, displayDefense, saveFailed, saveStatus, probeStore,
   generateProblem, generateIndoProblem, INDO, createEnemy, createHero, heroStatsAt, hasCarry, calcResult,
   heroSvg, companionSvg, bgSvg, selectBgSvg, equipIconSvg, ringIconSvg,
   Sound
