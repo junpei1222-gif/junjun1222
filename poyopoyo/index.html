@@ -138,6 +138,7 @@ const FRAME_MS = 1000 / 60;           // 1論理フレーム
 const SQUISH_FRAMES = 16;             // 着地で潰れる時間
 const CLEAR_FRAMES = 42;             // 消える前の点滅時間
 const GAMEOVER_LOCK = 45;             // ゲームオーバー直後の誤操作防止
+const QUICK_TURN_FRAMES = 18;         // クイックターン受付: 回転失敗から次の回転失敗までの猶予(0.3秒)
 
 // ---- スコア ----
 /*
@@ -288,7 +289,7 @@ function spawn(f) {
   f.ojamaDropped = false;   // 組が出現した: 次の出現サイクルでまたおじゃまを落とせる
 }
 function newFall(ca, cb) {
-  return { ax: SPAWN_X, ay: SPAWN_Y, rot: 0, ca, cb, cnt: 0, lock: 0, resets: 0, frac: 0, maxAy: SPAWN_Y };
+  return { ax: SPAWN_X, ay: SPAWN_Y, rot: 0, ca, cb, cnt: 0, lock: 0, resets: 0, frac: 0, maxAy: SPAWN_Y, failRotAt: -1e9 };
 }
 // 出現の直前: 対戦で未落下のおじゃまがあれば先に落とす(落下アニメ後、再びここへ戻る)。
 // 1回の出現サイクルで落とすのは最大30個まで: 落とした後に戻ってきたときは ojamaDropped により二重に落とさず出現判定へ進む
@@ -564,17 +565,33 @@ function rotate(f, dir) { // dir: +1=右(時計回り) -1=左
   const wasGrounded = !placeable(f, fl.ax, fl.ay + 1, fl.rot);
   // 簡易ウォールキック: そのまま → 子の向きと逆に軸をずらす → 左右±1 → 上
   const tries = rotKicks(d);
+  let capped = false; // 設置可能な候補が猶予リセット上限で棄却されたか
   for (const [sx, sy] of tries) {
     if (placeable(f, fl.ax + sx, fl.ay + sy, nr)) {
       // 接地した組を浮かせる回転(床キックで軸が上がる場合を含む)は猶予リセットを消費する。
       // 上限到達後はそのような回転を成立させない(接地したまま浮かない回転・空中の回転は従来どおり)
       const lifts = wasGrounded && placeable(f, fl.ax + sx, fl.ay + sy + 1, nr);
-      if (lifts && fl.resets >= MAX_LOCK_RESETS) continue;
+      if (lifts && fl.resets >= MAX_LOCK_RESETS) { capped = true; continue; }
       fl.ax += sx; fl.ay += sy; fl.rot = nr; // 落下カウンター(cnt)は回転ではリセットしない
+      fl.failRotAt = -1e9;
       afterAdjust(f, wasGrounded); sfx.rotate();
       return true;
     }
   }
+  // 設置可能な候補が上限で棄却されただけなら「回転失敗」ではない: クイックターン判定も失敗記録もしない
+  if (capped) return false;
+  // クイックターン: 回転できない状態で短時間に回転ボタンを2回押すと軸と子を入れ替えて180度反転(プレイヤーのみ)。
+  // 入れ替え後も組が占める2マスは同じなので置ける判定は不要
+  if (!(G.mode === 'cpu' && f.idx === 1) && G.frame - fl.failRotAt <= QUICK_TURN_FRAMES) {
+    const qd = DIRS[fl.rot];
+    fl.ax += qd[0]; fl.ay += qd[1];
+    fl.rot = (fl.rot + 2) % 4;
+    [fl.ca, fl.cb] = [fl.cb, fl.ca];
+    fl.failRotAt = -1e9;
+    afterAdjust(f, wasGrounded); sfx.rotate();
+    return true;
+  }
+  fl.failRotAt = G.frame;
   return false;
 }
 
