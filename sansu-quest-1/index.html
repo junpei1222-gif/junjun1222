@@ -1597,7 +1597,8 @@ function serializeSave() {
     worlds[w] = { cleared: r.cleared.slice(), shopDue: r.shopDue.slice(), shopSession: r.shopSession ? JSON.parse(JSON.stringify(r.shopSession)) : null, tennouDown: r.tennouDown === true };
   });
   return { v: BALANCE.save.version, level: h.level, xp: h.xp, stones: h.stones, weapon: h.weapon, shield: h.shield,
-    herbs: h.herbs, ring: h.ring || null, ringUses: h.ring ? h.ringUses : null, companion: h.companion, hp: h.hp, worlds: worlds, finalCleared: !!state.progress.finalCleared };
+    herbs: h.herbs, ring: h.ring || null, ringUses: h.ring ? h.ringUses : null, companion: h.companion, hp: h.hp, worlds: worlds, finalCleared: !!state.progress.finalCleared,
+    tennouMig: 1 };   // rev21.1：tennouDown の移行済みマーカー（これが無いセーブは rev21.1 未満。読み込み時に一度だけ tennouDown を false へ戻す）
 }
 const isInt = v => typeof v === 'number' && Number.isInteger(v);
 // セーブの成否（画面の警告用）。保存を試みて失敗したら failed=true、成功したら false に戻る。state には入れない（リセットで消えないように）
@@ -1629,27 +1630,32 @@ function validateSave(o) {
   // rev8：クリア記録・買い物の導線はワールドごと。旧形式（worlds なし）は足し算ワールドの記録として移行する（migrated: true。読み込み側が一度だけ保存し直す）
   const worlds = {};
   let finalCleared = false, migrated = false;
+  // rev21.1：tennouMig === 1 のセーブだけが tennouDown の明示値を信頼できる。マーカーが無い（rev21.1 未満の）セーブは、rev21 の導出で誤って true が保存されている可能性があるため
+  //   一度だけ全ワールドの tennouDown を false へ戻し、migrated = true で読み込み側に保存し直させる（保存し直すとマーカーが付く）。finalCleared は保持する
+  const tennouMig = o.tennouMig === 1;
   if (o.worlds === undefined) {
     if (o.finalCleared !== undefined) return null;   // レビュー修正（round 2）：finalCleared は新形式にしかない項目。それがありながら worlds が無いのは混在した壊れたデータなので、旧形式として移行せず無効にする（移行すると finalCleared=false で保存し直され、ラスボス撃破記録が失われるため）
-    const rec = validateWorldRec(o);          // 旧形式：トップレベルの cleared / shopDue / shopSession をそのまま足し算ワールドの記録にする
+    const rec = validateWorldRec(o, false);   // 旧形式：トップレベルの cleared / shopDue / shopSession をそのまま足し算ワールドの記録にする
     if (!rec) return null;
     WORLD_IDS.forEach(w => { worlds[w] = w === 'add' ? rec : newWorldRec(); });
     migrated = true;
   } else {
+    if (!tennouMig) migrated = true;   // rev21.1：マーカー無し → tennouDown を false に戻して保存し直す（一度だけ）
     if (!o.worlds || typeof o.worlds !== 'object' || Array.isArray(o.worlds)) return null;
     if (o.finalCleared !== undefined && typeof o.finalCleared !== 'boolean') return null;
     finalCleared = o.finalCleared === true;
     for (const w of WORLD_IDS) {
       if (!own(o.worlds, w)) return null;   // レビュー修正：新形式では4ワールド分の記録が必須。欠けた記録を「未クリア」で補って保存し直すと、壊れたセーブが進行記録を静かに消してしまうため、欠けていればセーブ全体を無効にする
-      const rec = validateWorldRec(o.worlds[w]);
+      const rec = validateWorldRec(o.worlds[w], tennouMig);
       if (!rec) return null;
       worlds[w] = rec;
     }
   }
   return { level: o.level, xp: o.xp, stones: o.stones, weapon: o.weapon, shield: o.shield, herbs: o.herbs, ring: o.ring, ringUses, companion: o.companion, hp: o.hp === undefined ? null : o.hp, worlds, finalCleared, migrated };
 }
-// 1ワールド分の記録 { cleared, shopDue, shopSession }（または旧形式のセーブ本体）の検証。cleared が壊れていれば null（セーブ全体を無効にする）
-function validateWorldRec(r) {
+// 1ワールド分の記録 { cleared, shopDue, shopSession, tennouDown }（または旧形式のセーブ本体）の検証。cleared が壊れていれば null（セーブ全体を無効にする）
+// tennouMig：セーブに移行済みマーカー（tennouMig: 1）があるか（rev21.1）
+function validateWorldRec(r, tennouMig) {
   if (!r || typeof r !== 'object' || Array.isArray(r)) return null;
   if (!Array.isArray(r.cleared) || r.cleared.some(n => !isInt(n) || n < 0 || n >= STAGES.length)) return null;
   const cleared = r.cleared.filter((n, i, a) => a.indexOf(n) === i).sort((a, b) => a - b);
@@ -1663,9 +1669,11 @@ function validateWorldRec(r) {
     shopDue.sort((a, b) => a - b);
   }
   const shopSession = validateShopSession(r.shopSession, shopDue);   // 不正ならセッションだけ捨てる（null）
-  // rev21：tennouDown（隠しステージの四天王を撃破済み）。真偽値で保存されていればその値。無い旧セーブ・真偽値でない値は導出する：
-  //   S12（index 11）をクリア済みなら true（rev19 では S12 のボスが四天王だったための互換措置。セーブ全体は無効にしない）
-  const tennouDown = typeof r.tennouDown === 'boolean' ? r.tennouDown : cleared.indexOf(STAGES.length - 1) >= 0;
+  // rev21.1：tennouDown ＝ 隠しステージ（ボス12体＋四天王のラッシュ）を実際にクリアした記録。旧セーブからは導出しない：
+  //   S12 のボスは世代で違い（rev18以前＝ドラゴン／rev19・20＝四天王／rev21＝ドラゴン）、S12 クリアは隠しステージのクリアを意味しない。セーブの v は全世代 2 固定で世代も判別できない。
+  //   マーカー（tennouMig: 1）付きのセーブだけ、真偽値の明示値を信頼する。真偽値でない・欠けている場合は false（セーブ全体は無効にしない）。
+  //   マーカーが無いセーブ（rev21 の導出で誤って true が保存された「汚染セーブ」を含む）は false に戻す
+  const tennouDown = tennouMig === true && r.tennouDown === true;
   return { cleared, shopDue, shopSession, tennouDown };
 }
 // 店のセッション（対象ステージ・品揃え・購入済み・薬草の購入数）の検証。正常なら正規化したコピー、不正なら null
