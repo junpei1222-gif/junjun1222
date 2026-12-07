@@ -1068,11 +1068,19 @@ const BALANCE = {
   floorInflation: 0.12,                   // 登場順インデックスごとの HP の上乗せ係数（rev3：報酬には掛けない。rev7：攻撃には掛けない）
   // rev7：ボスの攻撃 = そのステージの通常敵の代表攻撃（登場する通常敵の本の体力の中央値で、上の式に当てはめた値）× boss.attack（→標準勇者で約2回）。ボスのHPは従来どおり 本の体力×hpPerBook×boss.hp
   boss: { hp: 3.5, attack: 1.5 },
+  // rev19：大魔王（MONSTERS.overlord）の HP は flatHp 9999 固定・通常の反撃をしないので、下の attack は表示・互換用（実戦では使わない）。以下は rev8 時点の記録：
   // rev8：ラスボス（MONSTERS.overlord）。HPは他のボスと同じ式（本の体力×hpPerBook×boss.hp = 20×6×3.5 = 420）。攻撃は固定値：
   //   挑戦時点の標準勇者（4ワールド全48ステージ後・Lv35前後・最大HP約300）の通常攻撃で、盾なしなら約2発（180×2 = 360 ≧ 300）で倒れる水準。S12 のボス（攻撃108）を大きく上回る。
   finalBoss: { attack: 180 },
   // rev8：ラスボス戦の問題は4演算の混合。各ワールドの帯 bandFrom〜bandTo（0始まり。7〜10 = S8〜S11）から等確率で選ぶ（まず演算を等確率、次にその帯）
   finalMix: { bandFrom: 7, bandTo: 10 },
+  // rev19：四天王（各ワールドの S12 ボス＋ラストダンジョンのフロア0〜3）。HPは MONSTERS の flatHp（1000）。戦闘中は常時：制限時間 ×timeMult（2/3）・毎問の開始時に先制 preStrike（20。軽減なし）・通常の反撃なし
+  tennou: { preStrike: 20, timeMult: 2 / 3 },
+  // rev19：大魔王（MONSTERS.overlord。HPは flatHp 9999）。通常の反撃・従来の敵スペシャルなし。問題 every（3）問ごとに大技（同行中の仲間で内容が決まる）。
+  //   percentPct：割合ダメージ（現在HPの99%・切り捨て）／ poison：毒の基礎ダメージ（calcDamageTaken を通す）／ duration：持続系の問題数（発動の次の問題から。ニンジャの大技は持続なし）／ threshold：バードの大技中、1回の与ダメージがこれ未満なら0
+  //   制限時間：大技の発動ターン（周期の3問目）と、初回発動後のすべての問題で ×timeMult（1/2）。ニンジャ同行時は ×ninjaTimeMult（1/4）。毎問この倍率だけで累積しない
+  //   先制：大技の初回発動のあとの問題から、毎問の開始時に preStrike（50。軽減なし）。発動ターンの問題にはまだない
+  daimaou: { every: 3, percentPct: 99, poison: 99, duration: 5, threshold: 400, preStrike: 50, timeMult: 1 / 2, ninjaTimeMult: 1 / 4 },
   sub: { zeroRate: 0.03 },                // rev8：引き算で「答えが0」（a = b）になる問題を許す確率（低確率）。それ以外の a = b は引き直す
   enemySpecialEvery: 3,                   // 敵のスペシャルは敵の攻撃◯回ごと
   slowFactor: 0.75,                       // 「じかんをちぢめる」系の敵スペシャルを受けた次の1問の制限時間倍率
@@ -1134,14 +1142,18 @@ const ITEMS = {
   time_ring:   { id: 'time_ring',   type: 'ring', name: '時間の指輪',       price: 270, rarity: 'normal', shopTier: 1, kind: 'time',   sec: 60, questions: 3, color: '#4fd6ff', desc: 'せいげんじかん+60びょう（3もん）（3かい つかうと こわれる）' },
   guard_ring:  { id: 'guard_ring',  type: 'ring', name: 'まもりの指輪',     price: 330, rarity: 'rare',   shopTier: 2, kind: 'guard',  questions: 3, color: '#ffd24a', desc: '3もんのあいだ ダメージむこう（ぼうぎょむしには きかない）（3かい つかうと こわれる）' },
   revive_ring: { id: 'revive_ring', type: 'ring', name: '復活の指輪',       price: 450, rarity: 'rare',   shopTier: 3, kind: 'revive', healRate: 0.50, color: '#ff6aa8', passive: true, desc: 'もっているだけで HP0のとき じどうでふっかつ（3かい つかうと こわれる）' },
-  genki_ring:  { id: 'genki_ring',  type: 'ring', name: 'げんきの指輪',     price: 270, rarity: 'normal', shopTier: 2, kind: 'ally',   color: '#b88aff', desc: 'つかれた なかまが げんきに！ スペシャルが もう1かい つかえる（3かい つかうと こわれる）' }
+  genki_ring:  { id: 'genki_ring',  type: 'ring', name: 'げんきの指輪',     price: 270, rarity: 'normal', shopTier: 2, kind: 'ally',   color: '#b88aff', desc: 'つかれた なかまが げんきに！ スペシャルが もう1かい つかえる（3かい つかうと こわれる）' },
+  // rev20：伝説の指輪。購入専用（legendGated：宝箱・ミミックの抽選には出ない。店には「伝説のつるぎを装備・魔石9999以上」のときだけ並ぶ）。maxUses：9かい つかうと こわれる（指定がなければ BALANCE.ringMaxUses = 3）
+  legend_ring: { id: 'legend_ring', type: 'ring', name: '伝説の指輪',       price: 9999, rarity: 'super', kind: 'legend', maxUses: 9, legendGated: true, color: '#ffe27a', desc: 'ぜんぶの なかまの スペシャルが いちどに はつどう！（9かい つかうと こわれる）' }
 };
-const RING_IDS = ['power_ring', 'heal_ring', 'time_ring', 'guard_ring', 'revive_ring', 'genki_ring'];
+const RING_IDS = ['power_ring', 'heal_ring', 'time_ring', 'guard_ring', 'revive_ring', 'genki_ring', 'legend_ring'];   // rev20：legend_ring はセーブ検証のために含める（抽選・店の通常プールからは legendGated で除外する）
 
 /* ---------- EQUIP：武器・盾 ---------- */
 // dmgFlat: 与ダメ加算 / dmgRate: 与ダメ倍率 / extraChance・extraRate: 追加ダメージ判定 / timeBonus: 制限時間(秒) / cut: 盾の被ダメ軽減率（0〜1。rev7：固定値の reduce から割合方式へ）
 // rarity: normal / rare / super ／ shopTier: 店に並ぶ段階（BALANCE.trader.tiers）／ price: 店の購入価格
 // fixedShop: true ＝ 常時販売（店に必ず並ぶ）・抽選対象外（宝箱・ミミック・店のランダム枠には出ない。shopTier は付けない）
+// legendGated: true ＝ rev20：伝説の品（伝説の盾・ITEMS の伝説の指輪）。宝箱・ミミックには出ない。店のランダム枠には「伝説のつるぎを装備中 かつ 魔石9999以上」のときだけ混ざる（固定枠ではない。shopTier は付けない）
+// regen: 盾の「まいターン HP回復」の量（rev20：問題が出るたびに startQuestion で回復）
 const EQUIP = {
   wood_stick:    { id: 'wood_stick',    slot: 'weapon', name: '木の棒',         price: 0,   rarity: 'normal', starter: true, desc: 'こうかなし（はじめの ぶき）' },
   bronze_sword:  { id: 'bronze_sword',  slot: 'weapon', name: 'どうのつるぎ',   price: 150, rarity: 'normal', shopTier: 1, dmgFlat: 3,  desc: 'ダメージ +3' },
@@ -1174,7 +1186,9 @@ const EQUIP = {
   steel_shield:   { id: 'steel_shield',   slot: 'shield', name: 'はがねのたて',   price: 330, rarity: 'normal', shopTier: 2, cut: 0.22, desc: 'ダメージ 22%カット' },
   star_shield:    { id: 'star_shield',    slot: 'shield', name: 'ほしのたて',     price: 450, rarity: 'normal', shopTier: 2, cut: 0.20, timeBonus: 8, desc: 'ダメージ 20%カット ／ せいげんじかん +8びょう' },
   ice_shield:     { id: 'ice_shield',     slot: 'shield', name: 'こおりのたて',   price: 540, rarity: 'rare',   shopTier: 3, cut: 0.28, timeBonus: 6, desc: 'ダメージ 28%カット ／ せいげんじかん +6びょう' },
-  dragon_shield:  { id: 'dragon_shield',  slot: 'shield', name: 'ドラゴンのたて', price: 800, rarity: 'super',  shopTier: 3, cut: 0.40, desc: 'ダメージ 40%カット' }
+  dragon_shield:  { id: 'dragon_shield',  slot: 'shield', name: 'ドラゴンのたて', price: 800, rarity: 'super',  shopTier: 3, cut: 0.40, desc: 'ダメージ 40%カット' },
+  // rev20：伝説の盾（購入専用・legendGated）。cut は BALANCE.cutMax（50%）を超えるが、cutRate がこの盾の値をそのまま上限に使う。regen：問題が出るたびに HP+50（最大HPまで）
+  legend_shield:  { id: 'legend_shield',  slot: 'shield', name: '伝説の盾',       price: 9999, rarity: 'super', legendGated: true, cut: 0.70, regen: 50, desc: 'ダメージ 70%カット ／ まいターン HP+50' }
 };
 const WEAPON_IDS = Object.keys(EQUIP).filter(k => EQUIP[k].slot === 'weapon');
 const SHIELD_IDS = Object.keys(EQUIP).filter(k => EQUIP[k].slot === 'shield');
@@ -1202,8 +1216,8 @@ const COMPANIONS = {
             sp: { name: 'ビッグバン', kind: 'nuke', rate: 0.8, flat: 100, short: 'てきのHPの80%か 100の おおきいほう',
                   desc: 'いまの てきに、いまの HPの 80%か 100の うち、おおきいほうの ダメージ（HPが 100いかの てきは たおしきる。はぐれスライムには 1しか はいらない）' } },
   priest: { id: 'priest', name: 'プリースト', color: '#f4f0ff', color2: '#c8a8ff', passive: { kind: 'maxHp', mult: 1.2, label: 'さいだいHP ×1.2' },
-            sp: { name: 'いやしのいのり', kind: 'heal', short: 'HPが ぜんかいふく',
-                  desc: 'HPが ぜんかいふく（すぐに）' } },
+            sp: { name: 'パーフェクトヒール', kind: 'heal', hpMult: 1.5, short: 'HP ぜんかいふく＋さいだいHP 1.5ばい',   // rev19：旧「いやしのいのり」（HP完全回復のみ）を改名・強化
+                  desc: 'HPが ぜんかいふく。さらに この ステージの あいだ さいだいHPが 1.5ばいに なる（2かいめからは かいふくだけ）' } },
   bard:   { id: 'bard',   name: 'バード',     color: '#e8a030', color2: '#9a5a1a', passive: { kind: 'chest', mult: 1.5, label: 'たからばこ ×1.5' },
             sp: { name: 'ちからのうた', kind: 'bard', mult: 2, timeMult: 0.8, short: 'この てきの あいだ ダメージ2ばい・じかん0.8ばい',
                   desc: 'いまの てきと たたかう あいだ、ダメージ 2ばい。そのかわり せいげんじかんは 0.8ばい' } }
@@ -1239,9 +1253,19 @@ const MONSTERS = {
   frost_manticore: { id: 'frost_manticore', name: 'フロストマンティコア', book: 8, tier: 'strong', shape: 'manticore', color: '#7ac8e8', color2: '#3a7aa8', frost: true, special: { name: 'こごえるしっぽ', mult: 1.9, slow: true } },
   ghost_squid: { id: 'ghost_squid', name: 'ゴーストスクイッド', book: 7, tier: 'normal', shape: 'squid', color: '#bfe8ff', color2: '#7aa8d8', ghost: true, special: { name: 'ゴーストタッチ', mult: 1.9, slow: true } },
   metal_almiraj: { id: 'metal_almiraj', name: 'はぐれスライム', book: 3, tier: 'normal', shape: 'slime', color: '#c8d0dc', color2: '#6a7488', metal: true, special: { name: 'はぐれタックル', mult: 1.5 } },
-  // --- rev8：ラスボス（ドラゴンの book 15 を上回る book 20。ドラゴンの色違い＋王冠＋もやで一目で分かる。攻撃は BALANCE.finalBoss.attack の固定値） ---
-  overlord: { id: 'overlord', name: 'やみの りゅうおう', book: 20, tier: 'strong', shape: 'dragon', color: '#3a2468', color2: '#150a2e', scale: 1.4, finalBoss: true, special: { name: 'ほろびの ブレス', mult: 2.2 } }
+  // --- rev19：大魔王（旧 rev8 ラスボス「やみの りゅうおう」を置き換え。id は overlord のまま）。HPは flatHp 9999 固定。見た目は rev8 と同じ（ドラゴンの色違い＋王冠＋もや）。
+  //   通常の反撃・従来の敵スペシャルは行わない（special なし）。攻撃手段は大技（BALANCE.daimaou）と、その初回発動後の先制攻撃＋時間短縮だけ。攻撃力（BALANCE.finalBoss.attack）は表示・互換用 ---
+  overlord: { id: 'overlord', name: 'だいまおう', book: 20, tier: 'strong', shape: 'dragon', color: '#3a2468', color2: '#150a2e', scale: 1.4, finalBoss: true, flatHp: 9999 },
+  // --- rev19：四天王（各ワールドの S12 ボス・ラストダンジョンのフロア0〜3）。HPは flatHp 1000 固定・攻撃は通常のボス式。world＝担当ワールド。
+  //   既存 shape の色違い＋王冠（crownTop）。常時能力（BALANCE.tennou）が攻撃手段のすべてなので special は持たない ---
+  fire_tennou:  { id: 'fire_tennou',  name: 'ほのおの してんのう', book: 15, tier: 'strong', shape: 'dragon',   color: '#e8402a', color2: '#8a1a10', scale: 1.2,  tennou: true, world: 'add', elem: 'fire',  flatHp: 1000 },
+  water_tennou: { id: 'water_tennou', name: 'みずの してんのう',   book: 15, tier: 'strong', shape: 'slime',    color: '#3a7aff', color2: '#1a3aa8', scale: 1.25, tennou: true, world: 'sub', elem: 'water', flatHp: 1000, crown: true },
+  wind_tennou:  { id: 'wind_tennou',  name: 'かぜの してんのう',   book: 15, tier: 'strong', shape: 'griffin',  color: '#4fc86a', color2: '#1f7a3a', scale: 1.2,  tennou: true, world: 'mul', elem: 'wind',  flatHp: 1000 },
+  earth_tennou: { id: 'earth_tennou', name: 'つちの してんのう',   book: 15, tier: 'strong', shape: 'minotaur', color: '#8a5a2a', color2: '#4a2e12', scale: 1.2,  tennou: true, world: 'div', elem: 'earth', flatHp: 1000 }
 };
+// rev19：ワールド → そのワールドの四天王（S12 のボス）
+const TENNOU_BY_WORLD = { add: 'fire_tennou', sub: 'water_tennou', mul: 'wind_tennou', div: 'earth_tennou' };
+const TENNOU_IDS = ['fire_tennou', 'water_tennou', 'wind_tennou', 'earth_tennou'];   // ラストダンジョンの登場順（火→水→風→土）
 
 /* ---------- ワールド（rev8）----------
    4つのワールド。違いは出題される問題だけ（敵・ステージ構成・バトル・店・装備・仲間・報酬は全ワールド共通）。sym はステージ表示などに使う記号。 */
@@ -1341,16 +1365,26 @@ const STAGES = [
   stageDef('へびの しんでん',     8, ['werewolf', 'vapula', 'manticore', 'hippogriff', 'lamia', 'bigeye', 'dark_griffin', 'lamia', 'hippogriff', 'cockatrice', 'bigeye', 'lamia', 'cockatrice'], 'lamia', 'temple'),
   stageDef('かみなりの うみ',     9, ['vapula', 'manticore', 'hippogriff', 'lamia', 'cockatrice', 'bigeye', 'squid', 'werelion', 'frost_manticore', 'lamia', 'squid', 'cockatrice', 'werelion'], 'werelion', 'sea'),
   stageDef('やみの ざんぞう',    10, ['manticore', 'hippogriff', 'lamia', 'cockatrice', 'bigeye', 'squid', 'dark_griffin', 'werelion', 'frost_manticore', 'ghost_squid', 'squid', 'bigeye', 'werelion', 'cockatrice'], 'chimera', 'castle'),
-  stageDef('ドラゴンの すみか',   11, ['hippogriff', 'lamia', 'cockatrice', 'bigeye', 'squid', 'dark_griffin', 'werelion', 'frost_manticore', 'ghost_squid', 'chimera', 'bigeye', 'squid', 'werelion', 'chimera'], 'dragon', 'volcano')
+  // rev19：S12 のボスはワールドごとの四天王（bossByWorld。boss は足し算ワールドの値＝既定）。旧：全ワールド共通のドラゴン（dragon の定義は残す）
+  Object.assign(stageDef('してんのうの すみか', 11, ['hippogriff', 'lamia', 'cockatrice', 'bigeye', 'squid', 'dark_griffin', 'werelion', 'frost_manticore', 'ghost_squid', 'chimera', 'bigeye', 'squid', 'werelion', 'chimera'], TENNOU_BY_WORLD.add, 'volcano'),
+    { bossByWorld: Object.assign({}, TENNOU_BY_WORLD) })
 ];
 const METAL_ID = 'metal_almiraj';
+// rev19：ステージ si（0〜11・FINAL_INDEX）のボスの id。world を省略すると今のワールド。S12 はワールドの四天王（bossByWorld）、それ以外は st.boss
+function stageBossId(si, world) {
+  const st = stageAt(si); if (!st) return null;
+  const w = world != null && own(WORLDS, world) ? world : currentWorld();
+  return st.bossByWorld && own(st.bossByWorld, w) ? st.bossByWorld[w] : st.boss;
+}
 
-/* ---------- ラスボスの特別ステージ（rev8）----------
-   通常ステージ（STAGES・12個）とは別枠。ステージ番号（stageIndex）は FINAL_INDEX（= 12）。全4ワールドの S12 をクリアすると現れる。
-   フロア構成：ボス1戦のみ（enemies が空 → floors = 1）。問題は4演算の混合（BALANCE.finalMix）。宝箱・はぐれスライム・店は出ない。
-   クリアすると progress.finalCleared = true（エンディング）。クリア後もプレイは続けられ、何度でも挑戦できる。 */
+/* ---------- ラストダンジョン（rev8 のラスボスの特別ステージを rev19 で刷新）----------
+   通常ステージ（STAGES・12個）とは別枠。ステージ番号（stageIndex）は FINAL_INDEX（= 12）。全4ワールドの S12 をクリア（＝四天王を全員撃破）すると現れる。
+   rev19 フロア構成：四天王の再登場4連戦（フロア0=火・1=水・2=風・3=土。enemies）→ 大魔王（フロア4＝boss）の全5戦。
+     四天王フロアもボス格で生成する（HP1000固定・ボスの攻撃式・常時能力あり。midBoss 印つき＝撃破してもステージクリアにならず次のフロアへ）。
+     問題：四天王フロアは担当ワールドの S12 の帯（帯11）、大魔王は4演算の混合（BALANCE.finalMix）。宝箱・ミミック・はぐれスライム・店は出ない。
+   大魔王を倒したときだけ progress.finalCleared = true（エンディング）。クリア後もプレイは続けられ、何度でも挑戦できる。 */
 const FINAL_INDEX = STAGES.length;
-const FINAL_STAGE = Object.assign(stageDef('やみの りゅうおうの おうざ', -1, [], 'overlord', 'castle'), { final: true });
+const FINAL_STAGE = Object.assign(stageDef('ラストダンジョン', -1, TENNOU_IDS.slice(), 'overlord', 'castle'), { final: true });
 const FINAL_FALLBACK_TIME = 40;   // ラスボス戦で問題が未生成のときの制限時間の基準（通常は出した問題の帯の time を使う）
 // ステージ番号 → ステージ定義（0〜11 は STAGES、FINAL_INDEX はラスボス。範囲外は undefined）
 function stageAt(i) { return i === FINAL_INDEX ? FINAL_STAGE : STAGES[i]; }
@@ -1417,29 +1451,37 @@ function createHero(companionId) {
   };
 }
 // rev13：指輪の入手（宝箱・店・選択画面すべてここ経由）。装備して残り回数を満タン（ringMaxUses）に戻す。id が null なら指輪なし（ringUses も null）
+// rev20：指輪ごとの使用回数の上限。ITEMS[id].maxUses（伝説の指輪＝9）があればそれ、なければ BALANCE.ringMaxUses（3）。未知の id でも 3
+function ringMaxOf(id) { return (own(ITEMS, id) && ITEMS[id].maxUses) || BALANCE.ringMaxUses; }
 function setRing(hero, id) {
   hero.ring = id || null;
-  hero.ringUses = id ? BALANCE.ringMaxUses : null;
+  hero.ringUses = id ? ringMaxOf(id) : null;
 }
 // rev13：指輪を1回分消費する。壊れたら（残り0）手放して true を返す。残り回数が異常値でも満タンから数える
 function consumeRing(hero) {
   if (!hero.ring) return false;
-  const left = (isInt(hero.ringUses) && hero.ringUses >= 1 ? hero.ringUses : BALANCE.ringMaxUses) - 1;
+  const left = (isInt(hero.ringUses) && hero.ringUses >= 1 ? hero.ringUses : ringMaxOf(hero.ring)) - 1;   // rev20：満タン既定値は指輪ごとの上限
   if (left <= 0) { hero.ring = null; hero.ringUses = null; return true; }
   hero.ringUses = left;
   return false;
 }
 // レベルと仲間からステータスを作り直す（仲間変更・読み込み時）。rev10：最大HP・攻撃・防御はレベルから heroStatsAt で再計算し、仲間倍率を掛ける（旧セーブも自動で新式になる）
+// rev19：プリーストのパーフェクトヒール（ステージ内の一時効果 state.run.perfectHeal）による最大HPの倍率。対象は state.hero だけ（ほかの勇者オブジェクトには掛けない）
+function perfectHealMult(hero) {
+  return hero && hero === state.hero && state.run && state.run.perfectHeal ? (COMPANIONS.priest.sp.hpMult || 1) : 1;
+}
+// rev19：最大HP = レベル基礎値 → 仲間の常時倍率（effectiveStats）→ パーフェクトヒール ×1.5（applyMult＝切り上げ）の順
+function heroMaxHpOf(hero, s) { return applyMult(s.maxHp, perfectHealMult(hero)); }
 function applyCompanionStats(hero) {
   const s = effectiveStats(hero.level, hero.companion);
-  hero.maxHp = s.maxHp; hero.attack = s.attack; hero.defense = s.defense;
+  hero.maxHp = heroMaxHpOf(hero, s); hero.attack = s.attack; hero.defense = s.defense;
   hero.hp = Math.min(Math.max(hero.hp, 0), hero.maxHp);
 }
 function levelUpHero(hero) {
   const before = { maxHp: hero.maxHp, attack: hero.attack, defense: hero.defense };
   hero.level += 1;
   const s = effectiveStats(hero.level, hero.companion);
-  hero.maxHp = s.maxHp; hero.attack = s.attack; hero.defense = s.defense;
+  hero.maxHp = heroMaxHpOf(hero, s); hero.attack = s.attack; hero.defense = s.defense;   // rev19：パーフェクトヒール中は ×1.5 を保つ
   const hpGain = hero.maxHp - before.maxHp;
   const heal = hpGain + Math.round(hero.maxHp * BALANCE.levelUpHealRate);
   const hpBefore = hero.hp;
@@ -1475,7 +1517,13 @@ function gainStones(amount, hero) {
    ===================================================================== */
 const state = {};
 function freshStats() { return { correct: 0, wrong: 0, timeout: 0, total: 0, defeated: 0, chests: 0, maxLevel: 1 }; }
-function freshRun() { return { tired: false, guards: 0, pauses: BALANCE.pause.perStage }; }
+function freshRun() { return { tired: false, guards: 0, pauses: BALANCE.pause.perStage, perfectHeal: false }; }   // rev19：perfectHeal＝パーフェクトヒールの最大HP×1.5 が有効（ステージ内だけ・セーブしない）
+// rev19：パーフェクトヒールの効果を終える（ステージを出るとき）。最大HPを通常に戻し、HPは新しい最大HPまでに収める
+function endPerfectHeal() {
+  if (!state.run || !state.run.perfectHeal) return;
+  state.run.perfectHeal = false;
+  if (state.hero) applyCompanionStats(state.hero);
+}
 // rev8：進行状況（クリア記録・買い物の導線）はワールドごと。progress.worlds[ワールドid] = { cleared, shopDue, shopSession }、progress.finalCleared = ラスボス撃破済み。
 //   cleared：クリア済みステージ番号 ／ shopDue：クリア済みでまだ買い物をしていないステージ番号の配列（複数保持）／ shopSession：いま開いている店の保存済みセッション（なければ null）
 //   progress.cleared / shopDue / shopSession は「いま選んでいるワールド（state.world）の記録」への別名（getter/setter。セーブには含めない＝worlds だけを保存する）。
@@ -1507,6 +1555,8 @@ function resetState(keepHero) {
     timeLeft: 0, timeLimit: 0, slowNext: false, curSlow: false, locked: false, paused: false,
     chest: null, shop: null, pending: null, queue: [], resume: null, mimicFight: false,
     bossDefeated: false,     // ボス撃破でステージクリア確定（その後のミミック戦で倒れてもクリア）
+    lastRegen: null,         // rev20：直近の startQuestion での盾の毎ターン回復 { amount, hpBefore, hpAfter }（盾の regen。まだ問題が出ていなければ null）
+    preStrike: null,         // rev19：いまの問題の開始時に受けた先制攻撃（四天王・大技発動後の大魔王）の記録。なければ null
     run: freshRun(), stats: freshStats(), progress, active
   });
 }
@@ -1549,11 +1599,12 @@ function validateSave(o) {
   if (!own(EQUIP, o.weapon) || EQUIP[o.weapon].slot !== 'weapon' || !own(EQUIP, o.shield) || EQUIP[o.shield].slot !== 'shield') return null;
   if (!isInt(o.herbs) || o.herbs < 0 || o.herbs > BALANCE.herbMax) return null;
   if (o.ring !== null && (typeof o.ring !== 'string' || RING_IDS.indexOf(o.ring) < 0 || !own(ITEMS, o.ring) || ITEMS[o.ring].type !== 'ring')) return null;
-  // rev13：ringUses は任意項目。指輪ありで項目なし（旧セーブ）→ 残り満タン。指輪ありで項目あり → 1〜ringMaxUses の整数。指輪なしなら無視（null）
+  // rev13：ringUses は任意項目。指輪ありで項目なし（旧セーブ）→ 残り満タン。指輪ありで項目あり → 1〜その指輪の上限（ringMaxOf）の整数。指輪なしなら無視（null）
   let ringUses = null;
   if (o.ring !== null) {
-    if (o.ringUses === undefined || o.ringUses === null) ringUses = BALANCE.ringMaxUses;
-    else if (isInt(o.ringUses) && o.ringUses >= 1 && o.ringUses <= BALANCE.ringMaxUses) ringUses = o.ringUses;
+    // rev20：上限は指輪ごと（既存の指輪 3・伝説の指輪 9）
+    if (o.ringUses === undefined || o.ringUses === null) ringUses = ringMaxOf(o.ring);
+    else if (isInt(o.ringUses) && o.ringUses >= 1 && o.ringUses <= ringMaxOf(o.ring)) ringUses = o.ringUses;
     else return null;
   }
   if (!own(COMPANIONS, o.companion)) return null;
@@ -1614,9 +1665,12 @@ function validateShopSession(s, shopDue) {
     seen[x.kind + ':' + x.id] = true;
     offers.push({ kind: x.kind, id: x.id, price: d.price, rarity: d.rarity || 'normal', sold: x.sold });
   }
+  // rev20：legendGated の品（伝説の指輪・伝説の盾）の offer は通常品として数える（出現条件は作成時だけの判定なので、ここでは再検証しない）
   // rev17：構成の整合性。固定枠は最大1件で必ず先頭（index 0）・通常品は最大 BALANCE.trader.offers 件（rev16 以前の通常4件セッションはそのまま通る）
   const fixedIdx = offers.map((x, i) => defOf(x.kind, x.id).fixedShop ? i : -1).filter(i => i >= 0);
   if (fixedIdx.length > 1 || (fixedIdx.length === 1 && fixedIdx[0] !== 0)) return null;
+  // rev20：固定枠（伝説のつるぎ）と伝説品（legendGated）の同居は enterShop の生成では成立しない（伝説品はつるぎ装備時だけ、その場合は固定枠なし）。改変セーブ対策として不正扱い
+  if (fixedIdx.length === 1 && offers.some(x => defOf(x.kind, x.id).legendGated)) return null;
   if (offers.length - fixedIdx.length > BALANCE.trader.offers) return null;
   const soldN = offers.filter(x => x.sold).length;
   if (soldN > 1 || typeof s.boughtMain !== 'boolean') return null;
@@ -1673,8 +1727,8 @@ function setCompanion(companionId) {
   if (!own(COMPANIONS, companionId)) return { ok: false, reason: 'companion' };
   if (state.phase !== 'title' && state.phase !== 'worldSelect' && state.phase !== 'stageSelect') return { ok: false, reason: 'phase' };
   const h = state.hero;
+  state.run = freshRun();   // rev19：先に run を戻す（パーフェクトヒールの×1.5 を新しい最大HPに持ち込まない）
   h.companion = companionId; applyCompanionStats(h);
-  state.run = freshRun();
   autoSave();
   return { ok: true, companion: companionId };
 }
@@ -1861,6 +1915,13 @@ function finalProblem(prevKey) {
   pr.time = band.time; pr.world = w; pr.bandIdx = idx;
   return pr;
 }
+// rev19：ラストダンジョンの四天王フロアの問題＝担当ワールド（enemy.world）の S12 の帯（帯11）。time＝その帯の制限時間（getTimeLimit が使う）
+function tennouFinalProblem(enemy, prevKey) {
+  const w = own(WORLD_BANDS, enemy.world) ? enemy.world : 'add', idx = STAGES.length - 1, band = bandFor(w, idx);
+  const pr = problemFor(w, band, prevKey);
+  pr.time = band.time; pr.world = w; pr.bandIdx = idx;
+  return pr;
+}
 // インド式プール：種類A（11〜19 × 11〜19）と 種類B（5で終わる同じ数同士 n×n）を INDO.mixA : 残り で混ぜる。rev7：はぐれスライム専用（ステージの帯からは到達しない）。rev8：全ワールド共通で同じ扱い
 function generateIndoProblem(prevKey) {
   if (prevKey === undefined && state.problem) prevKey = state.problem.key;
@@ -1879,6 +1940,7 @@ function generateProblem(bandIdx, prevKey, world) {
   if (prevKey === undefined && state.problem) prevKey = state.problem.key;
   if (bandIdx && typeof bandIdx === 'object') {
     if (bandIdx.metal) return generateIndoProblem(prevKey);
+    if (isFinalStage() && bandIdx.tennou) return tennouFinalProblem(bandIdx, prevKey);   // rev19：ラストダンジョンの四天王は担当ワールドの S12 の帯
     if (isFinalStage()) return finalProblem(prevKey);
     bandIdx = bandIndexFor();
   }
@@ -1894,7 +1956,7 @@ function hasBuff(kind, hero) { return heroBuffs(hero, kind).length > 0; }
 
 // 制限時間（秒）。順序に依存しない一意の式：
 //   ① 基準時間 + 武器・盾の常時延長 → ② ニンジャ同行の常時倍率（切り上げ）→ ③ スペシャルの倍率（ニンジャ2倍・バード0.8倍）
-//   → ④ 敵スペシャル（じかんをちぢめる）の短縮 → ⑤ 四捨五入（最低5秒）→ ⑥ 時間の指輪の延長秒数
+//   → ④ 敵スペシャル（じかんをちぢめる）の短縮・rev19 の敵側効果（四天王 2/3・大魔王の時間短縮。enemyTimeMult）→ ⑤ 四捨五入（最低5秒）→ ⑥ 時間の指輪の延長秒数
 // はぐれスライム（metal）は、時間の基準 = そのステージの通常問題の制限時間 × metal.timeMult（0.5）。②〜⑥は通常と同じ。
 // 基準時間に武器・盾の常時延長 → 仲間の常時倍率（切り上げ）を掛けた値（バフ・敵スペシャル前）
 function passiveTime(base, hero) {
@@ -1911,6 +1973,24 @@ function stageTimeLimit(stageIndex, hero, world) {
   const st = stageAt(stageIndex); if (!st || st.final) return 0;
   return Math.max(5, Math.round(passiveTime(bandFor(world != null ? world : currentWorld(), st.band).time, hero)));
 }
+// rev19：敵側の制限時間倍率（getTimeLimit の④）。四天王 ×2/3（常時）／大魔王：daimaouTimeMult（発動ターン・初回発動後の毎問 ×1/2、ニンジャ同行時 ×1/4。累積しない）
+function enemyTimeMult(e, hero) {
+  if (!e || typeof e !== 'object') return 1;
+  let m = 1;
+  if (e.tennou) m *= BALANCE.tennou.timeMult;
+  if (e.dm) m *= daimaouTimeMult(e, hero);
+  return m;
+}
+// rev19：大魔王戦のいまの問題の時間倍率。いまの問題は (turns+1) 問目。大技の発動ターン（3の倍数問目）か初回発動後なら ×1/2（ニンジャ同行時 ×1/4）、それ以外は 1。
+//   状態（turns・firedOnce・同行の仲間）から毎回同じ値を出すだけ（冪等。再計算しても二重に掛からない）
+function daimaouTimeMult(e, hero) {
+  const dm = e && e.dm, D = BALANCE.daimaou;
+  if (!dm) return 1;
+  const fireTurn = (dm.turns + 1) % D.every === 0;
+  if (!dm.firedOnce && !fireTurn) return 1;
+  const h = hero || state.hero;
+  return DAIMAOU_KIND[h && h.companion] === 'timecut' ? D.ninjaTimeMult : D.timeMult;
+}
 function getTimeLimit(enemy, hero, slow) {
   const e = (enemy && typeof enemy === 'object') ? enemy : state.enemy;
   hero = hero || state.hero;
@@ -1920,6 +2000,7 @@ function getTimeLimit(enemy, hero, slow) {
   t = passiveTime(t, hero);
   hero.buffs.forEach(b => { if (b.timeMult) t *= b.timeMult; });
   if (slow) t *= BALANCE.slowFactor;
+  t *= enemyTimeMult(e, hero);   // rev19：④の敵側効果（四天王 2/3・大魔王の時間短縮）。状態から毎回同じ値を出すだけなので再計算しても二重に掛からない
   t = Math.max(5, Math.round(t));
   hero.buffs.forEach(b => { if (b.sec) t += b.sec; });
   return t;
@@ -1954,7 +2035,11 @@ function cutRate(hero) {
   hero = hero || state.hero;
   const sh = equipOf(hero.shield) || {};
   const r = Number(sh.cut) || 0;
-  return clamp(Math.round(r * 100) / 100, 0, BALANCE.cutMax);
+  // rev20：伝説の盾（legendGated・cut 70%）だけは cutMax（50%）を超えてよく、その盾の cut 自身を上限にする。既存の盾（最大40%）は従来どおり 0〜cutMax（cut を 50% 超に書き換えても 50% で止まる安全弁のまま）。
+  //   ナイトの×1.2 は cut に掛からない（rev10 で防御力側＝effectiveStats に移った）ので、ナイト同行でも盾単体の値のまま
+  const rr = Math.round(r * 100) / 100;
+  const cap = sh.legendGated ? Math.max(BALANCE.cutMax, rr) : BALANCE.cutMax;
+  return clamp(rr, 0, cap);
 }
 // 勇者が受けるダメージ。opts: { mult（技倍率）, pierce（防御無視：盾のカット・防御力の引き算・ガード・ナイトの無効・まもりの指輪すべて無効） }
 // rev10：ダメージ = max(1, round( round(敵の攻撃 × 技倍率) × (1 − cutRate) ) − 防御力)。盾の%カットのあとに防御力（displayDefense(hero.defense)。ナイト同行の×1.2 込み）を固定値で引く。
@@ -2005,7 +2090,7 @@ function createEnemy(id, orderIdx, isBoss, stageIdx) {
   const metal = !!m.metal;
   let hp, atk;
   if (isBoss) {
-    hp = m.book * BALANCE.hpPerBook * BALANCE.boss.hp;
+    hp = m.flatHp > 0 ? m.flatHp : m.book * BALANCE.hpPerBook * BALANCE.boss.hp;   // rev19：固定HP（四天王 1000・大魔王 9999）があればボスの式より優先
     atk = m.finalBoss ? BALANCE.finalBoss.attack                                                   // rev8：ラスボスの攻撃は固定値（BALANCE.finalBoss.attack）
       : monsterAttackBase({ book: stageRepBook(stageIdx) }, stageIdx) * BALANCE.boss.attack;   // rev7：そのステージの通常敵の代表攻撃 × boss.attack（ボス自身の本の体力は攻撃に使わない）
   } else {
@@ -2016,18 +2101,29 @@ function createEnemy(id, orderIdx, isBoss, stageIdx) {
   let xp = rw.xp, stones = rw.stones;
   if (metal && !isBoss) { xp *= BALANCE.metal.rewardMult; stones *= BALANCE.metal.rewardMult; }
   hp = Math.max(1, Math.round(hp));
-  return {
+  const e = {
     id, name: m.name, shape: m.shape, color: m.color, color2: m.color2, scale: m.scale || 1,
     head: m.head, crown: !!m.crown, dark: !!m.dark, frost: !!m.frost, ghost: !!m.ghost, finalBoss: !!m.finalBoss,
+    tennou: !!m.tennou, world: m.world || null, elem: m.elem || null,   // rev19：四天王の印・担当ワールド・属性
     maxHp: hp, hp, attack: Math.round(atk), xp: Math.round(xp), stones: Math.round(stones),
     tier: isBoss ? 'boss' : m.tier, isBoss: !!isBoss, metal,
     special: Object.assign({}, m.special), attackCount: 0, orderIdx
   };
+  // rev19：大魔王の大技の状態（敵オブジェクト側に持つ）。turns＝解決した問題数／firedOnce＝大技が一度でも発動した／kind・left＝持続系の大技の種類と残り問題数（ニンジャの大技は持続なし）
+  if (m.finalBoss) e.dm = { turns: 0, firedOnce: false, kind: null, left: 0, fires: 0 };
+  return e;
 }
 function spawnFloorEnemy(i) {
   const st = stageAt(state.stageIndex);   // rev8：ラスボスのステージ（FINAL_INDEX）も含む
+  if (st.final) {
+    // rev19：ラストダンジョン。フロア0〜3は四天王（ボス格で生成・midBoss＝撃破してもステージクリアにしない）、最後のフロアが大魔王。はぐれスライムは出ない（抽選しない）
+    const last = i === st.floors - 1;
+    const fe = createEnemy(last ? st.boss : st.enemies[i], i, true, state.stageIndex);
+    if (!last) fe.midBoss = true;
+    return fe;
+  }
   const isBoss = i === st.floors - 1;
-  let id = isBoss ? st.boss : st.enemies[i];
+  let id = isBoss ? stageBossId(state.stageIndex) : st.enemies[i];   // rev19：S12 のボスはワールドの四天王
   if (!isBoss && chance(BALANCE.metal.chance)) id = METAL_ID;
   return createEnemy(id, i, isBoss, state.stageIndex);
 }
@@ -2070,13 +2166,28 @@ function enterFloor(i) {
 }
 function beginBattle() { state.phase = 'battle'; startQuestion(); }
 function startQuestion() {
-  const hero = state.hero;
-  state.problem = generateProblem(state.enemy || bandIndexFor());   // はぐれスライムはインド式プール、それ以外はステージの帯
+  const hero = state.hero, enemy = state.enemy;
+  // rev20：盾の「まいターン HP回復」（伝説の盾 regen 50）。新しい問題が出るたび、先制攻撃より前に回復する（戦闘中・勇者が生きているときだけ。最大HPまで）。
+  //   テスト・表示用に state.lastRegen = { amount（実際に回復した量）, hpBefore, hpAfter } を残す。regen のない盾・戦闘外では amount 0
+  { const rg = (equipOf(hero.shield) || {}).regen || 0, hp0 = hero.hp;
+    if (rg > 0 && enemy && state.phase === 'battle' && hero.hp > 0) hero.hp = Math.min(hero.maxHp, hero.hp + rg);
+    state.lastRegen = { amount: hero.hp - hp0, hpBefore: hp0, hpAfter: hero.hp }; }
+  state.problem = generateProblem(enemy || bandIndexFor());   // はぐれスライムはインド式プール、それ以外はステージの帯
   state.input = '';
   state.curSlow = state.slowNext;            // 今の問題が「じかんちぢみ」を受けているか（途中で制限時間を再計算するときに使う）
-  const limit = getTimeLimit(state.enemy, hero, state.curSlow);
+  // rev19：大魔王の大技が一度でも発動したあとの問題は先制攻撃あり（時間倍率は getTimeLimit → enemyTimeMult が状態から出す）
+  const dmActive = !!(enemy && enemy.dm && enemy.dm.firedOnce);
+  const limit = getTimeLimit(enemy, hero, state.curSlow);
   state.slowNext = false;
   state.timeLimit = limit; state.timeLeft = limit;
+  // rev19：先制攻撃（四天王：毎問／大魔王：大技の初回発動後の毎問）。固定ダメージ・軽減なし（盾・防御・ガード系は効かない）。HP0 の処理（復活の指輪・ゲームオーバー）は damageHero のまま
+  state.preStrike = null;
+  if (enemy && (enemy.tennou || dmActive)) {
+    const dmg = enemy.tennou ? BALANCE.tennou.preStrike : BALANCE.daimaou.preStrike;
+    const ps = { enemyId: enemy.id, damage: dmg, heroHpBefore: hero.hp, heroHpAfter: hero.hp, heroDown: false, revived: false, shown: false };
+    state.preStrike = ps;
+    damageHero(dmg, ps);   // 倒れた（ゲームオーバー）ときは phase = 'gameOver'・problem = null になる
+  }
 }
 function proceed() {
   state.chest = null; state.mimicFight = false;
@@ -2099,6 +2210,7 @@ function recordClear(stageIndex, dueShop) {
 }
 function clearStage() {
   state.phase = 'stageClear'; state.problem = null; state.input = ''; state.paused = false;
+  endPerfectHeal();                           // rev19：ステージが終わったら パーフェクトヒールの最大HP×1.5 も終わる
   recordClear(state.stageIndex, false);       // ボス撃破時に記録済み（念のため再確認。shopDue は触らない）
 }
 // クリア画面から先へ：トレジャーハンターに会う（afterClearChance）→ 買い物 → ステージ選択
@@ -2127,6 +2239,7 @@ function visitTrader(stageIndex) {
   return { ok: true, stageIndex: due, phase: state.phase };
 }
 function toStageSelect() {
+  endPerfectHeal();   // rev19：ステージを出ると パーフェクトヒールの効果は消える
   state.phase = 'stageSelect'; state.problem = null; state.input = ''; state.enemy = null; state.paused = false;
   state.shop = null; state.chest = null; state.pending = null; state.queue = [];
   autoSave();
@@ -2134,6 +2247,7 @@ function toStageSelect() {
 }
 // rev8：ワールド選択画面へ（ステージ選択・クリア・ゲームオーバーなどから）
 function toWorldSelect() {
+  endPerfectHeal();   // rev19
   state.phase = 'worldSelect'; state.problem = null; state.input = ''; state.enemy = null; state.paused = false;
   state.shop = null; state.chest = null; state.pending = null; state.queue = [];
   autoSave();
@@ -2155,6 +2269,7 @@ function worldStatus(worldId) {
 // rev8：ラスボスの出現条件＝全4ワールドで S12（最後のステージ）のボスを撃破済み
 function finalUnlocked() { return WORLD_IDS.every(w => worldStatus(w).done); }
 function toTitle() {
+  endPerfectHeal();   // rev19
   state.phase = 'title'; state.problem = null; state.input = ''; state.enemy = null; state.paused = false;
   state.shop = null; state.chest = null; state.pending = null; state.queue = [];
   autoSave();
@@ -2167,6 +2282,7 @@ function gameOver() {
   if (state.phase === 'gameOver') return;
   const h = state.hero;
   state.phase = 'gameOver'; state.problem = null; state.input = ''; state.paused = false;
+  endPerfectHeal();   // rev19：ゲームオーバーでステージは終わり（最大HP×1.5 を戻してから全回復）
   h.hp = h.maxHp; autoSave();
 }
 
@@ -2230,6 +2346,7 @@ function newEvent(kind) {
     heroHpBefore: hero.hp, heroHpAfter: hero.hp, enemyHpBefore: enemy.hp, enemyHpAfter: enemy.hp,
     damage: 0, extraDamage: 0, lightning: false, multiplier: 1, drained: 0, buffed: false,
     enemyAttack: null, fled: false, defeated: false, heroDown: false, revived: false,
+    noCounter: false, nullified: null, daimaou: null, preStrike: null,   // rev19：反撃なし（四天王・大魔王）／大魔王の大技で与ダメージ無効／大魔王のターン記録／次の問題の先制攻撃
     xp: 0, stones: 0, levelUps: [], companionRecovered: false, chest: false, expired: [], phaseAfter: null
   };
 }
@@ -2237,6 +2354,7 @@ function newEvent(kind) {
 function resolveQuestion(kind) {
   const hero = state.hero, enemy = state.enemy;
   const ev = newEvent(kind);
+  const psBefore = state.preStrike;   // rev19：この解決のあとに新しい先制攻撃が起きたかを見分ける
   state.stats.total += 1;
   if (kind === 'correct') {
     state.stats.correct += 1;
@@ -2247,8 +2365,10 @@ function resolveQuestion(kind) {
     if (w.extraChance && chance(w.extraChance)) { extra = Math.max(1, Math.round(base * (w.extraRate || 0.5))); ev.lightning = true; }
     ev.multiplier = base;
     ev.speedMult = calcSpeedMult(state.timeLeft, state.timeLimit);   // rev5：画面表示用に速さ倍率だけを記録（ダメージ計算は calcHeroDamage 内で同じ値を掛けている）
-    const total = applyEnemyReduction(base + extra, enemy);
+    let total = applyEnemyReduction(base + extra, enemy);
     ev.damage = applyEnemyReduction(base, enemy); ev.extraDamage = total - ev.damage;
+    { const gate = bossDamageGate(total, enemy);   // rev19：大魔王の大技（メイジ：ダメージ無効／バード：400未満は無効）。1回の与ダメージ合計（通常＋いなずま）で判定
+      if (gate) { total = 0; ev.damage = 0; ev.extraDamage = 0; ev.nullified = gate; } }
     if (ev.extraDamage <= 0) ev.lightning = false;   // rev10：はぐれスライムは1回の正解＝合計1なので、いなずまの追加ダメージ（0）の演出は出さない
     const dealt = Math.min(enemy.hp, total);
     enemy.hp = Math.max(0, enemy.hp - total);
@@ -2264,8 +2384,10 @@ function resolveQuestion(kind) {
   } else {
     if (kind === 'timeout') state.stats.timeout += 1; else state.stats.wrong += 1;
     if (enemy.metal && !enemy.isBoss) enemyFlees(ev);   // rev6：はぐれスライムは不正解・時間切れで逃げる（攻撃なし）
+    else if (noCounterEnemy(enemy)) { ev.enemyAttack = null; ev.noCounter = true; }   // rev19：四天王・大魔王は通常の反撃をしない（攻撃手段は常時能力・大技だけ）
     else enemyAttacks(ev);
   }
+  if (!ev.defeated && enemy.dm && state.phase === 'battle') daimaouTurn(ev);   // rev19：大魔王戦の1ターン（持続系の大技の消化 → 3問ごとの大技）
   if (ev.fled) {
     ev.expired = tickBuffs();
     proceed();                                          // 報酬・宝箱なし。次のフロアへ（最後の通常フロアならボスフロア）。次の問題は enterFloor→startQuestion が用意する
@@ -2276,9 +2398,84 @@ function resolveQuestion(kind) {
     ev.expired = tickBuffs();
     if (state.phase === 'battle') startQuestion();
   }
+  if (state.preStrike && state.preStrike !== psBefore) attachPreStrike(ev, state.preStrike);   // rev19：この解決のあとに始まった問題で受けた先制攻撃
   ev.phaseAfter = state.phase;
   autoSave();
   return ev;
+}
+// rev19：先制攻撃の記録をイベントに付ける（倒れた・復活したら、イベント側の印にも反映する）
+function attachPreStrike(ev, ps) {
+  ev.preStrike = ps;
+  if (ps.heroDown) { ev.heroDown = true; ev.heroHpAfter = 0; }
+  else ev.heroHpAfter = state.hero.hp;
+}
+
+/* ---------- rev19：四天王・大魔王 ---------- */
+// 通常の反撃（enemyAttacks）をしない敵：四天王・大魔王
+function noCounterEnemy(e) { return !!(e && (e.tennou || e.finalBoss)); }
+// 大魔王の大技の内容（同行中の仲間で決まる）
+const DAIMAOU_KIND = { knight: 'percent', priest: 'percent', hunter: 'poison', mage: 'invincible', bard: 'threshold', ninja: 'timecut' };
+const DAIMAOU_NAME = { percent: 'いのちけずり', poison: 'もうどくの きり', invincible: 'まほうバリア', threshold: 'てっかべ', timecut: 'ときけずり' };
+// 大技の説明（発動時の一言。rev15 の方針で wrap なし → 1行に収まる長さにする）
+const DAIMAOU_DESC = { percent: 'HPの 99%の ダメージ！', poison: 'どく！ 5もん ダメージ', invincible: '5もん ダメージが きかない', threshold: '5もん 400みまんは きかない', timecut: 'じかんが ずっと 1/4に！' };
+// 大魔王への与ダメージの判定（メイジの大技＝無効／バードの大技＝400未満は無効）。無効なら理由（'invincible' / 'threshold'）、通るなら null
+function bossDamageGate(dmg, enemy) {
+  const dm = enemy && enemy.dm;
+  if (!dm || !(dm.left > 0) || !(dmg > 0)) return null;
+  if (dm.kind === 'invincible') return 'invincible';
+  if (dm.kind === 'threshold' && dmg < BALANCE.daimaou.threshold) return 'threshold';
+  return null;
+}
+// 大魔王の状態（テスト・画面用）。大魔王戦でなければ active: false
+function daimaouStatus(enemy) {
+  const e = enemy || state.enemy, dm = e && e.dm, D = BALANCE.daimaou;
+  if (!dm) return { active: false };
+  return { active: true, turns: dm.turns, turnsLeft: D.every - (dm.turns % D.every), firedOnce: dm.firedOnce, fires: dm.fires,
+    kind: dm.left > 0 ? dm.kind : null, left: dm.left > 0 ? dm.left : 0, timeMult: daimaouTimeMult(e) };
+}
+// 大技までのカウントダウンの文言（戦闘画面に常時表示）。大魔王戦でなければ ''
+function daimaouCountdownText(enemy) {
+  const s = daimaouStatus(enemy);
+  return s.active ? 'だいまおうの 大技まで あと' + s.turnsLeft + 'ターン' : '';
+}
+// 大魔王戦の1ターン（問題を1つ解決するたび。撃破時は呼ばない）：
+//   ① この問題に効いていた持続系の大技を消化（毒なら calcDamageTaken(99) のダメージ）して残りを1減らす → ② ターンを進め、3の倍数なら大技を発動（持続系は次の問題から5問。再発動は上書き）
+function daimaouTurn(ev) {
+  const hero = state.hero, enemy = state.enemy, dm = enemy.dm, D = BALANCE.daimaou;
+  const out = { fired: false, kind: null, name: null, damage: 0, blocked: false, knightGuard: false, poisonDamage: 0, poisonLeft: 0, turnsLeft: 0, revived: false, heroDown: false };
+  ev.daimaou = out;
+  const hit = (dmg) => {   // 勇者へのダメージ（復活の指輪・ゲームオーバーは damageHero のまま）
+    const r = { heroHpAfter: hero.hp, heroDown: false, revived: false };
+    damageHero(dmg, r);
+    if (r.revived) { out.revived = true; out.ringBroken = !!r.ringBroken; out.ringName = r.ringName; }
+    if (r.heroDown) { out.heroDown = true; ev.heroDown = true; ev.heroHpAfter = 0; } else ev.heroHpAfter = hero.hp;
+  };
+  if (dm.left > 0) {
+    if (dm.kind === 'poison') { const d = calcDamageTaken(D.poison, hero, {}); out.poisonDamage = d; if (d > 0) hit(d); }
+    dm.left -= 1;
+    out.poisonLeft = dm.kind === 'poison' ? dm.left : 0;
+    if (dm.left <= 0) { out.expired = dm.kind; dm.left = 0; }
+  }
+  if (state.phase !== 'battle') { out.turnsLeft = D.every - (dm.turns % D.every); return out; }   // 毒で倒れた（ゲームオーバー）→ 大技は出さない
+  dm.turns += 1;
+  if (dm.turns % D.every === 0) {
+    const kind = DAIMAOU_KIND[hero.companion] || 'percent';
+    dm.firedOnce = true; dm.fires += 1; dm.kind = kind; dm.left = 0;
+    out.fired = true; out.kind = kind; out.name = DAIMAOU_NAME[kind];
+    if (kind === 'percent') {
+      // 現在HPの99%（切り捨て）。盾・防御では軽減しない。まもりの指輪（消費なし）→ ナイトのガード（1回消費）の順で無効化できる
+      const viaBuff = hasBuff('guard', hero), viaKnight = !viaBuff && state.run.guards > 0;
+      if (viaBuff || viaKnight) {
+        if (viaKnight) state.run.guards -= 1;
+        out.blocked = true; out.knightGuard = viaKnight; out.guardsLeft = state.run.guards;
+      } else {
+        out.damage = Math.floor(hero.hp * D.percentPct / 100);
+        if (out.damage > 0) hit(out.damage);
+      }
+    } else if (kind !== 'timecut') dm.left = D.duration;   // 毒・無効・閾値：次の問題から5問。ニンジャ（timecut）は持続なし（時間倍率は daimaouTimeMult に一本化）
+  }
+  out.turnsLeft = D.every - (dm.turns % D.every);
+  return out;
 }
 
 // 問題数で切れるバフ（指輪など）を1つ進める。「今の敵の間」バフ（scope:'enemy'）は問題数では切れない
@@ -2351,7 +2548,7 @@ function chestChance(hero, floors) {
 function defeatEnemy(ev) {
   const hero = state.hero, enemy = state.enemy;
   ev.defeated = true; state.stats.defeated += 1;
-  if (enemy.isBoss && !state.mimicFight) { state.bossDefeated = true; recordClear(state.stageIndex, true); }   // クリア記録はボスを倒した時点で確定（宝箱より前）
+  if (enemy.isBoss && !enemy.midBoss && !state.mimicFight) { state.bossDefeated = true; recordClear(state.stageIndex, true); }   // クリア記録はボスを倒した時点で確定（宝箱より前）。rev19：ラストダンジョンの四天王（midBoss）はクリアにしない（次のフロアへ）
   ev.xp = enemy.xp;
   ev.stones = gainStones(enemy.stones, hero);
   const g = gainXp(ev.xp, hero);
@@ -2403,8 +2600,9 @@ function castSpecial() {
   if (state.phase !== 'battle' || !enemy || !state.problem || state.paused) return fail('phase');
   const c = COMPANIONS[hero.companion], sp = c.sp;
   if (state.run.tired) return fail('used');
-  if (sp.kind === 'heal' && hero.hp >= hero.maxHp) return fail('full');
+  if (sp.kind === 'heal' && hero.hp >= hero.maxHp && state.run.perfectHeal) return fail('full');   // rev19：HP満タンでも、最大HP×1.5 がまだなら使える
   state.run.tired = true;
+  const psBefore = state.preStrike;
   const ev = { ok: true, kind: sp.kind, name: sp.name, companion: c.id, heroHpBefore: hero.hp, heroHpAfter: hero.hp,
     enemyHpBefore: enemy.hp, enemyHpAfter: enemy.hp, damage: 0, defeated: false, xp: 0, stones: 0, levelUps: [], companionRecovered: false, chest: false, guards: 0 };
   // げんきの指輪で再発動したとき、前のスペシャルのバフが重ならないよう先に取り除く（ガード残り回数は下で代入＝リセット）
@@ -2415,15 +2613,23 @@ function castSpecial() {
     case 'time':  buff({ kind: 'time', timeMult: sp.timeMult }); refreshCurrentTime(); break;
     case 'mult':  buff({ kind: 'mult', mult: sp.mult, drain: sp.drain || 0 }); break;
     case 'bard':  buff({ kind: 'mult', mult: sp.mult, timeMult: sp.timeMult }); refreshCurrentTime(); break;
-    case 'heal':  hero.hp = hero.maxHp; ev.heroHpAfter = hero.hp; break;
+    case 'heal': {
+      // rev19：パーフェクトヒール。HP完全回復＋（このステージで初めてなら）最大HP×1.5（重ねがけしない）
+      ev.maxHpBefore = hero.maxHp; ev.boosted = false;
+      if (!state.run.perfectHeal && sp.hpMult) { state.run.perfectHeal = true; applyCompanionStats(hero); ev.boosted = true; }
+      hero.hp = hero.maxHp; ev.heroHpAfter = hero.hp; ev.maxHpAfter = hero.maxHp;
+      break;
+    }
     case 'nuke': {
       // rev5：min(現在HP, max(floor(現在HP×rate), flat))。HPの小さい敵は flat(100) で倒しきり、大きい敵には80%。rev10：はぐれスライムには割合・flat を無視して 1
       ev.damage = enemy.metal ? 1 : Math.max(1, Math.min(enemy.hp, Math.max(Math.floor(enemy.hp * sp.rate), sp.flat)));
+      { const gate = bossDamageGate(ev.damage, enemy); if (gate) { ev.damage = 0; ev.nullified = gate; } }   // rev19：大魔王の大技（無効／400未満無効）はビッグバンにも効く
       enemy.hp = Math.max(0, enemy.hp - ev.damage); ev.enemyHpAfter = enemy.hp;
       if (enemy.hp <= 0) { defeatEnemy(ev); continueAfterDefeat(ev); }
       break;
     }
   }
+  if (state.preStrike && state.preStrike !== psBefore) attachPreStrike(ev, state.preStrike);   // rev19：ビッグバンで倒して次のフロア（四天王など）に進んだときの先制攻撃
   ev.phaseAfter = state.phase;
   autoSave();
   return ev;
@@ -2443,6 +2649,35 @@ function useHerb() {
   return { ok: true, healed: hero.hp - before, heroHpBefore: before, heroHpAfter: hero.hp, herbs: hero.herbs };
 }
 
+// rev20：伝説の指輪の効果。全6職業のスペシャルを いちどに発動する（効果の中身は castSpecial の各ケースと同一。数値は COMPANIONS の sp から読むので、スペシャル側を調整すれば自動で追随する）。
+//   仲間の tired は参照も変更もしない（スペシャル本体は別途使えるまま）。バフは source 'ring'・id 'legend_ring'・scope 'enemy'（castSpecial の「special バフの除去」に巻き込まれない別枠）。
+//   ハンター（×1.5・HP吸収）とバード（×2・時間×0.8）の mult バフは両方入り、calcHeroDamage で乗算される（＝×3。「ぜんぶ はつどう」の意味）。ニンジャ（時間×2）とバード（時間×0.8）も乗算（＝×1.6）。
+//   順序：ガード → 時間系バフ（時間を再計算）→ 与ダメ系バフ → パーフェクトヒール → ビッグバン（倒した場合は defeatEnemy が敵スコープのバフも消す）
+function useLegendRing(hero, enemy, ev) {
+  const C = COMPANIONS;
+  const buff = extra => addBuff(Object.assign({ id: 'legend_ring', source: 'ring', scope: 'enemy', name: ITEMS.legend_ring.name }, extra));
+  Object.assign(ev, { damage: 0, guards: 0, enemyHpBefore: enemy.hp, enemyHpAfter: enemy.hp, defeated: false, boosted: false,
+    maxHpBefore: hero.maxHp, maxHpAfter: hero.maxHp, xp: 0, stones: 0, levelUps: [], companionRecovered: false, chest: false });
+  // ナイト：ガード（ステージちゅう N かい ダメージむこう）。代入（積み上げない）
+  state.run.guards = C.knight.sp.count; ev.guards = C.knight.sp.count;
+  // ニンジャ：じかん ×2 ／ バード：ダメージ ×2・じかん ×0.8（時間は両方掛かる）
+  buff({ kind: 'time', timeMult: C.ninja.sp.timeMult });
+  buff({ kind: 'mult', mult: C.bard.sp.mult, timeMult: C.bard.sp.timeMult });
+  refreshCurrentTime();
+  // ハンター：ダメージ ×1.5 ＋ HP吸収
+  buff({ kind: 'mult', mult: C.hunter.sp.mult, drain: C.hunter.sp.drain || 0 });
+  // プリースト：パーフェクトヒール（このステージで初めてなら 最大HP ×1.5。そのあと HP 全回復）
+  if (!state.run.perfectHeal && C.priest.sp.hpMult) { state.run.perfectHeal = true; applyCompanionStats(hero); ev.boosted = true; }
+  const hpBeforeHeal = hero.hp;
+  hero.hp = hero.maxHp; ev.heroHpAfter = hero.hp; ev.maxHpAfter = hero.maxHp;
+  ev.healAmount = hero.hp - hpBeforeHeal;   // rev20：回復量（撃破後の先制ダメージで heroHpAfter が上書きされても回復表示が崩れないよう、別に記録する）
+  // メイジ：ビッグバン（castSpecial の nuke と同じ式・同じ gate）
+  const sp = C.mage.sp;
+  ev.damage = enemy.metal ? 1 : Math.max(1, Math.min(enemy.hp, Math.max(Math.floor(enemy.hp * sp.rate), sp.flat)));
+  { const gate = bossDamageGate(ev.damage, enemy); if (gate) { ev.damage = 0; ev.nullified = gate; } }   // rev19：大魔王の大技（無効／400未満無効）はビッグバンにも効く
+  enemy.hp = Math.max(0, enemy.hp - ev.damage); ev.enemyHpAfter = enemy.hp;
+  if (enemy.hp <= 0) { defeatEnemy(ev); continueAfterDefeat(ev); }
+}
 function useRing() {
   const hero = state.hero;
   const fail = reason => ({ ok: false, reason });
@@ -2455,7 +2690,14 @@ function useRing() {
   // rev13 レビュー対応：バフ系（power / time / guard）は、同じ指輪のバフが state.hero.buffs に残っている間は再使用できない（効果の乗算・延長の重ねがけを防ぐ。失敗なので回数は減らない）。
   //   バフは対象の問題が終わる（tickBuffs で remaining 0）と消えるので、そのあとはまた使える。かいふく・げんきは即時効果でバフを持たないため対象外
   if ((r.kind === 'power' || r.kind === 'time' || r.kind === 'guard') && hero.buffs.some(b => b.id === r.id)) return fail('active');
+  // rev20：伝説の指輪も同じ方針。伝説の指輪由来のバフ（time / mult）が残っている間は使えない（失敗＝回数は減らない）。ガードの残り回数・パーフェクトヒールの有無では止めない
+  if (r.kind === 'legend' && hero.buffs.some(b => b.id === r.id)) return fail('active');
   const ev = { ok: true, ringId: r.id, kind: r.kind, name: r.name, broken: false, usesLeft: 0, heroHpBefore: hero.hp, heroHpAfter: hero.hp };
+  // rev20：消費は効果の発動より前（前提チェックをすべて通ったあと）。効果の中でミミックを倒して報酬の指輪が自動装備・比較に回っても、
+  //   壊れた（または減った）指輪と取り違えない。効果側は hero.ring に依存せず r を直接使う。結果の broken / usesLeft は消費直後の値
+  ev.broken = consumeRing(hero);   // rev13：使用成功のたびに1回消費。3回目で壊れる（失敗した呼び出しは上で return 済みなので消費しない）
+  ev.usesLeft = hero.ring ? hero.ringUses : 0;
+  const psBefore = state.preStrike;
   const buff = extra => addBuff(Object.assign({ id: r.id, source: 'ring', name: r.name, remaining: r.questions }, extra));
   switch (r.kind) {
     case 'power': buff({ kind: 'power', mult: r.mult }); break;
@@ -2463,9 +2705,10 @@ function useRing() {
     case 'time':  buff({ kind: 'time', sec: r.sec }); refreshCurrentTime(); break;
     case 'guard': buff({ kind: 'guard' }); break;
     case 'ally':  state.run.tired = false; ev.restored = true; break;   // 仲間が元気になり、スペシャルがもう1回使える
+    case 'legend': useLegendRing(hero, state.enemy, ev); break;
   }
-  ev.broken = consumeRing(hero);   // rev13：使用成功のたびに1回消費。3回目で壊れる（失敗した呼び出しは上で return 済みなので消費しない）
-  ev.usesLeft = hero.ring ? hero.ringUses : 0;
+  if (state.preStrike && state.preStrike !== psBefore) attachPreStrike(ev, state.preStrike);   // rev20：ビッグバンで倒して次のフロア（四天王など）に進んだときの先制攻撃（castSpecial と同じ）
+  ev.phaseAfter = state.phase;
   autoSave();
   return ev;
 }
@@ -2474,8 +2717,9 @@ function useRing() {
    装備・指輪の入手と選択（宝箱：「今の／新しい」）／レア度の重み付け抽選
    ===================================================================== */
 function chestPool(kind) {
-  if (kind === 'ring') return RING_IDS;
-  return (kind === 'weapon' ? WEAPON_IDS : SHIELD_IDS).filter(id => !EQUIP[id].starter && !EQUIP[id].fixedShop);   // rev17：常時販売（fixedShop）の品は抽選に混ぜない
+  // rev20：伝説の品（legendGated：伝説の指輪・伝説の盾）は宝箱・ミミック・店の通常プールに混ぜない（店では enterShop が出現条件を満たすときだけ別枠で加える）
+  if (kind === 'ring') return RING_IDS.filter(id => !ITEMS[id].legendGated);
+  return (kind === 'weapon' ? WEAPON_IDS : SHIELD_IDS).filter(id => !EQUIP[id].starter && !EQUIP[id].fixedShop && !EQUIP[id].legendGated);   // rev17：常時販売（fixedShop）の品は抽選に混ぜない
 }
 // entries: [{id, rarity, ...}] からレア度の重みで抽選 → 同レア度内は均等。該当レア度の品がなければ、残ったレア度の重みで再配分
 // rev12：重みは宝箱用（既定 BALANCE.rarity.chest：73/22/5）と店用（BALANCE.rarity.shop：77/19/4）。レア度 'normal' の重みのキーは common
@@ -2495,7 +2739,7 @@ function rollEquipId(kind) {
 }
 // 指輪も武器・盾と同じレア度の重み付け（宝箱ダイス目5・ミミック報酬）。該当レア度の指輪がなければ残りのレア度に重みを再配分
 function rollRingId() {
-  return pickByRarity(RING_IDS.map(id => ({ id, rarity: ITEMS[id].rarity || 'normal' }))).id;
+  return pickByRarity(chestPool('ring').map(id => ({ id, rarity: ITEMS[id].rarity || 'normal' }))).id;   // rev20：legendGated の指輪は候補外（chestPool 経由）
 }
 // 入手処理。選択が要るものは pending キューへ。戻り値：'auto'（そのまま装備）/ 'same'（同じ物で変化なし）/ 'choose'
 function queueGain(kind, id) {
@@ -2600,7 +2844,13 @@ function enterShop() {
   const add = (kind, id) => { const d = defOf(kind, id); if ((d.shopTier || 1) <= maxTier) pool.push({ kind, id, rarity: d.rarity || 'normal' }); };
   chestPool('weapon').forEach(id => { if (id !== hero.weapon) add('weapon', id); });
   chestPool('shield').forEach(id => { if (id !== hero.shield) add('shield', id); });
-  RING_IDS.forEach(id => { if (id !== hero.ring) add('ring', id); });
+  chestPool('ring').forEach(id => { if (id !== hero.ring) add('ring', id); });   // rev20：legendGated の指輪は通常プールに入れない
+  // rev20：伝説の品（伝説の指輪・伝説の盾）は、セッション作成時に出現条件（伝説のつるぎを装備中 かつ 魔石 9999 以上）を満たすときだけ、装備していないものをランダム枠のプールに加える（固定枠ではない。
+  //   条件を満たさなければ絶対に入れない。shopTier は付けていない＝add の (shopTier || 1) ≦ maxTier で常に通る）。いちど作ったセッションは保存・復元され、条件は再判定しない
+  if (hero.weapon === 'legend_sword' && hero.stones >= 9999) {
+    SHIELD_IDS.forEach(id => { if (EQUIP[id].legendGated && id !== hero.shield) add('shield', id); });
+    RING_IDS.forEach(id => { if (ITEMS[id].legendGated && id !== hero.ring) add('ring', id); });
+  }
   const offers = [];
   WEAPON_IDS.forEach(id => {   // rev17：常時販売の品（伝説のつるぎ）を先頭に固定で並べる（すでに装備していれば並べない）。ランダム枠の件数の外数
     if (EQUIP[id].fixedShop && id !== hero.weapon) offers.push({ kind: 'weapon', id, price: EQUIP[id].price, rarity: EQUIP[id].rarity || 'normal', sold: false });
@@ -3013,10 +3263,18 @@ function lineWingFront(c2) {
   return path('M104 106 Q124 50 172 30 Q166 52 172 62 Q156 62 156 78 Q142 74 138 90 Q124 88 122 106Z', c2, 3) + line('M110 102 Q136 64 166 38', '#fff', 3, .4);
 }
 
+// rev19：四天王の王冠（既存 shape の頭の上に重ねる。スライムは従来の crown をそのまま使う）。cx＝頭の中心x・base＝王冠の下端y
+const TENNOU_CROWN_AT = { dragon: [70, 42], griffin: [62, 42], minotaur: [94, 40] };
+function tennouCrown(e) {
+  const at = TENNOU_CROWN_AT[e.shape]; if (!at) return '';
+  const [cx, b] = at, gem = { fire: '#ff3a3a', water: '#3ab0ff', wind: '#5fe07a', earth: '#d8902a' }[e.elem] || '#ff3a5a';
+  return poly(`${cx - 22},${b} ${cx - 20},${b - 24} ${cx - 10},${b - 12} ${cx},${b - 30} ${cx + 10},${b - 12} ${cx + 20},${b - 24} ${cx + 22},${b}`, GOLD, 3) +
+    circ(cx, b - 10, 4, gem, 1.5) + circ(cx - 14, b - 6, 2.6, gem, 1.2) + circ(cx + 14, b - 6, 2.6, gem, 1.2);
+}
 function enemySvg(e) {
   if (e.shape === 'chest') return svgWrap(chestSvg(false, '#9a6a34', '#5a3a18'));
   if (e.shape === 'chestOpen') return svgWrap(chestSvg(true, '#9a6a34', '#5a3a18'));
-  return svgWrap(monsterBody(e));
+  return svgWrap(monsterBody(e) + (e.tennou ? tennouCrown(e) : ''));
 }
 
 /* =====================================================================
@@ -3160,6 +3418,14 @@ function shieldShape(id) {
     case 'dragon_shield':
       return poly('40,116 48,104 56,114 62,100 68,114 76,104 84,116', '#e8c030', 2.5) + path('M42 114 L82 114 L82 148 L62 176 L42 148Z', '#c0302a') + path('M48 120 L76 120 L76 146 L62 166 L48 146Z', '#2a8a4a', 2.5) +
         path('M54 128 Q62 124 70 128 Q66 140 62 154 Q58 140 54 128Z', GOLD, 2) + poly('58,128 62,122 66,128', '#fff', 1);
+    case 'legend_shield':   // rev20：伝説の盾（光のオーラ＋金の縁・白金の面・大きな赤い宝石＋青い小宝石・金の十字）
+      return `<ellipse cx="62" cy="142" rx="30" ry="36" fill="#fff0a0" opacity=".35"/>` +
+        poly('38,118 46,104 54,114 62,98 70,114 78,104 86,118', GOLD, 2.5) +
+        path('M40 114 L84 114 L84 148 L62 180 L40 148Z', GOLD) + path('M46 120 L78 120 L78 146 L62 172 L46 146Z', '#f4f8ff', 2.5) +
+        path('M62 120 L78 120 L78 146 L62 172Z', '#dfe9ff', 0) +
+        line('M62 122 L62 168 M48 134 L76 134', GOLD, 3) + poly('62,126 69,140 62,156 55,140', '#ff3a6a', 2) + line('M60 134 L62 130', '#fff', 1.8, .9) +
+        circ(48, 122, 2.8, '#4fa8ff', 1.2) + circ(76, 122, 2.8, '#4fa8ff', 1.2) + circ(62, 102, 2.5, '#ff5a8a', 1) +
+        `<g fill="#fff"><polygon points="42,138 43,142 47,142 44,144.5 45,148.5 42,146 39,148.5 40,144.5 37,142 41,142"/></g>`;
     default: // wood_shield
       return circ(62, 142, 27, '#a07040', 3) + circ(62, 142, 21, '#c89a60', 2) + line('M62 121 L62 163 M44 142 L80 142', '#6a4a2a', 2.5, .7) + circ(62, 142, 6.5, '#6a4a2a', 2) + hl('M46 136 Q50 126 58 122');
   }
@@ -3227,6 +3493,14 @@ function equipIconSvg(id) {
 }
 function ringIconSvg(id) {
   const r = ITEMS[id], col = r ? r.color : '#ffd24a';
+  if (id === 'legend_ring') {   // rev20：伝説の指輪（金の太い輪＋大きな宝石＋まわりの光。伝説のつるぎと同じ金・赤・青のトーン）
+    return `<svg viewBox="0 0 64 64" aria-hidden="true">` +
+      `<ellipse cx="32" cy="26" rx="26" ry="22" fill="#fff0a0" opacity=".38"/>` +
+      `<circle cx="32" cy="41" r="17" fill="none" stroke="${OL}" stroke-width="11"/><circle cx="32" cy="41" r="17" fill="none" stroke="${GOLD}" stroke-width="7"/><circle cx="32" cy="41" r="17" fill="none" stroke="#fff6c0" stroke-width="2" stroke-dasharray="6 5" opacity=".8"/>` +
+      poly('21,23 32,8 43,23 32,34', '#ff3a6a', 2.5) + `<polygon points="26,23 32,15 38,23" fill="#fff" opacity=".6"/>` +
+      circ(17, 27, 3.5, '#4fa8ff', 1.5) + circ(47, 27, 3.5, '#4fa8ff', 1.5) +
+      `<g fill="#fff"><polygon points="9,12 10.5,16 14.5,16 11.5,18.5 12.5,22.5 9,20 5.5,22.5 6.5,18.5 3.5,16 7.5,16"/><polygon points="55,8 56,11 59,11 56.8,12.8 57.6,15.8 55,14 52.4,15.8 53.2,12.8 51,11 54,11"/></g></svg>`;
+  }
   return `<svg viewBox="0 0 64 64" aria-hidden="true">` +
     `<circle cx="32" cy="40" r="17" fill="none" stroke="${OL}" stroke-width="10"/><circle cx="32" cy="40" r="17" fill="none" stroke="${GOLD}" stroke-width="6"/>` +
     poly('22,22 32,10 42,22 32,32', col, 2.5) + `<polygon points="26,22 32,15 38,22" fill="#fff" opacity=".55"/></svg>`;
@@ -3377,7 +3651,7 @@ const BG_THEMES = {
     `<path d="M380 300 V248 Q400 224 420 248 V300Z" fill="#06030f"/>` +
     `<g fill="#0a0618"><path d="M80 150 q14 -14 26 0 q-8 -4 -13 4 q-5 -8 -13 -4Z"/><path d="M660 120 q16 -16 30 0 q-9 -5 -15 5 q-6 -10 -15 -5Z"/><path d="M700 190 q12 -12 22 0 q-7 -3 -11 3 q-4 -6 -11 -3Z"/></g>` +
     bgFloor('#2c2540', '#201a34', '#463c68') + `<g fill="#3a3258" opacity=".6"><polygon points="90,322 150,322 142,352 78,352"/><polygon points="520,352 600,352 612,388 510,388"/></g>`),
-  // 12 ドラゴンの すみか：火山
+  // 12 してんのうの すみか：火山
   volcano: () => bgWrap(bgSky('bgVo', '#2a0808', '#7a2010', '#ff7a2a') +
     `<g fill="#3a2a2a" opacity=".7"><ellipse cx="300" cy="50" rx="120" ry="30"/><ellipse cx="520" cy="30" rx="150" ry="34"/><ellipse cx="660" cy="70" rx="110" ry="28"/></g>` +
     `<polygon points="190,300 350,112 450,112 610,300" fill="#3a1a14"/><polygon points="350,112 450,112 478,150 322,150" fill="#52241a"/>` +
@@ -3514,6 +3788,17 @@ function initDOM() {
     h.buffs.forEach(b => chips.push(b.scope === 'enemy' ? `<span class="chip sp">${b.name}（この てきの あいだ）</span>` : `<span class="chip ringc">${b.name}　あと${b.remaining}もん</span>`));
     if (state.run.guards > 0) chips.push(`<span class="chip guard">ガード　あと${state.run.guards}かい</span>`);
     if (state.slowNext) chips.push('<span class="chip warn">つぎの もんだい じかん ちぢみ！</span>');
+    // rev19：四天王の常時能力／大魔王の大技までのカウントダウン・効いている大技
+    const en = state.phase === 'battle' ? state.enemy : null;
+    if (en && en.tennou) chips.push('<span class="chip warn">してんのう：じかん 2/3・まいもん ' + BALANCE.tennou.preStrike + 'ダメージ</span>');
+    const ds = en ? daimaouStatus(en) : { active: false };
+    if (ds.active) {
+      chips.push('<span class="chip warn" data-daimaou="' + ds.turnsLeft + '">' + daimaouCountdownText(en) + '</span>');
+      if (ds.kind) chips.push('<span class="chip warn">' + DAIMAOU_NAME[ds.kind] + '　あと' + ds.left + 'もん</span>');
+      const tm = ds.timeMult < 1 ? 'じかん 1/' + Math.round(1 / ds.timeMult) : '';
+      if (ds.firedOnce) chips.push('<span class="chip warn">まいもん ' + BALANCE.daimaou.preStrike + 'ダメージ・' + tm + '</span>');
+      else if (tm) chips.push('<span class="chip warn">' + tm + '</span>');   // 発動ターン：時間倍率だけ先に効く（先制はまだ）
+    }
     el.buffs.innerHTML = chips.join('');
     el.heroPos.classList.toggle('buff-atk', h.buffs.some(b => b.kind === 'mult' || b.kind === 'power'));
     el.heroPos.classList.toggle('buff-def', h.buffs.some(b => b.kind === 'guard') || state.run.guards > 0);
@@ -3529,7 +3814,7 @@ function initDOM() {
     const h = state.hero, c = COMPANIONS[h.companion], sp = c.sp, b = el.spells.querySelector('.spell');
     if (!b) return;
     const tired = state.run.tired;
-    const usable = !tired && state.phase === 'battle' && (sp.kind !== 'heal' || h.hp < h.maxHp);
+    const usable = !tired && state.phase === 'battle' && (sp.kind !== 'heal' || h.hp < h.maxHp || !state.run.perfectHeal);   // rev19：パーフェクトヒールは HP満タンでも ×1.5 前なら使える
     b.classList.toggle('tired', tired);
     b.classList.toggle('ready', usable);
     b.classList.toggle('active-sp', h.buffs.some(x => x.source === 'special') || (sp.kind === 'guard' && state.run.guards > 0));
@@ -3601,7 +3886,7 @@ function initDOM() {
     ui.lastLimit = state.timeLimit;
   }
   function renderHud() {
-    el.stageLabel.textContent = state.stageIndex == null ? '' : isFinalStage() ? 'ラスボス' : WORLDS[currentWorld()].sym + ' ステージ' + (state.stageIndex + 1);   // rev8：どのワールドか分かるよう記号を付ける（ラスボスは専用表示）
+    el.stageLabel.textContent = state.stageIndex == null ? '' : isFinalStage() ? 'ラストダンジョン' : WORLDS[currentWorld()].sym + ' ステージ' + (state.stageIndex + 1);   // rev8：どのワールドか分かるよう記号を付ける（ラストダンジョンは専用表示。rev19 で改称）
     el.floorCount.textContent = state.stageIndex == null ? '' : 'フロア ' + (state.floorIndex + 1) + '／' + state.floorCount;
   }
   function renderAll() { renderHud(); renderHero(); renderEnemyBar(); renderQuestion(); renderTimer(); }
@@ -3639,12 +3924,24 @@ function initDOM() {
     Sound.play('enter');
     if (state.mimicFight) showBanner('ミミックだ！', 'boss');
     else if (e.finalBoss) showBanner('ラスボス　' + e.name, 'boss');   // rev8
+    else if (e.tennou) showBanner('してんのう　' + e.name, 'boss');   // rev19
     else if (e.isBoss) showBanner('ボス　' + e.name, 'boss');
     else if (e.metal) showBanner('はぐれスライムだ！', 'boss');
     else showBanner('フロア ' + (state.floorIndex + 1) + ' ／ ' + state.floorCount, 'floor');
     await wait(750);
+    if (state.enemy === e) showPreStrike();   // rev19：最初の問題の先制攻撃（四天王）を登場のあとに見せる
     if (state.enemy === e && state.phase === 'battle') { state.locked = false; resetClock(); }
     renderTimer();
+  }
+  // rev19：先制攻撃（四天王・大技発動後の大魔王）の演出。1回の先制攻撃につき1度だけ（shown）。HPの減少そのものは エンジン側で済んでいる
+  function showPreStrike() {
+    const ps = state.preStrike;
+    if (!ps || ps.shown || state.phase !== 'battle') return;
+    ps.shown = true;
+    Sound.play('hit'); flashRed(); playAnim(el.heroPos, 'hurt', 650);
+    floatText(el.heroFx, '-' + ps.damage, 'hero pierce');
+    if (ps.revived) { Sound.play('revive'); showBanner('ふっかつの ゆびわ！', 'item'); ui.gearKey = ''; renderGear(); renderItems(); }
+    renderHp(); renderBuffs();
   }
 
   /* ---------- タイトル（つづきから／さいしょから／なかまを かえる） ---------- */
@@ -3724,11 +4021,12 @@ function initDOM() {
     const boss = MONSTERS.overlord;
     const justUnlocked = unlocked && !prog.finalCleared && (!!ui.finalJustUnlocked || !!state.finalAppeared);   // レビュー修正：「あらわれた！」の演出は出現直後の1回だけ（ワールド選択を再訪・再読み込みするたびには出さない）。クリア画面を経由しない離脱（宝箱画面で「やめる」）でも出るよう、未消費の finalAppeared でも立てる
     ui.finalJustUnlocked = false; state.finalAppeared = false;
+    // rev19：ラストダンジョン（四天王の再登場4連戦 → 大魔王）
     el.finalBox.innerHTML = unlocked
-      ? (justUnlocked ? '<p class="final-new">ラスボスが あらわれた！</p>' : '') +
+      ? (justUnlocked ? '<p class="final-new">ラストダンジョンが あらわれた！</p>' : '') +
         `<button class="fcard${prog.finalCleared ? ' beaten' : ''}" type="button" data-final="1"><span class="f-art">${enemySvg(Object.assign({ isBoss: true }, boss))}</span>` +
-        `<span class="f-txt"><span class="f-name">ラスボス　${boss.name}${prog.finalCleared ? '　★たおした！' : ''}</span>` +
-        `<span class="f-sub">${prog.finalCleared ? 'いつでも もういちど ちょうせんできるよ！' : 'たしざん・ひきざん・かけざん・わりざんが ぜんぶ でてくる さいごの たたかい！'}</span></span></button>`
+        `<span class="f-txt"><span class="f-name">${FINAL_STAGE.name}${prog.finalCleared ? '　★' + boss.name + 'を たおした！' : ''}</span>` +
+        `<span class="f-sub">${prog.finalCleared ? 'いつでも もういちど ちょうせんできるよ！' : 'してんのう 4にんと もういちど たたかい、さいごに ' + boss.name + 'が まっている！（ぜんぶで 5せん）'}</span></span></button>`
       : `<button class="fcard locked" type="button" disabled><span class="f-art">${enemySvg(Object.assign({ isBoss: true }, boss))}</span>` +
         `<span class="f-txt"><span class="f-name">？？？</span><span class="f-sub">4つの ワールドの ステージ12を ぜんぶ クリアすると…？（あと ${WORLD_IDS.filter(id => !worldStatus(id).done).length}ワールド）</span></span></button>`;
   }
@@ -3739,7 +4037,7 @@ function initDOM() {
     el.selHero.innerHTML = heroChips(h);
     el.stageGrid.innerHTML = STAGES.map((st, i) => {
       const cleared = prog.cleared.indexOf(i) >= 0;
-      const band = bandFor(world, st.band), boss = MONSTERS[st.boss];
+      const band = bandFor(world, st.band), boss = MONSTERS[stageBossId(i, world)];   // rev19：S12 はそのワールドの四天王
       const tl = stageTimeLimit(i, h);   // 仲間の倍率・武器・盾の延長を反映した、実際の制限時間
       const chestLine = COMPANIONS[h.companion].passive.kind === 'chest' ? `<span class="st-card-extra">たからばこ 1フロア ${chestPctText(h, st.floors)}</span>` : '';
       return `<button class="scard${cleared ? ' cleared' : ''}" type="button" data-stage="${i}">` +
@@ -3772,7 +4070,7 @@ function initDOM() {
     $('equip-sub').textContent = 'どちらを つかう？（えらばなかった ほうは なくなるよ）';
     const card = (id, isNew) => {
       const d = defOf(p.kind, id);
-      const left = p.kind === 'ring' ? `<span class="e-desc">あと${isNew ? BALANCE.ringMaxUses : state.hero.ringUses}かい</span>` : '';   // rev13：指輪は残り回数も見せる（あたらしい指輪は満タン）
+      const left = p.kind === 'ring' ? `<span class="e-desc">あと${isNew ? ringMaxOf(id) : state.hero.ringUses}かい</span>` : '';   // rev13：指輪は残り回数も見せる（あたらしい指輪は満タン）
       return `<button class="eq-card${isNew ? ' new' : ''}" type="button" data-keep="${isNew ? 1 : 0}"><span class="e-tag">${isNew ? 'あたらしい' : 'いまの'}</span>` +
         `<span class="e-art">${p.kind === 'ring' ? ringIconSvg(id) : equipIconSvg(id)}</span><span class="e-name">${d.name}</span>${p.kind === 'ring' ? '' : rarTag(d.rarity)}<span class="e-desc">${d.desc}</span>${left}<span class="e-use">${isNew ? 'これにする' : 'このまま'}</span></button>`;
     };
@@ -3805,7 +4103,8 @@ function initDOM() {
     { k: 'dmgRate', label: 'ダメージ ばいりつ', def: 1, fmt: v => '×' + v },
     { k: 'extraChance', label: 'ついかダメージ', def: 0, fmt: v => Math.round(v * 100) + '%' },
     { k: 'timeBonus', label: 'せいげんじかん', def: 0, fmt: v => '+' + v + 'びょう' },
-    { k: 'cut', label: 'ダメージカット', def: 0, fmt: v => Math.round(v * 100) + '%カット' }   // rev7：盾の軽減率（割合）
+    { k: 'cut', label: 'ダメージカット', def: 0, fmt: v => Math.round(v * 100) + '%カット' },   // rev7：盾の軽減率（割合）
+    { k: 'regen', label: 'まいターン かいふく', def: 0, fmt: v => 'HP+' + v }   // rev20：伝説の盾の毎ターン回復
   ];
   function effectRows(oldD, newD) {
     const val = (d, r) => (d && d[r.k] != null ? d[r.k] : r.def);
@@ -3826,7 +4125,7 @@ function initDOM() {
       if (!id) return `<div class="cmp-card"><span class="e-tag">いまの</span><span class="e-art"></span><span class="e-name">なし</span><span class="e-desc">（なにも もっていない）</span></div>`;
       const d = defOf(o.kind, id);
       return `<div class="cmp-card${isNew ? ' new' : ''}"><span class="e-tag">${isNew ? 'かう' : 'いまの'}</span><span class="e-art">${o.kind === 'ring' ? ringIconSvg(id) : equipIconSvg(id)}</span>` +
-        `<span class="e-name">${d.name}</span>${rarTag(d.rarity)}<span class="e-desc">${d.desc}</span>${o.kind === 'ring' ? `<span class="e-desc">あと${isNew ? BALANCE.ringMaxUses : h.ringUses}かい</span>` : ''}</div>`;
+        `<span class="e-name">${d.name}</span>${rarTag(d.rarity)}<span class="e-desc">${d.desc}</span>${o.kind === 'ring' ? `<span class="e-desc">あと${isNew ? ringMaxOf(id) : h.ringUses}かい</span>` : ''}</div>`;
     };
     el.cmpGrid.innerHTML = card(curId, false) + card(o.id, true);
     el.cmpRows.innerHTML = (o.kind === 'ring' ? '' : effectRows(defOf(o.kind, curId), defOf(o.kind, o.id))) +
@@ -3858,7 +4157,7 @@ function initDOM() {
       statBox('たおした てき', r.defeated + '<small>たい</small>') + statBox('レベル', 'Lv ' + r.level);
     const allDone = !isFinal && state.progress.cleared.length >= STAGES.length;
     if (allDone) $('clear-sub').innerHTML += '<br>' + WORLDS[currentWorld()].name + 'ワールド ぜんぶ クリア！ おめでとう！';
-    if (state.finalAppeared) { $('clear-sub').innerHTML += '<br><b style="color:#ffe27a">4つの ワールドを ぜんぶ クリア！ ワールドせんたくに ラスボスが あらわれた！</b>'; state.finalAppeared = false; ui.finalJustUnlocked = true; }   // 演出は出現直後の1回だけ：ここで消費し、ワールド選択のバナー表示へつなぐ
+    if (state.finalAppeared) { $('clear-sub').innerHTML += '<br><b style="color:#ffe27a">4つの ワールドを ぜんぶ クリア！ ワールドせんたくに ラストダンジョンが あらわれた！</b>'; state.finalAppeared = false; ui.finalJustUnlocked = true; }   // 演出は出現直後の1回だけ：ここで消費し、ワールド選択のバナー表示へつなぐ
     $('btn-clear-next').textContent = isFinal ? 'ワールドせんたくへ' : BALANCE.trader.afterClearChance >= 1 ? 'トレジャーハンターに あう' : 'ステージせんたくへ';
     const cf = $('confetti'); cf.innerHTML = '';
     const cols = ['#ffc83a', '#ff5a3a', '#5fd6ff', '#8dff86', '#d39bff'];
@@ -3874,7 +4173,7 @@ function initDOM() {
     const r = calcResult();
     // rev11-1：魔石は減らない（デスペナルティ廃止）。失うものがないことを伝える
     const keepMsg = 'でも けいけんちと もちものは そのまま！ HPは かいふくしたよ。';
-    $('over-sub').innerHTML = esc(state.enemy ? state.enemy.name : 'てき') + 'に やられてしまった…！<br>' + keepMsg + '<br>もういちど ちょうせんしよう！（' + (isFinalStage() ? 'ラスボス' : WORLDS[currentWorld()].name + ' ステージ' + (state.stageIndex + 1) + ' フロア' + (state.floorIndex + 1)) + '）';
+    $('over-sub').innerHTML = esc(state.enemy ? state.enemy.name : 'てき') + 'に やられてしまった…！<br>' + keepMsg + '<br>もういちど ちょうせんしよう！（' + (isFinalStage() ? 'ラストダンジョン フロア' + (state.floorIndex + 1) : WORLDS[currentWorld()].name + ' ステージ' + (state.stageIndex + 1) + ' フロア' + (state.floorIndex + 1)) + '）';
     $('btn-over-select').textContent = isFinalStage() ? 'ワールドせんたくへ' : 'ステージせんたくへ';
     $('over-stats').innerHTML = statBox('せいかいりつ', r.accuracy + '<small>%</small>') + statBox('たおした てき', r.defeated + '<small>たい</small>') +
       statBox('レベル', 'Lv ' + r.level) + statBox('せいかい', r.correct + '<small>もん</small>');
@@ -3937,6 +4236,7 @@ function initDOM() {
       el.ans.className = 'ans reveal'; el.ans.textContent = ev.answer;
       await wait(750);
       const a = ev.enemyAttack;
+      if (a) {   // rev19：四天王・大魔王は反撃しない（ev.enemyAttack = null・ev.noCounter）→ 攻撃の演出は出さない
       if (a.special) {
         showBanner(a.name + (a.pierce ? '！ぼうぎょむし' : '！'), a.pierce ? 'pierce' : 'special');
         Sound.play(a.pierce ? 'pierce' : 'special'); await wait(650);
@@ -3964,9 +4264,41 @@ function initDOM() {
         if (ev.ringBroken) { Sound.play('denied'); showMsg(ev.ringName + 'が こわれた！', 'ng'); await wait(900); }   // rev13：3回目の発動で壊れた
       }
       if (ev.heroDown) { el.heroPos.classList.add('down'); el.allyPos.classList.add('down'); await wait(1000); el.allyPos.classList.remove('down'); }
+      }   // if (a)
     }
+    await playBossExtras(ev);   // rev19：大魔王の大技・毒・与ダメージ無効の演出（倒れたときの演出もここ）
     ui.busy = false; state.locked = false; resetClock();
     syncPhase();
+    if (state.enemy === view) showPreStrike();   // rev19：同じ敵の次の問題の先制攻撃（敵が替わったときは introEnemy が見せる）
+  }
+  // rev19：四天王・大魔王まわりの演出（エンジンのイベント ev.nullified / ev.daimaou / ev.preStrike を見る）
+  async function playBossExtras(ev) {
+    const d = ev.daimaou;
+    if (ev.nullified) { showBanner(ev.nullified === 'invincible' ? 'ダメージが きかない！' : '400みまんの ダメージは きかない！', 'special'); Sound.play('denied'); await wait(700); }
+    if (d && d.poisonDamage > 0) {
+      Sound.play('hit'); flashRed(); playAnim(el.heroPos, 'hurt', 650); floatText(el.heroFx, 'どく -' + d.poisonDamage, 'hero');
+      setBar(el.heroFill, el.heroNum, ev.heroDown ? 0 : state.hero.hp, state.hero.maxHp); await wait(650);
+    }
+    if (d && d.fired) {
+      showBanner('だいまおうの 大技！ ' + d.name, 'special'); Sound.play('special'); playAnim(el.enemyPos, 'attack', 900);
+      await wait(700);
+      if (d.kind === 'percent') {
+        if (d.blocked) { Sound.play('buff'); floatText(el.heroFx, d.knightGuard ? 'ガード！ のこり' + d.guardsLeft + 'かい' : 'ガード！', 'guard'); fx(el.heroFx, 'aura def', '', 1000); }
+        else { Sound.play('hit'); flashRed(); playAnim(el.heroPos, 'hurt', 650); floatText(el.heroFx, '-' + d.damage, 'hero pierce'); }
+      }
+      showMsg(DAIMAOU_DESC[d.kind] || '', 'ng');
+      setBar(el.heroFill, el.heroNum, ev.heroDown ? 0 : state.hero.hp, state.hero.maxHp); renderBuffs();
+      await wait(800);
+    }
+    if (d && d.revived) {
+      Sound.play('revive'); showBanner('ふっかつの ゆびわ！', 'item'); playAnim(el.heroPos, 'revive', 1700); fx(el.heroFx, 'ring', '', 1200);
+      ui.gearKey = ''; renderGear(); renderItems(); await wait(1000);
+    }
+    if (ev.heroDown && (d || ev.preStrike)) {
+      if (ev.preStrike && ev.preStrike.heroDown) { floatText(el.heroFx, '-' + ev.preStrike.damage, 'hero pierce'); flashRed(); }
+      setBar(el.heroFill, el.heroNum, 0, state.hero.maxHp);
+      el.heroPos.classList.add('down'); el.allyPos.classList.add('down'); await wait(1000); el.allyPos.classList.remove('down');
+    }
   }
 
   /* ---------- 入力・ボタン ---------- */
@@ -3998,7 +4330,7 @@ function initDOM() {
     const r = castSpecial();
     if (!r.ok) return denyUse(btn, r.reason);
     Sound.play('special'); showBanner(COMPANIONS[r.companion].name + '：' + r.name, 'hsp'); playAnim(el.heroPos, 'cast', 650); playAnim(el.allyPos, 'cast', 650);
-    if (r.kind === 'heal') { fx(el.heroFx, 'aura heal', '', 1000); floatText(el.heroFx, '+' + (r.heroHpAfter - r.heroHpBefore), 'heal'); Sound.play('heal'); }
+    if (r.kind === 'heal') { fx(el.heroFx, 'aura heal', '', 1000); floatText(el.heroFx, '+' + (r.heroHpAfter - r.heroHpBefore), 'heal'); Sound.play('heal'); if (r.boosted) showMsg('さいだいHP 1.5ばい！（' + r.maxHpBefore + '→' + r.maxHpAfter + '）', 'ok'); }   // rev19：パーフェクトヒール
     else if (r.kind === 'guard') { fx(el.heroFx, 'aura def', '', 1000); floatText(el.heroFx, 'ガード ×' + r.guards, 'guard'); }
     else if (r.kind === 'time') fx(el.heroFx, 'aura def', '', 1000);
     else if (r.kind === 'mult' || r.kind === 'bard') fx(el.heroFx, 'aura', '', 1000);
@@ -4012,6 +4344,7 @@ function initDOM() {
       setEnemyBar(view, r.enemyHpAfter);
       await wait(650); el.enemyBody.classList.remove('hit');
       if (r.defeated) await playDefeat(r);
+      await playBossExtras(r);   // rev19：大魔王の大技で無効になった・次のフロアの先制攻撃で倒れた
       ui.busy = false; state.locked = false; resetClock();
       syncPhase();
     }
@@ -4024,12 +4357,32 @@ function initDOM() {
     Sound.play('heal'); fx(el.heroFx, 'aura heal', '', 1000); floatText(el.heroFx, '+' + r.healed, 'heal');
     renderHero();
   }
-  function doRing() {
+  async function doRing() {
     if (ui.busy || state.locked) return;
     const btn = el.items.querySelector('[data-act="ring"]');
     const name = state.hero.ring ? ITEMS[state.hero.ring].name : '';
+    const view = ui.enemyView;
     const r = useRing();
     if (!r.ok) return denyUse(btn, r.reason);
+    if (r.kind === 'legend') {   // rev20：伝説の指輪（全スペシャル同時発動）。ビッグバンの演出・撃破後の進行は doSpecial の nuke と同じ
+      Sound.play('special'); showBanner(name + '！ ぜんぶの スペシャル！', 'item'); playAnim(el.heroPos, 'cast', 650); playAnim(el.allyPos, 'cast', 650);
+      fx(el.heroFx, 'aura heal', '', 1000); floatText(el.heroFx, '+' + (r.healAmount != null ? r.healAmount : r.heroHpAfter - r.heroHpBefore), 'heal');
+      if (r.boosted) showMsg('さいだいHP 1.5ばい！（' + r.maxHpBefore + '→' + r.maxHpAfter + '）', 'ok');
+      if (r.broken) { showMsg(name + 'が こわれた！', 'ng'); ui.msgHoldUntil = performance.now() + 900; }
+      renderHero(); renderTimer();
+      ui.busy = true; state.locked = true;
+      await wait(450);
+      fx(el.enemyFx, 'burst', '', 700); Sound.play('magic');
+      el.enemyBody.classList.add('hit'); playAnim(el.enemyBody, 'hit-anim', 560);
+      floatText(el.enemyFx, '-' + r.damage, 'big magic');
+      setEnemyBar(view, r.enemyHpAfter);
+      await wait(650); el.enemyBody.classList.remove('hit');
+      if (r.defeated) await playDefeat(r);
+      await playBossExtras(r);
+      ui.busy = false; state.locked = false; resetClock();
+      syncPhase();
+      return;
+    }
     if (r.kind === 'ally') {
       Sound.play('heal'); showBanner(name + '！ なかまが げんきに なった！', 'item'); playAnim(el.allyPos, 'revive', 1400); fx(el.allyFx, 'aura heal', '', 1000);
     } else {
@@ -4274,6 +4627,10 @@ const __api = {
   chestBaseChance, chestChance, applyMult, effectiveStats, enemyHpText, shownAttack, shownDefense, displayDefense, saveFailed, saveStatus, probeStore,
   generateProblem, generateIndoProblem, INDO, createEnemy, createHero, heroStatsAt, hasCarry, calcResult,
   heroSvg, companionSvg, bgSvg, selectBgSvg, equipIconSvg, ringIconSvg,
+  // rev19：四天王・ラストダンジョン・大魔王・パーフェクトヒール
+  TENNOU_IDS, TENNOU_BY_WORLD, stageBossId, enemyTimeMult, daimaouTimeMult, noCounterEnemy, bossDamageGate, daimaouStatus, daimaouCountdownText, DAIMAOU_KIND, DAIMAOU_NAME,
+  applyCompanionStats, endPerfectHeal, perfectHealMult, enemySvg,
+  ringMaxOf,   // rev20：指輪ごとの使用回数の上限（伝説の指輪 9・ほか 3）
   Sound
 };
 if (typeof window !== 'undefined') window.__sq1 = __api;
