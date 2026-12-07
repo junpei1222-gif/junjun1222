@@ -1074,7 +1074,7 @@ const BALANCE = {
   finalBoss: { attack: 180 },
   // rev8：ラスボス戦の問題は4演算の混合。各ワールドの帯 bandFrom〜bandTo（0始まり。7〜10 = S8〜S11）から等確率で選ぶ（まず演算を等確率、次にその帯）
   finalMix: { bandFrom: 7, bandTo: 10 },
-  // rev19：四天王（各ワールドの S12 ボス＋ラストダンジョンのフロア0〜3）。HPは MONSTERS の flatHp（1000）。戦闘中は常時：制限時間 ×timeMult（2/3）・毎問の開始時に先制 preStrike（20。軽減なし）・通常の反撃なし
+  // rev19：四天王（rev21：各ワールドの隠しステージのボス＋ラストダンジョンのフロア0〜3）。HPは MONSTERS の flatHp（1000）。戦闘中は常時：制限時間 ×timeMult（2/3）・毎問の開始時に先制 preStrike（20。軽減なし）・通常の反撃なし
   tennou: { preStrike: 20, timeMult: 2 / 3 },
   // rev19：大魔王（MONSTERS.overlord。HPは flatHp 9999）。通常の反撃・従来の敵スペシャルなし。問題 every（3）問ごとに大技（同行中の仲間で内容が決まる）。
   //   percentPct：割合ダメージ（現在HPの99%・切り捨て）／ poison：毒の基礎ダメージ（calcDamageTaken を通す）／ duration：持続系の問題数（発動の次の問題から。ニンジャの大技は持続なし）／ threshold：バードの大技中、1回の与ダメージがこれ未満なら0
@@ -1256,14 +1256,14 @@ const MONSTERS = {
   // --- rev19：大魔王（旧 rev8 ラスボス「やみの りゅうおう」を置き換え。id は overlord のまま）。HPは flatHp 9999 固定。見た目は rev8 と同じ（ドラゴンの色違い＋王冠＋もや）。
   //   通常の反撃・従来の敵スペシャルは行わない（special なし）。攻撃手段は大技（BALANCE.daimaou）と、その初回発動後の先制攻撃＋時間短縮だけ。攻撃力（BALANCE.finalBoss.attack）は表示・互換用 ---
   overlord: { id: 'overlord', name: 'だいまおう', book: 20, tier: 'strong', shape: 'dragon', color: '#3a2468', color2: '#150a2e', scale: 1.4, finalBoss: true, flatHp: 9999 },
-  // --- rev19：四天王（各ワールドの S12 ボス・ラストダンジョンのフロア0〜3）。HPは flatHp 1000 固定・攻撃は通常のボス式。world＝担当ワールド。
+  // --- rev19：四天王（rev21：各ワールドの隠しステージのボス・ラストダンジョンのフロア0〜3）。HPは flatHp 1000 固定・攻撃は通常のボス式。world＝担当ワールド。
   //   既存 shape の色違い＋王冠（crownTop）。常時能力（BALANCE.tennou）が攻撃手段のすべてなので special は持たない ---
   fire_tennou:  { id: 'fire_tennou',  name: 'ほのおの してんのう', book: 15, tier: 'strong', shape: 'dragon',   color: '#e8402a', color2: '#8a1a10', scale: 1.2,  tennou: true, world: 'add', elem: 'fire',  flatHp: 1000 },
   water_tennou: { id: 'water_tennou', name: 'みずの してんのう',   book: 15, tier: 'strong', shape: 'slime',    color: '#3a7aff', color2: '#1a3aa8', scale: 1.25, tennou: true, world: 'sub', elem: 'water', flatHp: 1000, crown: true },
   wind_tennou:  { id: 'wind_tennou',  name: 'かぜの してんのう',   book: 15, tier: 'strong', shape: 'griffin',  color: '#4fc86a', color2: '#1f7a3a', scale: 1.2,  tennou: true, world: 'mul', elem: 'wind',  flatHp: 1000 },
   earth_tennou: { id: 'earth_tennou', name: 'つちの してんのう',   book: 15, tier: 'strong', shape: 'minotaur', color: '#8a5a2a', color2: '#4a2e12', scale: 1.2,  tennou: true, world: 'div', elem: 'earth', flatHp: 1000 }
 };
-// rev19：ワールド → そのワールドの四天王（S12 のボス）
+// rev19：ワールド → そのワールドの四天王（rev21：隠しステージのボス。ラストダンジョンにも出る）
 const TENNOU_BY_WORLD = { add: 'fire_tennou', sub: 'water_tennou', mul: 'wind_tennou', div: 'earth_tennou' };
 const TENNOU_IDS = ['fire_tennou', 'water_tennou', 'wind_tennou', 'earth_tennou'];   // ラストダンジョンの登場順（火→水→風→土）
 
@@ -1365,20 +1365,21 @@ const STAGES = [
   stageDef('へびの しんでん',     8, ['werewolf', 'vapula', 'manticore', 'hippogriff', 'lamia', 'bigeye', 'dark_griffin', 'lamia', 'hippogriff', 'cockatrice', 'bigeye', 'lamia', 'cockatrice'], 'lamia', 'temple'),
   stageDef('かみなりの うみ',     9, ['vapula', 'manticore', 'hippogriff', 'lamia', 'cockatrice', 'bigeye', 'squid', 'werelion', 'frost_manticore', 'lamia', 'squid', 'cockatrice', 'werelion'], 'werelion', 'sea'),
   stageDef('やみの ざんぞう',    10, ['manticore', 'hippogriff', 'lamia', 'cockatrice', 'bigeye', 'squid', 'dark_griffin', 'werelion', 'frost_manticore', 'ghost_squid', 'squid', 'bigeye', 'werelion', 'cockatrice'], 'chimera', 'castle'),
-  // rev19：S12 のボスはワールドごとの四天王（bossByWorld。boss は足し算ワールドの値＝既定）。旧：全ワールド共通のドラゴン（dragon の定義は残す）
-  Object.assign(stageDef('してんのうの すみか', 11, ['hippogriff', 'lamia', 'cockatrice', 'bigeye', 'squid', 'dark_griffin', 'werelion', 'frost_manticore', 'ghost_squid', 'chimera', 'bigeye', 'squid', 'werelion', 'chimera'], TENNOU_BY_WORLD.add, 'volcano'),
-    { bossByWorld: Object.assign({}, TENNOU_BY_WORLD) })
+  // rev21：S12 のボスは全ワールド共通のドラゴンに戻した（rev19 の bossByWorld＝S12 が四天王、は廃止）。四天王はワールドごとの隠しステージ（HIDDEN_INDEX）とラストダンジョンに出る
+  stageDef('ドラゴンの すみか',   11, ['hippogriff', 'lamia', 'cockatrice', 'bigeye', 'squid', 'dark_griffin', 'werelion', 'frost_manticore', 'ghost_squid', 'chimera', 'bigeye', 'squid', 'werelion', 'chimera'], 'dragon', 'volcano')
 ];
 const METAL_ID = 'metal_almiraj';
-// rev19：ステージ si（0〜11・FINAL_INDEX）のボスの id。world を省略すると今のワールド。S12 はワールドの四天王（bossByWorld）、それ以外は st.boss
+// ステージ si（0〜11・FINAL_INDEX・HIDDEN_INDEX）のボスの id。world を省略すると今のワールド。
+// rev21：通常ステージ（S12 もドラゴン）は st.boss。隠しステージ（HIDDEN_INDEX）はそのワールドの四天王。bossByWorld を持つ定義があればそれを優先（rev19 互換・現在は無し）
 function stageBossId(si, world) {
-  const st = stageAt(si); if (!st) return null;
   const w = world != null && own(WORLDS, world) ? world : currentWorld();
+  if (si === HIDDEN_INDEX) return TENNOU_BY_WORLD[w];
+  const st = stageAt(si); if (!st) return null;
   return st.bossByWorld && own(st.bossByWorld, w) ? st.bossByWorld[w] : st.boss;
 }
 
 /* ---------- ラストダンジョン（rev8 のラスボスの特別ステージを rev19 で刷新）----------
-   通常ステージ（STAGES・12個）とは別枠。ステージ番号（stageIndex）は FINAL_INDEX（= 12）。全4ワールドの S12 をクリア（＝四天王を全員撃破）すると現れる。
+   通常ステージ（STAGES・12個）とは別枠。ステージ番号（stageIndex）は FINAL_INDEX（= 12）。rev21：全4ワールドの隠しステージをクリア（＝四天王を全員撃破）すると現れる。
    rev19 フロア構成：四天王の再登場4連戦（フロア0=火・1=水・2=風・3=土。enemies）→ 大魔王（フロア4＝boss）の全5戦。
      四天王フロアもボス格で生成する（HP1000固定・ボスの攻撃式・常時能力あり。midBoss 印つき＝撃破してもステージクリアにならず次のフロアへ）。
      問題：四天王フロアは担当ワールドの S12 の帯（帯11）、大魔王は4演算の混合（BALANCE.finalMix）。宝箱・ミミック・はぐれスライム・店は出ない。
@@ -1386,8 +1387,23 @@ function stageBossId(si, world) {
 const FINAL_INDEX = STAGES.length;
 const FINAL_STAGE = Object.assign(stageDef('ラストダンジョン', -1, TENNOU_IDS.slice(), 'overlord', 'castle'), { final: true });
 const FINAL_FALLBACK_TIME = 40;   // ラスボス戦で問題が未生成のときの制限時間の基準（通常は出した問題の帯の time を使う）
-// ステージ番号 → ステージ定義（0〜11 は STAGES、FINAL_INDEX はラスボス。範囲外は undefined）
-function stageAt(i) { return i === FINAL_INDEX ? FINAL_STAGE : STAGES[i]; }
+/* ---------- 隠しステージ（rev21）----------
+   ワールドごとの隠しステージ「してんのうの すみか」。ステージ番号（stageIndex）は HIDDEN_INDEX（= FINAL_INDEX + 1 = 13）。
+   そのワールドの全12ステージをクリアすると、ステージ選択の末尾に現れる。形式は「ボスラッシュ」：
+     フロア0〜11＝そのワールドの各ステージ（S1〜S12）のボス（STAGES の boss 順。enemies）、フロア12＝そのワールドの四天王（boss。HP1000・先制・時間短縮などの常時能力はラストダンジョンと同じ）の全13フロア。全フロアがボス格。
+     ボス12体は midBoss 印つき＝撃破してもステージクリアにならず次のフロアへ（ラストダンジョンの四天王フロアと同じ扱い）。四天王を倒したときだけクリア（tennouDown）。
+     強さ・報酬・スペシャルは、そのボスが本来のステージでボスだったときと同じ（createEnemy の第4引数＝フロア i → i、四天王フロア → 11）。
+     問題：フロア i のボス戦は STAGES[i].band の帯、四天王戦は帯11（敵の probBand。制限時間もその帯の time が基準）。宝箱・はぐれスライムは出ない。
+   撃破で progress.worlds[ワールド].tennouDown = true。
+   四天王を全ワールドで倒す（全ワールド tennouDown）とラストダンジョンが現れる。stageAt(HIDDEN_INDEX) は「いまのワールド」の定義を返す。 */
+const HIDDEN_INDEX = FINAL_INDEX + 1;
+const HIDDEN_THEME = { fire: 'volcano', water: 'sea', wind: 'sky', earth: 'cave' };
+const HIDDEN_STAGE_BY_WORLD = {};
+Object.keys(TENNOU_BY_WORLD).forEach(w => {
+  HIDDEN_STAGE_BY_WORLD[w] = Object.assign(stageDef('してんのうの すみか', 11, STAGES.map(s => s.boss), TENNOU_BY_WORLD[w], HIDDEN_THEME[MONSTERS[TENNOU_BY_WORLD[w]].elem]), { hidden: true, world: w });
+});
+// ステージ番号 → ステージ定義（0〜11 は STAGES、FINAL_INDEX はラスボス、HIDDEN_INDEX はいまのワールドの隠しステージ。範囲外は undefined）
+function stageAt(i) { return i === FINAL_INDEX ? FINAL_STAGE : i === HIDDEN_INDEX ? HIDDEN_STAGE_BY_WORLD[currentWorld()] : STAGES[i]; }
 
 /* =====================================================================
    乱数（すべて rng 経由。setRng(fn) で差し替え、null で通常に戻す）
@@ -1529,7 +1545,7 @@ function endPerfectHeal() {
 //   progress.cleared / shopDue / shopSession は「いま選んでいるワールド（state.world）の記録」への別名（getter/setter。セーブには含めない＝worlds だけを保存する）。
 //   ステージ進行・店のコードは、いつも「いまのワールド」の記録だけを見る。
 function currentWorld() { return own(WORLDS, state.world) ? state.world : 'add'; }
-function newWorldRec() { return { cleared: [], shopDue: [], shopSession: null }; }
+function newWorldRec() { return { cleared: [], shopDue: [], shopSession: null, tennouDown: false }; }   // rev21：tennouDown＝そのワールドの隠しステージ（四天王）を撃破済み
 function newProgress(worlds, finalCleared) {
   const p = { worlds: {}, finalCleared: !!finalCleared };
   WORLD_IDS.forEach(w => { p.worlds[w] = (worlds && worlds[w]) || newWorldRec(); });
@@ -1578,7 +1594,7 @@ function serializeSave() {
   const worlds = {};
   WORLD_IDS.forEach(w => {
     const r = state.progress.worlds[w];
-    worlds[w] = { cleared: r.cleared.slice(), shopDue: r.shopDue.slice(), shopSession: r.shopSession ? JSON.parse(JSON.stringify(r.shopSession)) : null };
+    worlds[w] = { cleared: r.cleared.slice(), shopDue: r.shopDue.slice(), shopSession: r.shopSession ? JSON.parse(JSON.stringify(r.shopSession)) : null, tennouDown: r.tennouDown === true };
   });
   return { v: BALANCE.save.version, level: h.level, xp: h.xp, stones: h.stones, weapon: h.weapon, shield: h.shield,
     herbs: h.herbs, ring: h.ring || null, ringUses: h.ring ? h.ringUses : null, companion: h.companion, hp: h.hp, worlds: worlds, finalCleared: !!state.progress.finalCleared };
@@ -1647,7 +1663,10 @@ function validateWorldRec(r) {
     shopDue.sort((a, b) => a - b);
   }
   const shopSession = validateShopSession(r.shopSession, shopDue);   // 不正ならセッションだけ捨てる（null）
-  return { cleared, shopDue, shopSession };
+  // rev21：tennouDown（隠しステージの四天王を撃破済み）。真偽値で保存されていればその値。無い旧セーブ・真偽値でない値は導出する：
+  //   S12（index 11）をクリア済みなら true（rev19 では S12 のボスが四天王だったための互換措置。セーブ全体は無効にしない）
+  const tennouDown = typeof r.tennouDown === 'boolean' ? r.tennouDown : cleared.indexOf(STAGES.length - 1) >= 0;
+  return { cleared, shopDue, shopSession, tennouDown };
 }
 // 店のセッション（対象ステージ・品揃え・購入済み・薬草の購入数）の検証。正常なら正規化したコピー、不正なら null
 function validateShopSession(s, shopDue) {
@@ -1745,6 +1764,8 @@ function bandIndexFor() {
 function bandsOf(world) { return WORLD_BANDS[own(WORLD_BANDS, world) ? world : 'add']; }
 function bandFor(world, idx) { const b = bandsOf(world); return b[clamp(idx | 0, 0, b.length - 1)]; }
 function isFinalStage() { return state.stageIndex === FINAL_INDEX; }
+// rev21：いまが隠しステージ（ワールドごとの「してんのうの すみか」）か
+function isHiddenStage() { return state.stageIndex === HIDDEN_INDEX; }
 function hasCarry(a, b) {
   let carry = 0;
   while (a > 0 || b > 0 || carry > 0) {
@@ -1922,6 +1943,13 @@ function tennouFinalProblem(enemy, prevKey) {
   pr.time = band.time; pr.world = w; pr.bandIdx = idx;
   return pr;
 }
+// rev21：隠しステージ（ボスラッシュ）の問題＝敵の probBand の帯（フロア i のボスは STAGES[i].band、四天王は帯11）。time＝その帯の制限時間（getTimeLimit が使う）
+function hiddenProblem(enemy, prevKey) {
+  const w = currentWorld(), idx = clamp(enemy.probBand | 0, 0, PROBLEM_BANDS.length - 1), band = bandFor(w, idx);
+  const pr = problemFor(w, band, prevKey);
+  pr.time = band.time; pr.world = w; pr.bandIdx = idx;
+  return pr;
+}
 // インド式プール：種類A（11〜19 × 11〜19）と 種類B（5で終わる同じ数同士 n×n）を INDO.mixA : 残り で混ぜる。rev7：はぐれスライム専用（ステージの帯からは到達しない）。rev8：全ワールド共通で同じ扱い
 function generateIndoProblem(prevKey) {
   if (prevKey === undefined && state.problem) prevKey = state.problem.key;
@@ -1942,6 +1970,7 @@ function generateProblem(bandIdx, prevKey, world) {
     if (bandIdx.metal) return generateIndoProblem(prevKey);
     if (isFinalStage() && bandIdx.tennou) return tennouFinalProblem(bandIdx, prevKey);   // rev19：ラストダンジョンの四天王は担当ワールドの S12 の帯
     if (isFinalStage()) return finalProblem(prevKey);
+    if (isHiddenStage() && bandIdx.probBand != null) return hiddenProblem(bandIdx, prevKey);   // rev21：隠しステージはフロアごとのボスの帯
     bandIdx = bandIndexFor();
   }
   const w = world != null && own(WORLD_BANDS, world) ? world : currentWorld();
@@ -1995,7 +2024,7 @@ function getTimeLimit(enemy, hero, slow) {
   const e = (enemy && typeof enemy === 'object') ? enemy : state.enemy;
   hero = hero || state.hero;
   // rev8：基準時間は、いまのワールドのステージの帯の time。ラスボス戦は、出した問題の帯の time（問題ごとに違う）
-  let t = isFinalStage() ? ((state.problem && state.problem.time) || FINAL_FALLBACK_TIME) : bandFor(currentWorld(), bandIndexFor()).time;
+  let t = (isFinalStage() || isHiddenStage()) ? ((state.problem && state.problem.time) || FINAL_FALLBACK_TIME) : bandFor(currentWorld(), bandIndexFor()).time;
   if (e && e.metal) t = Math.round(t * BALANCE.metal.timeMult);
   t = passiveTime(t, hero);
   hero.buffs.forEach(b => { if (b.timeMult) t *= b.timeMult; });
@@ -2122,8 +2151,17 @@ function spawnFloorEnemy(i) {
     if (!last) fe.midBoss = true;
     return fe;
   }
+  if (st.hidden) {
+    // rev21：隠しステージ＝ボスラッシュ。フロア0〜11 は各ステージのボス（midBoss＝撃破してもクリアにしない）、最後のフロアがそのワールドの四天王。全フロアボス格・はぐれスライムは出ない（抽選しない）
+    // 強さは本来のステージのボスと同じ（フロア i → ステージ i、四天王 → 11）。問題の帯は probBand（フロア i → STAGES[i].band、四天王 → 11）
+    const last = i === st.floors - 1, statIdx = last ? STAGES.length - 1 : i;
+    const fe = createEnemy(last ? st.boss : st.enemies[i], i, true, statIdx);
+    if (!last) fe.midBoss = true;
+    fe.probBand = last ? STAGES.length - 1 : STAGES[i].band;
+    return fe;
+  }
   const isBoss = i === st.floors - 1;
-  let id = isBoss ? stageBossId(state.stageIndex) : st.enemies[i];   // rev19：S12 のボスはワールドの四天王
+  let id = isBoss ? stageBossId(state.stageIndex) : st.enemies[i];   // rev21：通常ステージは st.boss（S12 はドラゴン）
   if (!isBoss && chance(BALANCE.metal.chance)) id = METAL_ID;
   return createEnemy(id, i, isBoss, state.stageIndex);
 }
@@ -2143,6 +2181,11 @@ function startStage(stageIndex, companionId) {
 function startFinalStage(companionId) {
   if (!finalUnlocked()) return { ok: false, reason: 'locked' };
   return beginStage(FINAL_INDEX, companionId);
+}
+// rev21：いまのワールドの隠しステージを始める（そのワールドの全12ステージをクリア済みのときだけ）。何度でも挑戦できる（撃破後も）
+function startHiddenStage(companionId) {
+  if (!worldStatus(currentWorld()).all) return { ok: false, reason: 'locked' };
+  return beginStage(HIDDEN_INDEX, companionId);
 }
 function beginStage(si, companionId) {
   if (companionId != null && !own(COMPANIONS, companionId)) return { ok: false, reason: 'companion' };
@@ -2199,10 +2242,14 @@ function proceed() {
 function recordClear(stageIndex, dueShop) {
   const p = state.progress;
   if (stageIndex === FINAL_INDEX) { p.finalCleared = true; autoSave(); return; }
+  if (stageIndex === HIDDEN_INDEX) {   // rev21：隠しステージ＝そのワールドの四天王を撃破。クリア済みステージ・買い物の導線には入れない（宝箱もないので店なし）
+    const wasU = finalUnlocked();
+    p.worlds[currentWorld()].tennouDown = true;
+    if (!wasU && finalUnlocked()) state.finalAppeared = true;   // この撃破で全ワールドの四天王がそろった → ラストダンジョン出現（画面側が演出を出す）
+    autoSave(); return;
+  }
   if (!Number.isInteger(stageIndex) || stageIndex < 0 || stageIndex >= STAGES.length) return;
-  const wasUnlocked = finalUnlocked();
   if (p.cleared.indexOf(stageIndex) < 0) { p.cleared.push(stageIndex); p.cleared.sort((a, b) => a - b); }
-  if (!wasUnlocked && finalUnlocked()) state.finalAppeared = true;   // この撃破で4ワールドの S12 がそろった → ラスボス出現（画面側が演出を出す）
   // 新しいクリア（dueShop=true）は新しい買い物機会：そのステージの未消化の店セッションを破棄する（購入済みの所持品・装備は取り消さない）。再読み込み復元は再クリアを挟まないときだけ
   if (dueShop && p.shopSession && p.shopSession.stage === stageIndex) p.shopSession = null;
   if (dueShop && BALANCE.trader.afterClearChance > 0 && p.shopDue.indexOf(stageIndex) < 0) { p.shopDue.push(stageIndex); p.shopDue.sort((a, b) => a - b); }   // 別ステージの未訪問分は消さない（重複なし）
@@ -2216,7 +2263,7 @@ function clearStage() {
 // クリア画面から先へ：トレジャーハンターに会う（afterClearChance）→ 買い物 → ステージ選択
 function afterClear() {
   if (state.phase !== 'stageClear') return { ok: false, reason: 'phase' };
-  if (isFinalStage()) { toWorldSelect(); return { ok: true, phase: state.phase }; }   // rev8：ラスボス撃破後は店なし → ワールド選択へ
+  if (isFinalStage() || isHiddenStage()) { toWorldSelect(); return { ok: true, phase: state.phase }; }   // rev8：ラスボス撃破後は店なし → ワールド選択へ（rev21：隠しステージも同じ。ワールド選択でラストダンジョンの出現を見せる）
   if (chance(BALANCE.trader.afterClearChance)) { enterShop(); return { ok: true, phase: state.phase }; }
   clearShopDue(state.stageIndex);             // 今回は登場しない（確率が1未満のとき）→ このステージの導線を消す
   toStageSelect(); return { ok: true, phase: state.phase };
@@ -2264,10 +2311,10 @@ function selectWorld(worldId) {
 // rev8：ワールドごとのクリア状況。cleared＝クリア済みステージ数（0〜12）、done＝S12 クリア済み（ワールドクリア／ラスボス解禁の判定）、all＝全12ステージ制覇（表示用）
 function worldStatus(worldId) {
   const r = state.progress.worlds[worldId];
-  return { cleared: r.cleared.length, done: r.cleared.indexOf(STAGES.length - 1) >= 0, all: r.cleared.length >= STAGES.length };
+  return { cleared: r.cleared.length, done: r.cleared.indexOf(STAGES.length - 1) >= 0, all: r.cleared.length >= STAGES.length, tennou: r.tennouDown === true };
 }
-// rev8：ラスボスの出現条件＝全4ワールドで S12（最後のステージ）のボスを撃破済み
-function finalUnlocked() { return WORLD_IDS.every(w => worldStatus(w).done); }
+// rev8：ラスボスの出現条件。rev21：全4ワールドで隠しステージの四天王を撃破済み（tennouDown）、またはラスボス撃破済み（finalCleared）
+function finalUnlocked() { return WORLD_IDS.every(w => worldStatus(w).tennou) || state.progress.finalCleared === true; }
 function toTitle() {
   endPerfectHeal();   // rev19
   state.phase = 'title'; state.problem = null; state.input = ''; state.enemy = null; state.paused = false;
@@ -2559,7 +2606,7 @@ function defeatEnemy(ev) {
   ev.heroHpAfter = hero.hp;
   clearEnemyBuffs();
   ev.chest = false;
-  if (!state.mimicFight && !isFinalStage()) ev.chest = chance(chestChance(hero));   // rev8：ラスボス戦では宝箱は出ない
+  if (!state.mimicFight && !isFinalStage() && !isHiddenStage()) ev.chest = chance(chestChance(hero));   // rev8：ラスボス戦では宝箱は出ない（rev21：隠しステージも出ない）
 }
 function continueAfterDefeat(ev) {
   state.problem = null; state.input = '';
@@ -3759,7 +3806,7 @@ function initDOM() {
     setBoost(el.tileStones, p.kind === 'stones', tag); setBoost(el.tileAtk, p.kind === 'attack', tag);
     setBoost(el.tileDef, p.kind === 'defense', tag); setBoost(el.heroBar, p.kind === 'maxHp', tag);
     // バード同行のときは、いまのステージの宝箱率の実効値（％／フロア）も出す
-    el.compChip.textContent = c.name + '：' + p.label + (p.kind === 'chest' && state.floorCount > 0 ? '（' + chestPctText(h, state.floorCount) + '／フロア）' : '');
+    el.compChip.textContent = c.name + '：' + p.label + (p.kind === 'chest' && state.floorCount > 0 && !isFinalStage() && !isHiddenStage() ? '（' + chestPctText(h, state.floorCount) + '／フロア）' : '');   // rev21：宝箱の出ないステージ（ラスボス・隠し）では率を表示しない
   }
   function chestPctText(hero, floors) { return (Math.round(chestChance(hero, floors) * 1000) / 10) + '%'; }
   function renderXp() {
@@ -3886,7 +3933,7 @@ function initDOM() {
     ui.lastLimit = state.timeLimit;
   }
   function renderHud() {
-    el.stageLabel.textContent = state.stageIndex == null ? '' : isFinalStage() ? 'ラストダンジョン' : WORLDS[currentWorld()].sym + ' ステージ' + (state.stageIndex + 1);   // rev8：どのワールドか分かるよう記号を付ける（ラストダンジョンは専用表示。rev19 で改称）
+    el.stageLabel.textContent = state.stageIndex == null ? '' : isFinalStage() ? 'ラストダンジョン' : isHiddenStage() ? WORLDS[currentWorld()].sym + ' かくれステージ' : WORLDS[currentWorld()].sym + ' ステージ' + (state.stageIndex + 1);   // rev8：どのワールドか分かるよう記号を付ける（ラストダンジョンは専用表示。rev19 で改称）
     el.floorCount.textContent = state.stageIndex == null ? '' : 'フロア ' + (state.floorIndex + 1) + '／' + state.floorCount;
   }
   function renderAll() { renderHud(); renderHero(); renderEnemyBar(); renderQuestion(); renderTimer(); }
@@ -4015,9 +4062,9 @@ function initDOM() {
         `<span class="w-mark">${s.done ? '★ クリア！' : ''}</span>` +
         `<span class="w-sym">${w.sym}</span><span class="w-name">${w.name}ワールド</span>` +
         `<span class="w-bar"><i style="width:${pct}%"></i></span>` +
-        `<span class="w-info">クリア ${s.cleared}／${STAGES.length} ステージ${due ? '<br>トレジャーハンターが まっているよ！' : ''}<br>${w.desc}</span></button>`;
+        `<span class="w-info">クリア ${s.cleared}／${STAGES.length} ステージ${s.tennou ? '<br>★ してんのう げきは！' : ''}${due ? '<br>トレジャーハンターが まっているよ！' : ''}<br>${w.desc}</span></button>`;
     }).join('');
-    // ラスボスの入口：4ワールドすべての S12 を倒すと現れる。それまでは「？？？」のカゲ
+    // ラスボスの入口：4ワールドすべての四天王（隠しステージ）を倒すと現れる。それまでは「？？？」のカゲ
     const boss = MONSTERS.overlord;
     const justUnlocked = unlocked && !prog.finalCleared && (!!ui.finalJustUnlocked || !!state.finalAppeared);   // レビュー修正：「あらわれた！」の演出は出現直後の1回だけ（ワールド選択を再訪・再読み込みするたびには出さない）。クリア画面を経由しない離脱（宝箱画面で「やめる」）でも出るよう、未消費の finalAppeared でも立てる
     ui.finalJustUnlocked = false; state.finalAppeared = false;
@@ -4028,7 +4075,7 @@ function initDOM() {
         `<span class="f-txt"><span class="f-name">${FINAL_STAGE.name}${prog.finalCleared ? '　★' + boss.name + 'を たおした！' : ''}</span>` +
         `<span class="f-sub">${prog.finalCleared ? 'いつでも もういちど ちょうせんできるよ！' : 'してんのう 4にんと もういちど たたかい、さいごに ' + boss.name + 'が まっている！（ぜんぶで 5せん）'}</span></span></button>`
       : `<button class="fcard locked" type="button" disabled><span class="f-art">${enemySvg(Object.assign({ isBoss: true }, boss))}</span>` +
-        `<span class="f-txt"><span class="f-name">？？？</span><span class="f-sub">4つの ワールドの ステージ12を ぜんぶ クリアすると…？（あと ${WORLD_IDS.filter(id => !worldStatus(id).done).length}ワールド）</span></span></button>`;
+        `<span class="f-txt"><span class="f-name">？？？</span><span class="f-sub">4にんの してんのうを ぜんぶ たおすと…？（あと ${WORLD_IDS.filter(id => !worldStatus(id).tennou).length}にん）</span></span></button>`;
   }
   function buildStages() {
     const prog = state.progress, h = state.hero, world = currentWorld(), W = WORLDS[world], ws = worldStatus(world);
@@ -4037,7 +4084,7 @@ function initDOM() {
     el.selHero.innerHTML = heroChips(h);
     el.stageGrid.innerHTML = STAGES.map((st, i) => {
       const cleared = prog.cleared.indexOf(i) >= 0;
-      const band = bandFor(world, st.band), boss = MONSTERS[stageBossId(i, world)];   // rev19：S12 はそのワールドの四天王
+      const band = bandFor(world, st.band), boss = MONSTERS[stageBossId(i, world)];   // rev21：通常ステージは st.boss（S12 はドラゴン）
       const tl = stageTimeLimit(i, h);   // 仲間の倍率・武器・盾の延長を反映した、実際の制限時間
       const chestLine = COMPANIONS[h.companion].passive.kind === 'chest' ? `<span class="st-card-extra">たからばこ 1フロア ${chestPctText(h, st.floors)}</span>` : '';
       return `<button class="scard${cleared ? ' cleared' : ''}" type="button" data-stage="${i}">` +
@@ -4046,15 +4093,24 @@ function initDOM() {
         `<span class="s-name">${st.name}</span>` +
         `<span class="s-info">${st.floors}フロア　ボス：${boss.name}<br>${problemLabel(band, world)}<br>せいげん ${tl}びょう${chestLine}</span></button>`;
     }).join('');
+    // rev21：そのワールドの全12ステージをクリア済みのときだけ、末尾に隠しステージ（四天王）のカードを足す。未制覇のときは何も出さない（ティーザーなし）
+    if (ws.all) {
+      const hst = HIDDEN_STAGE_BY_WORLD[world], hboss = MONSTERS[stageBossId(HIDDEN_INDEX, world)], hband = bandFor(world, hst.band), tennouDown = ws.tennou;
+      el.stageGrid.innerHTML += `<button class="scard${tennouDown ? ' cleared' : ''}" type="button" data-hidden="1">` +
+        `<span class="s-num">かくれステージ</span><span class="s-mark">${tennouDown ? '★クリア' : ''}</span>` +
+        `<span class="s-art">${enemySvg(Object.assign({ isBoss: true }, hboss))}</span>` +
+        `<span class="s-name">${hst.name}</span>` +
+        `<span class="s-info">${hst.floors}フロア　ボス12たいと れんせん<br>さいごは ${hboss.name}（${problemLabel(hband, world)}）<br>してんのう：じかん 2/3・まいもん ${BALANCE.tennou.preStrike}ダメージ</span></button>`;
+    }
     // クリア済みなのに まだ会っていないトレジャーハンターがいれば、ここから会いに行ける
     // 買い物がまだのステージごとにボタンを出す（複数）
     const dues = prog.shopDue.filter(n => prog.cleared.indexOf(n) >= 0);
     el.traderList.hidden = !dues.length;
     el.traderList.innerHTML = dues.map(n => `<button class="trader-due" type="button" data-trader="${n}">ステージ${n + 1}の トレジャーハンターに あう！</button>`).join('');
   }
-  // 画面側：ステージ i（0〜11）またはラスボス（FINAL_INDEX）を始める
+  // 画面側：ステージ i（0〜11）・ラスボス（FINAL_INDEX）・隠しステージ（HIDDEN_INDEX）を始める
   function enterStageUI(i) {
-    const r = i === FINAL_INDEX ? startFinalStage() : startStage(i);
+    const r = i === FINAL_INDEX ? startFinalStage() : i === HIDDEN_INDEX ? startHiddenStage() : startStage(i);
     if (!r.ok) { Sound.play('denied'); return; }
     ui.enemyView = null; ui.gearKey = ''; ui.allyKey = ''; ui.lastLimit = 0;
     applyTheme(i);
@@ -4146,19 +4202,21 @@ function initDOM() {
   /* ---------- クリア・ゲームオーバー ---------- */
   function statBox(label, val) { return `<div class="stat"><b>${label}</b><span>${val}</span></div>`; }
   function buildClear() {
-    const r = calcResult(), st = stageAt(state.stageIndex), isFinal = isFinalStage();
+    const r = calcResult(), st = stageAt(state.stageIndex), isFinal = isFinalStage(), isHidden = isHiddenStage();
     const star = r.accuracy >= 90 ? 3 : r.accuracy >= 70 ? 2 : 1;
-    el.clearTitle.textContent = isFinal ? 'ラスボス げきは！' : 'ステージクリア！';
+    el.clearTitle.textContent = isFinal ? 'ラスボス げきは！' : isHidden ? 'してんのう げきは！' : 'ステージクリア！';
     $('clear-sub').innerHTML = (state.enemy ? state.enemy.name : 'ボス') + 'を たおした！<br>' + (isFinal
       ? 'おめでとう！ きみは すべての ワールドを すくった ゆうしゃだ！<br>たしざん・ひきざん・かけざん・わりざん ぜんぶ マスター！<br>（これからも すきな ワールドで あそべるよ）'
-      : WORLDS[currentWorld()].name + ' ステージ' + (state.stageIndex + 1) + '「' + st.name + '」クリア！');
+      : isHidden
+        ? WORLDS[currentWorld()].name + 'ワールドの かくれステージ「' + st.name + '」クリア！'
+        : WORLDS[currentWorld()].name + ' ステージ' + (state.stageIndex + 1) + '「' + st.name + '」クリア！');
     $('clear-stars').innerHTML = [1, 2, 3].map(n => starSvg(n <= star ? '#ffc83a' : '#3b4585')).join('');
     $('clear-stats').innerHTML = statBox('せいかいりつ', r.accuracy + '<small>%</small>') + statBox('せいかい', r.correct + '<small>もん</small>') +
       statBox('たおした てき', r.defeated + '<small>たい</small>') + statBox('レベル', 'Lv ' + r.level);
-    const allDone = !isFinal && state.progress.cleared.length >= STAGES.length;
+    const allDone = !isFinal && !isHidden && state.progress.cleared.length >= STAGES.length;
     if (allDone) $('clear-sub').innerHTML += '<br>' + WORLDS[currentWorld()].name + 'ワールド ぜんぶ クリア！ おめでとう！';
-    if (state.finalAppeared) { $('clear-sub').innerHTML += '<br><b style="color:#ffe27a">4つの ワールドを ぜんぶ クリア！ ワールドせんたくに ラストダンジョンが あらわれた！</b>'; state.finalAppeared = false; ui.finalJustUnlocked = true; }   // 演出は出現直後の1回だけ：ここで消費し、ワールド選択のバナー表示へつなぐ
-    $('btn-clear-next').textContent = isFinal ? 'ワールドせんたくへ' : BALANCE.trader.afterClearChance >= 1 ? 'トレジャーハンターに あう' : 'ステージせんたくへ';
+    if (state.finalAppeared) { $('clear-sub').innerHTML += '<br><b style="color:#ffe27a">4にんの してんのうを ぜんぶ たおした！ ワールドせんたくに ラストダンジョンが あらわれた！</b>'; state.finalAppeared = false; ui.finalJustUnlocked = true; }   // 演出は出現直後の1回だけ：ここで消費し、ワールド選択のバナー表示へつなぐ
+    $('btn-clear-next').textContent = isFinal || isHidden ? 'ワールドせんたくへ' : BALANCE.trader.afterClearChance >= 1 ? 'トレジャーハンターに あう' : 'ステージせんたくへ';
     const cf = $('confetti'); cf.innerHTML = '';
     const cols = ['#ffc83a', '#ff5a3a', '#5fd6ff', '#8dff86', '#d39bff'];
     for (let n = 0; n < 40; n++) {
@@ -4173,7 +4231,7 @@ function initDOM() {
     const r = calcResult();
     // rev11-1：魔石は減らない（デスペナルティ廃止）。失うものがないことを伝える
     const keepMsg = 'でも けいけんちと もちものは そのまま！ HPは かいふくしたよ。';
-    $('over-sub').innerHTML = esc(state.enemy ? state.enemy.name : 'てき') + 'に やられてしまった…！<br>' + keepMsg + '<br>もういちど ちょうせんしよう！（' + (isFinalStage() ? 'ラストダンジョン フロア' + (state.floorIndex + 1) : WORLDS[currentWorld()].name + ' ステージ' + (state.stageIndex + 1) + ' フロア' + (state.floorIndex + 1)) + '）';
+    $('over-sub').innerHTML = esc(state.enemy ? state.enemy.name : 'てき') + 'に やられてしまった…！<br>' + keepMsg + '<br>もういちど ちょうせんしよう！（' + (isFinalStage() ? 'ラストダンジョン フロア' + (state.floorIndex + 1) : isHiddenStage() ? WORLDS[currentWorld()].name + ' かくれステージ フロア' + (state.floorIndex + 1) : WORLDS[currentWorld()].name + ' ステージ' + (state.stageIndex + 1) + ' フロア' + (state.floorIndex + 1)) + '）';
     $('btn-over-select').textContent = isFinalStage() ? 'ワールドせんたくへ' : 'ステージせんたくへ';
     $('over-stats').innerHTML = statBox('せいかいりつ', r.accuracy + '<small>%</small>') + statBox('たおした てき', r.defeated + '<small>たい</small>') +
       statBox('レベル', 'Lv ' + r.level) + statBox('せいかい', r.correct + '<small>もん</small>');
@@ -4508,8 +4566,8 @@ function initDOM() {
   $('btn-comp-back').addEventListener('click', () => { Sound.play('tap'); showOv(el.ovComp, false); ui.compMode = null; buildTitle(); });
   // ステージ選択
   el.stageGrid.addEventListener('click', e => {
-    const b = e.target.closest('[data-stage]'); if (!b || b.disabled) return;
-    Sound.init(); enterStageUI(Number(b.dataset.stage));
+    const b = e.target.closest('[data-stage],[data-hidden]'); if (!b || b.disabled) return;
+    Sound.init(); enterStageUI(b.dataset.hidden ? HIDDEN_INDEX : Number(b.dataset.stage));   // rev21：data-hidden は隠しステージ
   });
   $('btn-stage-title').addEventListener('click', () => { Sound.play('tap'); toTitle(); syncPhase(); });
   $('btn-stage-worlds').addEventListener('click', () => { Sound.play('tap'); toWorldSelect(); syncPhase(); });   // rev8：ステージ選択 → ワールド選択へ戻る
@@ -4631,6 +4689,7 @@ const __api = {
   TENNOU_IDS, TENNOU_BY_WORLD, stageBossId, enemyTimeMult, daimaouTimeMult, noCounterEnemy, bossDamageGate, daimaouStatus, daimaouCountdownText, DAIMAOU_KIND, DAIMAOU_NAME,
   applyCompanionStats, endPerfectHeal, perfectHealMult, enemySvg,
   ringMaxOf,   // rev20：指輪ごとの使用回数の上限（伝説の指輪 9・ほか 3）
+  HIDDEN_INDEX, isHiddenStage, startHiddenStage,   // rev21：ワールドごとの隠しステージ（四天王）
   Sound
 };
 if (typeof window !== 'undefined') window.__sq1 = __api;
