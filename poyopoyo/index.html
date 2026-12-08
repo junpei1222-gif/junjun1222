@@ -22,67 +22,119 @@
   #stage { flex: 1 1 auto; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; }
   canvas { display: block; border-radius: 14px; box-shadow: 0 6px 30px rgba(0,0,0,.55); touch-action: none; }
 
-  /* ひとり用パッド */
-  #pad {
-    flex: 0 0 auto; display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px;
-    width: min(100%, 480px); padding: 8px 0 12px; box-sizing: border-box;
-  }
-  #pad .btn { grid-column: span 2; }
-  #pad .btn.rot { grid-column: span 3; }
-  /* 対戦用パッド(2組) */
-  #padVs {
-    flex: 0 0 auto; display: none; gap: 14px; width: min(100%, 880px); padding: 8px 0 12px; box-sizing: border-box;
-  }
-  .vp { flex: 1 1 0; min-width: 0; display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+  /* ---- タッチパッド: 左クラスタ(.cl = ◀ ▶ / ▼) と 右クラスタ(.cr = 必殺 / ↺ ↻) ---- */
+  #pad, #padVs { display: none; flex: 0 0 auto; width: min(100%, 480px); padding: 8px 0 12px; box-sizing: border-box; }
+  #pad { justify-content: space-between; align-items: flex-end; }
+  #padVs { gap: 14px; width: min(100%, 880px); }
+  .cl, .cr { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 48%; align-content: end; }
+  .cl .btn[data-act="down"], .cr .btn[data-act="special"] { grid-column: span 2; }
+  .vp { flex: 1 1 0; min-width: 0; display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; }
+  .vp .cl, .vp .cr { width: 48%; gap: 6px; }
   .vp .btn {
-    grid-column: span 2; height: clamp(40px, 7.5vh, 64px); border-radius: 14px;
-    font-size: clamp(15px, 2.6vh, 22px); letter-spacing: 0;
+    height: clamp(36px, 6.4vh, 56px); border-radius: 14px;
+    font-size: clamp(14px, 2.4vh, 20px); letter-spacing: 0;
     box-shadow: 0 4px 0 #2c2475, 0 6px 10px rgba(0,0,0,.4);
   }
-  .vp .btn.rot { grid-column: span 3; box-shadow: 0 4px 0 #7a1f4b, 0 6px 10px rgba(0,0,0,.4); }
-  #app.solo #pad { display: grid; }
+  .vp .btn.rot { box-shadow: 0 4px 0 #7a1f4b, 0 6px 10px rgba(0,0,0,.4); }
+  .vp .btn.sp { box-shadow: 0 4px 0 #a45a0a, 0 6px 10px rgba(0,0,0,.4); }
+  #app.solo #pad { display: flex; }
+  #app.solo .btn[data-act="special"] { display: none; }   /* ひとり用では必殺を使わない */
   #app.vs #padVs { display: flex; }
-  #app.vs #pad, #app.solo #padVs, #app.title #pad, #app.title #padVs { display: none; }
   #app.cpu #padVs { max-width: 440px; }
   #app.cpu .vp[data-p="1"] { display: none; }
 
   .btn {
     height: clamp(52px, 9.5vh, 82px); border: 0; border-radius: 18px; color: #fff;
-    font: inherit; font-size: clamp(16px, 3.2vh, 24px); font-weight: bold; letter-spacing: .04em;
+    font: inherit; font-size: clamp(16px, 3vh, 22px); font-weight: bold; letter-spacing: .02em;
     background: linear-gradient(#6f62d8, #4a3fae); box-shadow: 0 5px 0 #2c2475, 0 8px 14px rgba(0,0,0,.4);
-    touch-action: none; cursor: pointer; padding: 0; transition: transform .04s;
+    touch-action: none; cursor: pointer; padding: 0;
+    transition: transform .16s cubic-bezier(.3, 2.1, .5, 1), filter .1s;   /* 離した時にぷるんと戻る */
   }
   .btn.rot { background: linear-gradient(#e0679a, #b43c72); box-shadow: 0 5px 0 #7a1f4b, 0 8px 14px rgba(0,0,0,.4); }
-  .btn.on { transform: translateY(4px); filter: brightness(1.2); box-shadow: 0 1px 0 #2c2475; }
+  .btn.sp { background: linear-gradient(#ffd54a, #f0901c); color: #4a2600; box-shadow: 0 5px 0 #a45a0a, 0 8px 14px rgba(0,0,0,.4); }
+  .btn.sp.dim { filter: grayscale(.75) brightness(.7); }
+  .btn.sp.ready { animation: spglow .7s ease-in-out infinite alternate; }
+  .btn.sp.ready.on { animation: none; }
+  @keyframes spglow { from { filter: brightness(1); transform: scale(1); } to { filter: brightness(1.35); transform: scale(1.05); } }
+  .btn.on { transform: translateY(4px) scale(.93); filter: brightness(1.2); box-shadow: 0 1px 0 #2c2475; transition: transform .05s, filter .05s; }
+
+  /* ミュートボタン(右上) */
+  #muteBtn {
+    position: fixed; top: calc(env(safe-area-inset-top) + 6px); right: calc(env(safe-area-inset-right) + 8px); z-index: 10;
+    width: 38px; height: 38px; border: 3px solid #ffffff; border-radius: 50%; padding: 0; cursor: pointer;
+    background: linear-gradient(#6f62d8, #4a3fae); color: #fff; font-size: 18px; line-height: 1;
+    box-shadow: 0 3px 0 #2c2475, 0 4px 10px rgba(0,0,0,.4); touch-action: none;
+    transition: transform .16s cubic-bezier(.3, 2.1, .5, 1);
+  }
+  #muteBtn:active { transform: scale(.88); transition: transform .05s; }
+
+  /* 横持ち: 左クラスタ | ステージ | 右クラスタ */
+  @media (orientation: landscape) and (min-aspect-ratio: 3/2) {
+    #app {
+      flex-direction: row; align-items: stretch; justify-content: space-between; gap: 8px;
+      padding: env(safe-area-inset-top) max(8px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(8px, env(safe-area-inset-left));
+    }
+    #stage { order: 2; flex: 1 1 0; width: auto; min-width: 0; }
+    #app.solo #pad, #app.vs #padVs, #app.cpu .vp[data-p="0"] { display: contents; }
+    .cl, .cr { flex: 0 0 auto; width: clamp(180px, 40vh, 230px); align-self: flex-end; margin-bottom: 10px; gap: 8px; }
+    .cl { order: 1; } .cr { order: 3; }
+    /* ひとり用/CPU対戦: 基本ルールの .vp .cl/.cr { width: 48% } (詳細度が高い) が display:contents 下で #app 基準に効き、
+       クラスタが肥大してステージを潰していたため、同等以上の詳細度で固定幅に戻す */
+    #app.solo .cl, #app.solo .cr, #app.cpu .vp .cl, #app.cpu .vp .cr { flex: 0 0 auto; width: clamp(180px, 40vh, 230px); gap: 8px; margin-bottom: 10px; }
+    #app.cpu .vp .btn { height: clamp(44px, 14vh, 76px); font-size: clamp(16px, 3vh, 22px); }
+    .btn { height: clamp(44px, 14vh, 76px); }
+    /* 2人対戦: 1P のクラスタを左、2P のクラスタを右に縦積み */
+    #app.vs:not(.cpu) .vp { flex-direction: column; justify-content: flex-end; align-items: center; flex: 0 0 auto; gap: 8px; margin-bottom: 10px; }
+    #app.vs:not(.cpu) .vp[data-p="0"] { order: 1; }
+    #app.vs:not(.cpu) .vp[data-p="1"] { order: 3; }
+    #app.vs:not(.cpu) .vp .cl, #app.vs:not(.cpu) .vp .cr { order: 0; width: clamp(110px, 34vh, 170px); margin-bottom: 0; gap: 6px; }
+    .vp .btn { height: clamp(34px, 9.5vh, 54px); }
+  }
 </style>
 </head>
 <body>
 <div id="app" class="title">
   <div id="stage"><canvas id="cv" width="480" height="640"></canvas></div>
   <div id="pad">
-    <button class="btn rot" data-p="0" data-act="rotL">↺ 左回転</button>
-    <button class="btn rot" data-p="0" data-act="rotR">↻ 右回転</button>
-    <button class="btn" data-p="0" data-act="left">◀</button>
-    <button class="btn" data-p="0" data-act="down">▼</button>
-    <button class="btn" data-p="0" data-act="right">▶</button>
+    <div class="cl">
+      <button class="btn" data-p="0" data-act="left">◀</button>
+      <button class="btn" data-p="0" data-act="right">▶</button>
+      <button class="btn" data-p="0" data-act="down">▼</button>
+    </div>
+    <div class="cr">
+      <button class="btn sp" data-p="0" data-act="special">★ 必殺</button>
+      <button class="btn rot" data-p="0" data-act="rotL">↺ 左</button>
+      <button class="btn rot" data-p="0" data-act="rotR">↻ 右</button>
+    </div>
   </div>
   <div id="padVs">
     <div class="vp" data-p="0">
-      <button class="btn rot" data-p="0" data-act="rotL">↺</button>
-      <button class="btn rot" data-p="0" data-act="rotR">↻</button>
-      <button class="btn" data-p="0" data-act="left">◀</button>
-      <button class="btn" data-p="0" data-act="down">▼</button>
-      <button class="btn" data-p="0" data-act="right">▶</button>
+      <div class="cl">
+        <button class="btn" data-p="0" data-act="left">◀</button>
+        <button class="btn" data-p="0" data-act="right">▶</button>
+        <button class="btn" data-p="0" data-act="down">▼</button>
+      </div>
+      <div class="cr">
+        <button class="btn sp" data-p="0" data-act="special">★ 必殺</button>
+        <button class="btn rot" data-p="0" data-act="rotL">↺</button>
+        <button class="btn rot" data-p="0" data-act="rotR">↻</button>
+      </div>
     </div>
     <div class="vp" data-p="1">
-      <button class="btn rot" data-p="1" data-act="rotL">↺</button>
-      <button class="btn rot" data-p="1" data-act="rotR">↻</button>
-      <button class="btn" data-p="1" data-act="left">◀</button>
-      <button class="btn" data-p="1" data-act="down">▼</button>
-      <button class="btn" data-p="1" data-act="right">▶</button>
+      <div class="cl">
+        <button class="btn" data-p="1" data-act="left">◀</button>
+        <button class="btn" data-p="1" data-act="right">▶</button>
+        <button class="btn" data-p="1" data-act="down">▼</button>
+      </div>
+      <div class="cr">
+        <button class="btn sp" data-p="1" data-act="special">★ 必殺</button>
+        <button class="btn rot" data-p="1" data-act="rotL">↺</button>
+        <button class="btn rot" data-p="1" data-act="rotR">↻</button>
+      </div>
     </div>
   </div>
 </div>
+<button id="muteBtn" type="button" aria-label="ミュート切替">🔊</button>
 
 <script>
 'use strict';
@@ -139,10 +191,44 @@ const OJAMA_MAX_DROP = 30;            // 1回に落とす最大個数
 
 // ---- 演出タイミング ----
 const FRAME_MS = 1000 / 60;           // 1論理フレーム
-const SQUISH_FRAMES = 16;             // 着地で潰れる時間
+const SQUISH_FRAMES = 22;             // 着地で潰れて、ぷるんと戻るまでの時間(減衰振動)
 const CLEAR_FRAMES = 42;             // 消える前の点滅時間
 const GAMEOVER_LOCK = 45;             // ゲームオーバー直後の誤操作防止
 const QUICK_TURN_FRAMES = 18;         // クイックターン受付: 回転失敗から次の回転失敗までの猶予(0.3秒)
+const WAIT_FRAMES = 16;               // 組の解決が終わってから次の組が出るまでの間(約270ms)
+const DANGER_HEIGHT = 9;              // いずれかの列がこの高さ以上なら「危険」(落下中の組が汗をかく)
+const FADE_FRAMES = 22;               // 画面遷移のフェード時間
+const SHAKE_MAX_AMP = 12;             // 画面シェイクの最大振幅(論理px)
+const PARTICLE_MAX = 640;             // 1フィールドのパーティクル総数の上限
+const BURST_BUDGET = 420;             // 1回の消去(removeClearing)で出すパーティクルの総予算
+const ZOOM_MAX = 0.03;                // 連鎖中のフィールド拡大(1.0→1.03。描画のみ)
+
+// ---- 必殺技 / ゲージ ----
+const GAUGE_MAX = 40;                 // ゲージ満タン = ぽよ40個消去ぶん
+const FLAME_OJAMA = 12;               // あかまる: フレイムおじゃまの個数
+const WAVE_ROWS = 2;                  // あおすけ: ウェーブ消しで消す段数
+const SPEED_FRAMES = 600, SPEED_MUL = 0.55;   // みどりん: 相手の落下間隔を10秒間 0.55倍
+const STOP_FRAMES = 180;              // むらさきの: 相手の落下中の組を3秒停止
+const BARRIER_FRAMES = 600;           // ももか: 10秒間おじゃま無効
+const CPU_SPECIAL_DELAY = [0, 0, 60, 24];     // CPU戦(単発)で満タンから発動までの間(フレーム)。0=使わない(やさしい)
+const LADDER_SPECIAL_DELAY = [0, 360, 60, 24]; // 勝ち抜き戦ではやさしい(段階1)相手もまれに使う
+
+// ---- 勝ち抜きモード ----
+const LADDER_KEY = 'poyopoyo_ladder_v1', MUTE_KEY = 'poyopoyo_muted';
+const LADDER_FALL = [55, 50, 45, 38, 30];              // 相手の出現順 0..4 の落下間隔
+const LADDER_GAUGE = [0.8, 0.95, 1.1, 1.25, 1.45];     // 相手の必殺ゲージ倍率
+const LADDER_CPU_LEVEL = [1, 1, 2, 2, 3];              // 相手の思考レベル(既存 CPU の1..3段階を流用)
+const LADDER_CPU_SPEED = [1.3, 1.0, 1.0, 0.8, 0.65];   // 相手の思考/移動待ち時間の倍率(小さいほど速い)
+
+// ---- キャラクター(必殺技つき) ----
+const CHARS = [
+  { name: 'あかまる',   color: '#ff5a5f', dark: '#c3303c', light: '#ffa3a0', skill: 'フレイムおじゃま', desc: ['おじゃま12個を', '相手へ送る'] },
+  { name: 'あおすけ',   color: '#4a8dff', dark: '#2554bd', light: '#9cc4ff', skill: 'ウェーブ消し',     desc: ['自分の下2段を', 'まとめて消す'] },
+  { name: 'みどりん',   color: '#46d46d', dark: '#22914a', light: '#a1f0b2', skill: 'スピードバースト', desc: ['相手の落下が', '10秒はやくなる'] },
+  { name: 'きいろぼ',   color: '#ffd93b', dark: '#c99a10', light: '#fff09a', skill: 'カラーチェンジ',   desc: ['相手の最多色を', 'べつの色に変える'] },
+  { name: 'むらさきの', color: '#b36cff', dark: '#7a3cc4', light: '#dbb3ff', skill: 'タイムストップ',   desc: ['相手の組が', '3秒止まる'] },
+  { name: 'ももか',     color: '#ff8fc7', dark: '#d1508f', light: '#ffc9e4', skill: 'ぽよバリア',       desc: ['おじゃまを消して', '10秒おじゃま無効'] },
+];
 
 // ---- スコア ----
 /*
@@ -186,9 +272,16 @@ const LEVEL_NAMES = ['', 'やさしい', 'ふつう', 'つよい'];
 const grid = v => Array.from({ length: ROWS }, () => new Array(COLS).fill(v));
 
 const G = {
-  mode: 'solo',              // 'solo' | 'cpu' | '2p'
+  mode: 'solo',              // 'solo' | 'cpu' | '2p' | 'ladder'
   cpuLevel: 2,               // 1=やさしい 2=ふつう 3=つよい
-  phase: 'title',            // 'title' | 'playing' | 'gameover'
+  phase: 'title',            // 'title' | 'select'(勝ち抜きのキャラ選択) | 'playing' | 'gameover'
+  ladder: null,              // 勝ち抜きの状態 { me, order[], pos, wins, best, champion }
+  muted: false,
+  shakeT: 0, shakeMax: 1, shakeAmp: 0,   // 画面シェイク(残りフレーム / 開始時の長さ / 振幅)
+  flashT: 0, flashMax: 1, flashAmp: 0,   // 全消しの画面フラッシュ(残りフレーム / 長さ / 最大の濃さ)
+  fadeAt: -1e9,              // 画面遷移フェードの開始時刻(performance.now())
+  titleAt: performance.now(), // タイトルに入った時刻(ロゴのポップイン基準。時刻基準なので論理フレームを止めても消えない)
+  hover: null,               // キャンバス上のポインタ位置(論理座標)
   winner: null,              // null | 0 | 1  (対戦終了時。引き分けは null + draw=true)
   draw: false,               // 同一フレームで両者が出現不能になった引き分け
   inTick: false,             // tick() のフィールド処理中(対戦の勝敗確定を1フレーム分まとめる)
@@ -214,7 +307,16 @@ function makeField(idx, layout, vs) {
 }
 
 function resetField(f) {
-  f.sub = 'spawn';           // 'fall'(操作中) | 'drop'(落下アニメ) | 'clear'(消去アニメ) | 'spawn'(出現待ち)
+  f.sub = 'spawn';           // 'fall'(操作中) | 'drop'(落下アニメ) | 'clear'(消去アニメ) | 'wait'(次の組までの間) | 'spawn'(出現待ち)
+  f.waitT = 0;               // 'wait' の残りフレーム
+  f.resumeFall = null;       // ウェーブ消しの間だけ退避している操作中の組
+  if (f.char === undefined) f.char = f.idx;   // キャラ番号(CHARS の添字)
+  f.gauge = 0;               // 必殺ゲージ 0..GAUGE_MAX
+  if (f.gaugeMul === undefined) f.gaugeMul = 1;   // ゲージの溜まりやすさ(勝ち抜きの相手で変わる)
+  f.speedUntil = 0;          // 自分の落下が速くなる効果の終了フレーム(G.frame 基準。みどりん)
+  f.stopUntil = 0;           // 自分の組が停止する効果の終了フレーム(むらさきの)
+  f.barrierUntil = 0;        // 自分へのおじゃまを無効化する効果の終了フレーム(ももか)
+  f.cpuSpecialT = -1;        // CPU: 必殺発動までのカウントダウン(-1=未設定)
   f.board = grid(0);         // 0=空 1..5=色 6=おじゃま
   f.off = grid(0);           // 落下アニメ用: 最終位置より上にずれているマス数
   f.vel = grid(0);
@@ -232,6 +334,7 @@ function resetField(f) {
   f.keys = { left: false, right: false, down: false };
   f.lastDir = 0; f.hold = 0;
   f.particles = []; f.popups = [];
+  f.rings = []; f.zoom = 0;  // rings: 大きな輪・星の演出 / zoom: 連鎖中の拡大量(描画のみ)
   refillNext(f);
 }
 
@@ -240,22 +343,61 @@ const randPair = f => [randColor(f), randColor(f)];
 function refillNext(f) { f.next = [randPair(f), randPair(f)]; }
 const fieldInterval = f => f.fallBase || fallIntervalFor(f.level);
 const isVs = () => G.mode !== 'solo';
+const isCpuMode = () => G.mode === 'cpu' || G.mode === 'ladder';       // 2P側を CPU が操作するモード
+const isCpuSeat = f => !!f && f.idx === 1 && isCpuMode();
 
 function setUiClass() {
   const app = document.getElementById('app');
-  app.className = G.phase === 'title' ? 'title' : G.mode === 'solo' ? 'solo' : (G.mode === 'cpu' ? 'vs cpu' : 'vs');
+  const menu = G.phase === 'title' || G.phase === 'select';
+  app.className = menu ? 'title' : G.mode === 'solo' ? 'solo' : (isCpuMode() ? 'vs cpu' : 'vs');
+  app.dataset.mode = G.mode;
 }
 
+// ---- 勝ち抜きの記録 ----
+function loadBest() {
+  try { const v = parseInt(localStorage.getItem(LADDER_KEY), 10); return v > 0 ? Math.min(v, 99) : 0; } catch (e) { return 0; }
+}
+// 書き込み直前に保存値を読み直し、大きい方を残す(別タブで更新された記録を下げない)
+function saveBest(n) { try { localStorage.setItem(LADDER_KEY, String(Math.max(Number(n) || 0, loadBest()))); } catch (e) {} }
+function ladderBest() { return G.ladder ? G.ladder.best : loadBest(); }
+// me: 自分のキャラ。残り5体がロスター順に相手になる
+function setupLadder(me, pos) {
+  me = Math.max(0, Math.min(CHARS.length - 1, Math.floor(Number(me)) || 0));
+  const order = [];
+  for (let i = 0; i < CHARS.length; i++) if (i !== me) order.push(i);
+  pos = Math.max(0, Math.min(order.length - 1, Math.floor(Number(pos)) || 0));
+  G.ladder = { me, order, pos, wins: 0, best: loadBest(), champion: false };
+}
+function ladderWon() {
+  const L = G.ladder;
+  if (!L) return;
+  L.wins++;
+  if (L.wins > L.best) { L.best = L.wins; saveBest(L.best); }
+  if (L.pos >= L.order.length - 1) L.champion = true;
+}
+const ladderOpp = () => (G.ladder ? G.ladder.order[G.ladder.pos] : 1);
+
 function startMode(mode, opts) {
-  if (mode !== 'solo' && mode !== 'cpu' && mode !== '2p') mode = 'solo';
+  if (mode !== 'solo' && mode !== 'cpu' && mode !== '2p' && mode !== 'ladder') mode = 'solo';
   opts = opts || {};
   if (opts.cpuLevel !== undefined) G.cpuLevel = Math.max(1, Math.min(3, Math.floor(Number(opts.cpuLevel)) || 2));
+  if (mode === 'ladder' && (!G.ladder || opts.me !== undefined || opts.pos !== undefined)) {
+    setupLadder(opts.me !== undefined ? opts.me : (G.ladder ? G.ladder.me : 0), opts.pos);
+  }
   G.mode = mode;
   const lay = mode === 'solo' ? LAYOUT_SOLO : LAYOUT_VS;
   W = lay.W; H = lay.H;
   G.players = mode === 'solo' ? [makeField(0, lay, false)] : [makeField(0, lay, true), makeField(1, lay, true)];
   if (mode === 'cpu') G.players[1].fallBase = CPU_FALL[G.cpuLevel];   // CPU側だけ難易度で落下間隔を変える
+  if (mode === 'ladder') {
+    const L = G.ladder, p0 = G.players[0], p1 = G.players[1];
+    p0.char = L.me; p1.char = L.order[L.pos];
+    p1.fallBase = LADDER_FALL[L.pos]; p1.gaugeMul = LADDER_GAUGE[L.pos];
+  } else if (mode !== 'solo') {
+    G.players[0].char = 0; G.players[1].char = 1;                  // 通常の対戦: 1P=あかまる 2P=あおすけ
+  }
   G.phase = 'playing'; G.winner = null; G.draw = false; G.losers = []; G.ojamaQueue = []; G.goTimer = 0;
+  G.shakeT = 0; G.flashT = 0; G.fadeAt = performance.now();
   clearInputs();
   setUiClass();
   for (const f of G.players) spawn(f);
@@ -264,10 +406,25 @@ const startGame = () => startMode('solo');
 
 function goTitle() {
   G.phase = 'title'; G.winner = null; G.draw = false; G.losers = []; G.ojamaQueue = []; G.goTimer = 0;
+  G.shakeT = 0; G.flashT = 0; G.fadeAt = performance.now(); G.titleAt = G.fadeAt;
   W = LAYOUT_SOLO.W; H = LAYOUT_SOLO.H;
   G.players = [makeField(0, LAYOUT_SOLO, false)];
   clearInputs();
   setUiClass();
+}
+// 勝ち抜き: キャラ選択画面へ
+function goSelect() {
+  if (G.phase !== 'title') return;
+  if (!G.ladder) setupLadder(0, 0);
+  G.ladder.best = loadBest();
+  G.phase = 'select'; G.fadeAt = performance.now();
+  clearInputs();
+  setUiClass();
+}
+function pickChar(i) {
+  if (G.phase !== 'select' || !(i >= 0 && i < CHARS.length)) return;
+  setupLadder(i, 0);
+  startMode('ladder');
 }
 
 /* =====================================================================
@@ -281,7 +438,15 @@ function placeable(f, ax, ay, rot) {
   const d = DIRS[rot];
   return isFree(f, ax, ay) && isFree(f, ax + d[0], ay + d[1]);
 }
-const canAct = f => G.phase === 'playing' && f.sub === 'fall' && !!f.fall;
+const canAct = f => G.phase === 'playing' && f.sub === 'fall' && !!f.fall && G.frame >= f.stopUntil;   // タイムストップ中は操作不可
+const effectLeft = until => Math.max(0, until - G.frame);   // 持続効果の残りフレーム
+
+// 画面シェイク(連鎖・必殺)。強い指定が弱い残りを上書きする
+function triggerShake(frames, amp) {
+  amp = Math.min(SHAKE_MAX_AMP, amp);
+  if (G.shakeT > 0 && G.shakeAmp * G.shakeT / G.shakeMax > amp) return;
+  G.shakeT = G.shakeMax = frames; G.shakeAmp = amp;
+}
 
 function spawn(f) {
   const blocked = f.board[SPAWN_Y][SPAWN_X] !== 0 || f.board[SPAWN_Y - 1][SPAWN_X] !== 0;
@@ -293,7 +458,8 @@ function spawn(f) {
   f.ojamaDropped = false;   // 組が出現した: 次の出現サイクルでまたおじゃまを落とせる
 }
 function newFall(ca, cb) {
-  return { ax: SPAWN_X, ay: SPAWN_Y, rot: 0, ca, cb, cnt: 0, lock: 0, resets: 0, frac: 0, maxAy: SPAWN_Y, failRotAt: -1e9 };
+  // softArmed: ソフトドロップが有効か。この組が出た後に↓を押し直したときだけ true(押しっぱなしは次の組に引き継がない)
+  return { ax: SPAWN_X, ay: SPAWN_Y, rot: 0, ca, cb, cnt: 0, lock: 0, resets: 0, frac: 0, maxAy: SPAWN_Y, failRotAt: -1e9, softArmed: false };
 }
 // 出現の直前: 対戦で未落下のおじゃまがあれば先に落とす(落下アニメ後、再びここへ戻る)。
 // 1回の出現サイクルで落とすのは最大30個まで: 落とした後に戻ってきたときは ojamaDropped により二重に落とさず出現判定へ進む
@@ -316,6 +482,7 @@ function concludeGame(losers) {
   G.draw = isVs() && losers.length >= 2;
   G.winner = isVs() && losers.length === 1 ? 1 - losers[0].idx : null;
   G.losers = [];
+  if (G.mode === 'ladder' && G.winner === 0) ladderWon();
   for (const p of G.players) p.keys.left = p.keys.right = p.keys.down = false;
   sfx.gameover();
 }
@@ -409,6 +576,14 @@ function accountClear(f, groups, chain) {
     const k = Math.floor(f.ojamaFrac / OJAMA_UNIT);
     f.ojamaFrac -= k * OJAMA_UNIT;
     sendOjama(f, k);
+    // 必殺ゲージ: 消した個数ぶん(ladder の CPU は倍率つき)。満タンになった瞬間に音と表示
+    if (f.gauge < GAUGE_MAX) {
+      f.gauge = Math.min(GAUGE_MAX, Math.round((f.gauge + n * f.gaugeMul) * 100) / 100);   // 小数誤差で満タン未満に留まらないよう丸める
+      if (f.gauge >= GAUGE_MAX) {
+        sfx.gaugeFull();
+        addPopup(f, 'ひっさつ OK！', { x: f.ox + f.fw / 2, y: f.oy + f.fh * 0.25, size: 28 * f.cell / 48, color: '#ffe066', life: 60, pop: true });
+      }
+    }
   }
 }
 // 発生したおじゃまは、まず自分宛ての pending から相殺し、残りを相手の pending に加える
@@ -422,7 +597,11 @@ function applyOjama(f, k) {
   const own = Math.min(f.pending, k);
   f.pending -= own; k -= own;
   const opp = G.players[1 - f.idx];
-  if (k > 0 && opp) opp.pending += k;
+  if (k > 0 && opp) {
+    if (G.frame < opp.barrierUntil) {   // ぽよバリア中: 届くはずのおじゃまは相殺として消える
+      addPopup(opp, 'バリア！', { x: opp.ox + opp.fw / 2, y: opp.oy + opp.fh * 0.2, size: 26 * opp.cell / 48, color: '#ffc9e4', life: 50 });
+    } else opp.pending += k;
+  }
 }
 
 function applyOjamaQueue() {
@@ -503,10 +682,13 @@ function enterCheck(f) {
   for (const [x, y] of oj) f.clr[y][x] = true;
   f.clearing = groups; f.clearOjama = oj; f.curChain = chain; f.clearT = 0; f.sub = 'clear';
   if (chain >= 2) {
+    // 連鎖数で段階強化: 2=色相回転 / 3〜4=金 / 5以上=虹(描画時に時間で色相が回る)
     addPopup(f, chain + '連鎖！', {
-      x: f.ox + f.fw / 2, y: f.oy + f.fh * 0.42, size: Math.min(76, 38 + chain * 5) * f.cell / 48,
-      color: 'hsl(' + ((chain * 47) % 360) + ',95%,62%)', life: 75, pop: true,
+      x: f.ox + f.fw / 2, y: f.oy + f.fh * 0.42, size: Math.min(104, 40 + chain * 9) * f.cell / 48,
+      color: 'hsl(' + ((chain * 47) % 360) + ',95%,62%)', life: 75 + 5 * Math.min(chain, 8), pop: true,
+      chain, style: chain >= 5 ? 'rainbow' : chain >= 3 ? 'gold' : 'hue', maxW: f.fw * 1.3,
     });
+    triggerShake(10 + chain * 3, 2 + chain * 1.4);   // 連鎖数で振幅・時間を段階的に強く(上限は SHAKE_MAX_AMP)
   }
 }
 
@@ -517,24 +699,47 @@ function finishResolution(f) {
   }
   f.afterOjama = false;
   f.chain = 0; f.clearing = null; f.clearOjama = [];
-  f.sub = 'spawn';
-  if (G.phase === 'playing') beginSpawn(f);
+  if (f.resumeFall) {                 // ウェーブ消しの後始末: 退避していた組に操作を戻す(次の組は出さない)
+    if (G.phase === 'playing') restoreFall(f);
+    return;
+  }
+  // 次の組が出るまでの間。この間は sub==='wait' なので canAct が false(入力を受け付けない)
+  f.sub = 'wait'; f.waitT = WAIT_FRAMES;
+}
+
+// 退避していた組を元の位置へ戻す(置けなければ上へずらす。それでも置けなければゲームオーバー)。戻したら true
+function restoreFall(f) {
+  const fl = f.resumeFall;
+  if (!fl) return false;
+  f.resumeFall = null;
+  let ok = placeable(f, fl.ax, fl.ay, fl.rot);
+  for (let k = 1; k <= ROWS && !ok; k++) if (placeable(f, fl.ax, fl.ay - k, fl.rot)) { fl.ay -= k; ok = true; }
+  if (!ok) { f.fall = null; gameOver(f); return true; }
+  fl.cnt = 0; fl.frac = 0; fl.lock = 0;
+  f.fall = fl; f.sub = 'fall';
+  return true;
 }
 
 function removeClearing(f) {
   const chain = f.curChain, C = f.cell;
+  let nCells = f.clearOjama.length;
+  for (const g of f.clearing) nCells += g.cells.length;
+  const budget = Math.max(4, Math.floor(BURST_BUDGET / Math.max(1, nCells)));   // 1マスあたりの粒子数の上限(総数を抑える)
   for (const g of f.clearing) {
     for (const [x, y] of g.cells) {
-      emitBurst(f, f.ox + (x + 0.5) * C, f.oy + (y + 0.5) * C, g.color);
+      emitBurst(f, f.ox + (x + 0.5) * C, f.oy + (y + 0.5) * C, g.color, chain, budget);
       f.board[y][x] = 0; f.clr[y][x] = false; f.sq[y][x] = 0;
     }
   }
   for (const [x, y] of f.clearOjama) {
-    emitBurst(f, f.ox + (x + 0.5) * C, f.oy + (y + 0.5) * C, OJAMA);
+    emitBurst(f, f.ox + (x + 0.5) * C, f.oy + (y + 0.5) * C, OJAMA, chain, budget);
     f.board[y][x] = 0; f.clr[y][x] = false; f.sq[y][x] = 0;
   }
   f.clearing = null; f.clearOjama = [];
   sfx.chain(chain);
+  if (chain >= 4) emitChainRings(f, chain);
+  // 自分の消去で盤面が空になった = 全消し(演出のみ。ゲームバランスは変えない)
+  if (G.phase === 'playing' && f.board.every(row => row.every(v => v === 0))) allClearFx(f);
   if (applyGravity(f, true)) f.sub = 'drop';
   else enterCheck(f);
 }
@@ -586,7 +791,7 @@ function rotate(f, dir) { // dir: +1=右(時計回り) -1=左
   if (capped) return false;
   // クイックターン: 回転できない状態で短時間に回転ボタンを2回押すと軸と子を入れ替えて180度反転(プレイヤーのみ)。
   // 入れ替え後も組が占める2マスは同じなので置ける判定は不要
-  if (!(G.mode === 'cpu' && f.idx === 1) && G.frame - fl.failRotAt <= QUICK_TURN_FRAMES) {
+  if (!isCpuSeat(f) && G.frame - fl.failRotAt <= QUICK_TURN_FRAMES) {
     const qd = DIRS[fl.rot];
     fl.ax += qd[0]; fl.ay += qd[1];
     fl.rot = (fl.rot + 2) % 4;
@@ -608,10 +813,79 @@ function inputField(f, name, down) {
       if (down) { f.lastDir = name === 'left' ? -1 : 1; f.hold = 0; tryMove(f, f.lastDir); }
       break;
     }
-    case 'down': f.keys.down = !!down; break;
+    case 'down':
+      f.keys.down = !!down;
+      if (down && f.fall) f.fall.softArmed = true;   // 今の組に対して新たに押された: この組だけソフトドロップ有効
+      break;
     case 'rotL': if (down) rotate(f, -1); break;
     case 'rotR': if (down) rotate(f, 1); break;
+    case 'special': if (down) useSpecial(f); break;
   }
+}
+
+/* =====================================================================
+ *  必殺技
+ *  発動条件: 対戦(isVs) で playing 中・ゲージ満タン・自分が 'fall'(操作中)。発動でゲージ0
+ *  持続系の効果は終了フレーム(G.frame 基準)を f.speedUntil / f.stopUntil / f.barrierUntil に持つ
+ * ===================================================================== */
+function canSpecial(f) {
+  return !!f && isVs() && G.phase === 'playing' && f.alive && f.sub === 'fall' && !!f.fall && G.frame >= f.stopUntil && f.gauge >= GAUGE_MAX;   // タイムストップ中は必殺も撃てない
+}
+function useSpecial(f) {
+  if (!canSpecial(f)) return false;
+  const ch = CHARS[f.char] || CHARS[0], opp = G.players[1 - f.idx];
+  f.gauge = 0; f.cpuSpecialT = -1;
+  switch (f.char) {
+    case 0: sendOjama(f, FLAME_OJAMA); break;                       // 通常のおじゃまと同じ経路(自分宛ての pending をまず相殺)
+    case 1: specialWave(f); break;
+    case 2: if (opp) opp.speedUntil = G.frame + SPEED_FRAMES; break;
+    case 3: if (opp) specialColorChange(opp); break;
+    case 4: if (opp) opp.stopUntil = G.frame + STOP_FRAMES; break;
+    case 5: f.pending = 0; f.barrierUntil = G.frame + BARRIER_FRAMES; break;
+  }
+  const cx = f.ox + f.fw / 2, s = f.cell / 48;
+  addPopup(f, ch.name + '！', { x: cx, y: f.oy + f.fh * 0.3, size: 40 * s, color: ch.light, life: 80, pop: true });
+  addPopup(f, ch.skill, { x: cx, y: f.oy + f.fh * 0.3 + 46 * s, size: 28 * s, color: '#ffffff', life: 80, pop: true });
+  triggerShake(22, 7);
+  sfx.special();
+  return true;
+}
+// あおすけ: 自分の最下段 WAVE_ROWS 段を消す(スコア加算のみ・おじゃま発生なし・連鎖/ゲージには数えない)。消去後は重力で詰める
+function specialWave(f) {
+  let n = 0;
+  for (let y = ROWS - WAVE_ROWS; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+    const c = f.board[y][x];
+    if (!c) continue;
+    emitBurst(f, f.ox + (x + 0.5) * f.cell, f.oy + (y + 0.5) * f.cell, c);
+    f.board[y][x] = 0; f.sq[y][x] = 0; f.off[y][x] = 0; f.vel[y][x] = 0; f.clr[y][x] = false;
+    n++;
+  }
+  f.score += n * 10; f.totalErased += n;
+  if (!applyGravity(f, true)) { if (f.fall) f.fall.lock = 0; return; }
+  // 詰める動きがあった: 操作中の組を一時退避して、通常の drop → enterCheck(連鎖) → 終了時に組を戻す流れへ乗せる
+  f.resumeFall = f.fall; f.fall = null;
+  f.chain = 0; f.afterOjama = true;   // lastChain を 0 で上書きしない
+  f.sub = 'drop';
+}
+// きいろぼ: 相手盤面で最も多い色を、別のランダムな色1色へ全変換(消去アニメ中のマスは触らない)
+function specialColorChange(o) {
+  const cnt = new Array(OJAMA).fill(0);
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) { const c = o.board[y][x]; if (c && c !== OJAMA && !o.clr[y][x]) cnt[c]++; }
+  let top = 0;
+  for (let c = 1; c < OJAMA; c++) if (cnt[c] > cnt[top]) top = c;
+  if (!top || !cnt[top]) return;
+  const choices = [];
+  for (let c = 1; c <= colorCountFor(o.level); c++) if (c !== top) choices.push(c);
+  const to = choices[Math.floor(Math.random() * choices.length)];
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+    if (o.board[y][x] === top && !o.clr[y][x]) {
+      o.board[y][x] = to; o.sq[y][x] = SQUISH_FRAMES;
+      emitBurst(o, o.ox + (x + 0.5) * o.cell, o.oy + (y + 0.5) * o.cell, to);
+    }
+  }
+  // 変換でできた消去グループは放置すると次の spawn が詰み判定になるため、既存の resolveNow で即解決する
+  // (clear/drop 中は、その後の通常フロー(enterCheck)が判定するので触らない。落下中の組の退避・復帰は resolveNow 内)
+  if (G.phase === 'playing' && o.alive && o.sub !== 'clear' && o.sub !== 'drop' && findGroups(o).length) resolveNow(o);
 }
 function heldDir(f) {
   const l = f.keys.left, r = f.keys.right;
@@ -629,7 +903,10 @@ function heldDir(f) {
  *  - tick() から毎フレーム呼ばれる。実時間タイマーには依存しない(setAuto(false)+step() でも同じ動き)
  * ===================================================================== */
 const cpuSim = { board: grid(0), sq: grid(0), clr: grid(false), off: grid(0), vel: grid(0) }; // 評価用の使い回しコピー盤面
-const cpuLevel = () => Math.max(1, Math.min(3, G.cpuLevel | 0 || 2));
+// 勝ち抜きでは相手の出現順から段階を決める(単発の 'cpu' モードは従来どおり G.cpuLevel)
+const cpuLevel = () => (G.mode === 'ladder' && G.ladder ? LADDER_CPU_LEVEL[G.ladder.pos] : Math.max(1, Math.min(3, G.cpuLevel | 0 || 2)));
+const cpuSpeedScale = () => (G.mode === 'ladder' && G.ladder ? LADDER_CPU_SPEED[G.ladder.pos] : 1);   // 待ち時間の倍率(勝ち抜きのみ)
+const cpuWait = (base) => Math.max(1, Math.round(base * cpuSpeedScale()));
 const cpuPick = arr => arr[Math.floor(Math.random() * arr.length)];
 
 // 現在の組(位置 fl)から、移動・回転だけで到達できる状態を幅優先で列挙する(ウォールキック込み。盤面は f の実盤面)
@@ -767,11 +1044,13 @@ function cpuThink(f) {
   const fl = f.fall, level = cpuLevel();
   if (c.ref !== fl) {                                              // 新しい組が出現した
     c.ref = fl; c.fails = 0; c.excl.clear();
-    c.wait = CPU_THINK_WAIT[level];
+    c.wait = cpuWait(CPU_THINK_WAIT[level]);
     c.soft = Math.random() < CPU_SOFT_RATE[level];
-    inputField(f, 'down', false);
+    inputField(f, 'down', false);                                  // 前の組の↓は引き継がない。配置位置に着いたら組ごとに押し直す(softArmed)
     cpuPlan(f, c);
   }
+  cpuSpecial(f);
+  if (f.fall !== fl) return;                                       // 必殺で組が退避された(ウェーブ消し)
   // 待機フレーム数が経過したフレームで、そのまま最初の操作を行う(初動は出現後 wait フレーム目)
   if (c.wait > 0) { c.wait--; if (c.wait > 0) return; }
   if (fl.ax === c.tx && fl.rot === c.trot) { inputField(f, 'down', c.soft); return; }   // 位置に着いた: 固定まで落とす(ソフトドロップは難易度次第)
@@ -788,27 +1067,39 @@ function cpuThink(f) {
   if (f.fall === fl && fl.ax === ax && fl.ay === ay && fl.rot === rot) {  // 操作が通らなかった
     if (++c.fails >= 2) { c.excl.add(c.tx * 4 + c.trot); c.fails = 0; cpuPlan(f, c); }
   } else c.fails = 0;
-  c.wait = isMove ? CPU_MOVE_WAIT[level] : CPU_ROT_WAIT[level];   // 次の操作は、この間隔ちょうど後のフレーム
+  c.wait = cpuWait(isMove ? CPU_MOVE_WAIT[level] : CPU_ROT_WAIT[level]);   // 次の操作は、この間隔ちょうど後のフレーム
+}
+
+// CPU の必殺: ゲージが満タンになったら、難易度に応じた間を置いて自動で発動する(0 の段階は使わない)
+function cpuSpecial(f) {
+  if (f.gauge < GAUGE_MAX) { f.cpuSpecialT = -1; return; }
+  const table = G.mode === 'ladder' ? LADDER_SPECIAL_DELAY : CPU_SPECIAL_DELAY, d = table[cpuLevel()];
+  if (!d) return;
+  if (f.cpuSpecialT < 0) f.cpuSpecialT = d + Math.floor(Math.random() * d);
+  if (--f.cpuSpecialT <= 0) useSpecial(f);
 }
 
 function tick() {
   G.frame++;
   for (const f of G.players) {
-    updateParticles(f); updatePopups(f);
+    updateParticles(f); updatePopups(f); updateZoom(f);
     for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (f.sq[y][x] > 0) f.sq[y][x]--;
   }
-  if (G.phase === 'title') return;
+  if (G.shakeT > 0) G.shakeT--;
+  if (G.flashT > 0) G.flashT--;
+  if (G.phase === 'title' || G.phase === 'select') return;
   if (G.phase === 'gameover') { G.goTimer++; return; }
   // 両フィールドの処理を終えてから勝敗を確定する(同じフレームで両者が出現不能なら引き分け)
   G.inTick = true; G.losers = [];
   try {
     for (const f of G.players) {
       if (G.phase !== 'playing') break;
-      if (G.mode === 'cpu' && f.idx === 1) cpuThink(f);
+      if (isCpuSeat(f)) cpuThink(f);
       switch (f.sub) {
         case 'fall': tickFall(f); break;
         case 'drop': tickDrop(f); break;
         case 'clear': tickClear(f); break;
+        case 'wait': if (--f.waitT <= 0) beginSpawn(f); break;
         case 'spawn': beginSpawn(f); break;
       }
     }
@@ -821,6 +1112,7 @@ function tick() {
 function tickFall(f) {
   const fl = f.fall;
   if (!fl) { f.sub = 'spawn'; return; }
+  if (G.frame < f.stopUntil) return;   // タイムストップ中: 落下も操作も止まる
   // 左右キーのリピート(プレイヤーごとに独立)
   const dir = heldDir(f);
   if (dir) {
@@ -829,8 +1121,9 @@ function tickFall(f) {
     if (f.fall !== fl) return;   // 移動の結果その場で固定された(次の組に切り替わっている)
   } else f.hold = 0;
   // 重力
-  const soft = f.keys.down;
-  const base = fieldInterval(f);
+  const soft = f.keys.down && fl.softArmed;   // 出現後に押し直した時だけ
+  let base = fieldInterval(f);
+  if (G.frame < f.speedUntil) base = Math.max(2, Math.round(base * SPEED_MUL));   // スピードバースト中
   const interval = soft ? Math.min(base, SOFT_INTERVAL) : base;
   if (placeable(f, fl.ax, fl.ay + 1, fl.rot)) {
     // 空中ではロック猶予を勝手に戻さない(戻すのは操作の回数上限内か、実際に1マス下がったときだけ)
@@ -879,10 +1172,17 @@ function tickClear(f) {
 /* =====================================================================
  *  パーティクル / ポップアップ (フィールドごと)
  * ===================================================================== */
-function emitBurst(f, px, py, color) {
-  const col = COLORS[color];
-  for (let i = 0; i < 9; i++) {
-    const a = Math.random() * TAU, s = 2 + Math.random() * 4.5;
+// 1マスぶんの消去パーティクル。粒子数は連鎖で増える: 破片 9×(1+0.5×(chain-1))、キラキラ(星) 3×(1+0.9×(chain-1))
+// budget = このマスで出してよい粒子数の上限(消去全体の総数を抑える)。f.particles 全体も PARTICLE_MAX で頭打ち
+function emitBurst(f, px, py, color, chain, budget) {
+  const col = COLORS[color], ch = Math.max(1, chain | 0);
+  let nShard = Math.round(9 * (1 + 0.5 * (ch - 1))), nStar = Math.round(3 * (1 + 0.9 * (ch - 1)));
+  const tot = nShard + nStar, lim = Math.min(budget || 1e9, PARTICLE_MAX - f.particles.length);
+  if (lim <= 0) return;
+  if (tot > lim) { const r = lim / tot; nShard = Math.floor(nShard * r); nStar = Math.floor(nStar * r); }
+  const pw = 1 + 0.08 * Math.min(ch - 1, 8);   // 高連鎖ほど勢いよく飛ぶ
+  for (let i = 0; i < nShard; i++) {
+    const a = Math.random() * TAU, s = (2 + Math.random() * 4.5) * pw;
     f.particles.push({
       x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 2.2,
       rot: Math.random() * TAU, vr: (Math.random() - 0.5) * 0.5,
@@ -890,11 +1190,58 @@ function emitBurst(f, px, py, color) {
       color: Math.random() < 0.35 ? col.light : col.base, star: false,
     });
   }
-  for (let i = 0; i < 3; i++) {
-    const a = Math.random() * TAU, s = 1 + Math.random() * 3;
+  for (let i = 0; i < nStar; i++) {
+    const a = Math.random() * TAU, s = (1 + Math.random() * 3.5) * pw;
+    const life = 22 + Math.min(ch, 8) * 2 + Math.random() * 8;
     f.particles.push({
       x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 1,
-      rot: 0, vr: 0, size: 3 + Math.random() * 3, life: 22, max: 22, color: '#ffffff', star: true,
+      rot: Math.random() * TAU, vr: (Math.random() - 0.5) * 0.4,
+      size: (4 + Math.random() * 4) * (1 + 0.06 * Math.min(ch - 1, 8)), life, max: life,
+      color: sparkleColor(ch), star: true,
+    });
+  }
+}
+// キラキラの色: 低連鎖は白、中連鎖は金、高連鎖は虹色
+function sparkleColor(ch) {
+  if (ch >= 5) return 'hsl(' + Math.floor(Math.random() * 360) + ',95%,70%)';
+  if (ch >= 3) return Math.random() < 0.6 ? '#ffe066' : '#fff6c0';
+  return '#ffffff';
+}
+// 高連鎖(4〜)で、フィールドの中心から広がる輪と大きな星(フィールドからはみ出して画面に広がる)
+function emitChainRings(f, chain) {
+  const cx = f.ox + f.fw / 2, cy = f.oy + f.fh / 2, n = Math.min(chain, 8);
+  const gold = chain < 5;
+  f.rings.push({ kind: 'ring', x: cx, y: cy, r0: f.cell, r1: f.fw * (0.9 + 0.08 * n), t: 0, life: 26, w: 5 + n, hue: gold ? -1 : 0 });
+  if (chain >= 5) f.rings.push({ kind: 'ring', x: cx, y: cy, r0: f.cell * 0.5, r1: f.fw * (0.6 + 0.06 * n), t: -5, life: 26, w: 4 + n * 0.6, hue: 180 });
+  const stars = Math.min(2 + n, 8);
+  for (let i = 0; i < stars; i++) {
+    const a = Math.random() * TAU, d = f.fw * (0.15 + Math.random() * 0.4);
+    f.rings.push({
+      kind: 'star', x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d * 1.3, r1: f.cell * (1.2 + Math.random() * 1.4 + 0.12 * n),
+      rot: Math.random() * TAU, vr: (Math.random() - 0.5) * 0.15, t: -Math.floor(Math.random() * 8), life: 30 + Math.floor(Math.random() * 10),
+      hue: gold ? -1 : Math.floor(Math.random() * 360),
+    });
+  }
+}
+// 全消し: 画面フラッシュ + 特別文字 + 専用音 + 金の星の祝砲(演出のみ。おじゃま等のゲームロジックには触れない)
+function allClearFx(f) {
+  G.flashT = G.flashMax = 34; G.flashAmp = (!isVs() || f.idx === 0) ? 0.7 : 0.45;
+  addPopup(f, '全消し！', {
+    x: f.ox + f.fw / 2, y: f.oy + f.fh * 0.62, size: 66 * f.cell / 48, color: '#ffd23a',
+    life: 110, pop: true, chain: 10, style: 'gold', maxW: f.fw * 1.25,
+  });
+  triggerShake(26, 6);
+  sfx.allClear();
+  const cx = f.ox + f.fw / 2, cy = f.oy + f.fh / 2;
+  f.rings.push({ kind: 'ring', x: cx, y: cy, r0: f.cell, r1: f.fw * 1.4, t: 0, life: 34, w: 12, hue: -1 });
+  const room = Math.min(70, PARTICLE_MAX - f.particles.length);
+  for (let i = 0; i < room; i++) {
+    const a = Math.random() * TAU, s = 3 + Math.random() * 7;
+    const life = 40 + Math.random() * 25;
+    f.particles.push({
+      x: cx + (Math.random() - 0.5) * f.fw * 0.8, y: cy + (Math.random() - 0.5) * f.fh * 0.6,
+      vx: Math.cos(a) * s, vy: Math.sin(a) * s - 2.5, rot: Math.random() * TAU, vr: (Math.random() - 0.5) * 0.4,
+      size: 6 + Math.random() * 8, life, max: life, color: Math.random() < 0.5 ? '#ffe066' : '#ffffff', star: true,
     });
   }
 }
@@ -902,6 +1249,15 @@ function updateParticles(f) {
   const ps = f.particles;
   for (const p of ps) { p.x += p.vx; p.y += p.vy; p.vy += 0.26; p.vx *= 0.99; p.rot += p.vr; p.life--; }
   f.particles = ps.filter(p => p.life > 0);
+  for (const r of f.rings) { r.t++; if (r.rot !== undefined) r.rot += r.vr; }
+  f.rings = f.rings.filter(r => r.t < r.life);
+}
+// 連鎖中(消去アニメ〜次の落下)だけ、フィールドをわずかに拡大する。描画専用でゲームロジック・フレーム数には無関係
+function updateZoom(f) {
+  const ch = f.sub === 'clear' ? f.curChain : f.sub === 'drop' ? f.chain : 0;
+  const target = G.phase === 'playing' && ch >= 2 ? Math.min(ZOOM_MAX, 0.008 * ch) : 0;
+  f.zoom += (target - f.zoom) * (target > f.zoom ? 0.25 : 0.12);
+  if (f.zoom < 0.0005 && target === 0) f.zoom = 0;
 }
 function addPopup(f, text, o) { f.popups.push(Object.assign({ text, t: 0, life: 60, size: 30, color: '#fff', pop: false }, o)); }
 function updatePopups(f) {
@@ -919,7 +1275,7 @@ function initAudio() {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (AC) {
         actx = new AC();
-        master = actx.createGain(); master.gain.value = 0.3; master.connect(actx.destination);
+        master = actx.createGain(); master.gain.value = G.muted ? 0 : 0.3; master.connect(actx.destination);
         noiseBuf = actx.createBuffer(1, actx.sampleRate * 0.3, actx.sampleRate);
         const d = noiseBuf.getChannelData(0);
         for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -960,16 +1316,57 @@ const sfx = {
   rotate() { tone(520, 0.06, 'triangle', 0.16, 0, 760); },
   land()   { tone(170, 0.1, 'sine', 0.3, 0, 60); },
   chain(n) {
+    const k = Math.min(Math.max(n, 1) - 1, 9);                     // 連鎖の段階(音量・厚みに使う)
     const f = 523.25 * Math.pow(2, SCALE[Math.min(n - 1, SCALE.length - 1)] / 12);
-    tone(f, 0.22, 'triangle', 0.3);
-    tone(f * 2, 0.14, 'square', 0.07, 0.03);
-    tone(f * 1.5, 0.16, 'sine', 0.12, 0.07);
-    noise(0.12, 0.12);
+    const v = 1 + 0.05 * k;                                        // 連鎖で音量を微増
+    tone(f, 0.22 + 0.01 * k, 'triangle', 0.3 * v);
+    tone(f * 2, 0.14, 'square', 0.07 * v, 0.03);
+    tone(f * 1.5, 0.16, 'sine', 0.12 * v, 0.07);
+    noise(0.12, 0.12 * v);
+    // 連鎖数で音を重ねる(和音化): 2連鎖〜 長3度 / 3連鎖〜 オクターブ下の土台 / 4連鎖〜 厚いオクターブ+7度
+    if (n >= 2) tone(f * 1.26, 0.2, 'triangle', 0.13 * v, 0.02);
+    if (n >= 3) tone(f * 0.5, 0.26, 'sine', 0.22 * v, 0);
+    if (n >= 4) { tone(f * 2.52, 0.18, 'triangle', 0.08 * v, 0.05); tone(f * 1.78, 0.2, 'sine', 0.08 * v, 0.09); }
+    // 高連鎖(5〜): 上昇するキラキラした高音の装飾音
+    if (n >= 5) {
+      const cnt = Math.min(3 + n, 10), base = Math.min(f * 2, 2600);
+      for (let i = 0; i < cnt; i++) {
+        const ff = Math.min(base * Math.pow(2, [0, 4, 7, 12, 16, 19][i % 6] / 12 + Math.floor(i / 6)), 5200);
+        tone(ff, 0.12, 'sine', 0.07, 0.08 + i * 0.045);
+      }
+      noise(0.1, 0.05, 0.1);
+    }
+  },
+  allClear() {    // 全消し: 上昇アルペジオ + 厚い和音 + きらきら高音 + ノイズ
+    [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568, 2093].forEach((f, i) => tone(f, 0.22, 'triangle', 0.2, i * 0.06));
+    [523.25, 659.25, 783.99, 1046.5].forEach(f => tone(f, 0.7, 'square', 0.07, 0.42));
+    tone(261.63, 0.7, 'sine', 0.25, 0.42);
+    [2093, 2637, 3136, 4186].forEach((f, i) => tone(f, 0.14, 'sine', 0.09, 0.5 + i * 0.07));
+    noise(0.3, 0.16, 0.4);
   },
   gameover() {
     [392, 330, 262, 196].forEach((f, i) => tone(f, 0.32, 'sawtooth', 0.14, i * 0.22, f * 0.94));
   },
+  gaugeFull() {   // きらりん
+    [1047, 1319, 1568, 2093].forEach((f, i) => tone(f, 0.16, 'triangle', 0.16, i * 0.06));
+  },
+  special() {     // 必殺発動: 上昇スイープ + 和音 + ノイズ
+    tone(220, 0.38, 'sawtooth', 0.16, 0, 880);
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, 0.3, 'square', 0.09, 0.12 + i * 0.05));
+    tone(1568, 0.34, 'triangle', 0.18, 0.3);
+    noise(0.25, 0.16, 0.05);
+  },
 };
+
+// ミュート: master gain を 0 にする。状態は localStorage に保存し、DOM ボタンの表示も更新する
+function setMuted(b, noSave) {
+  G.muted = !!b;
+  if (master) master.gain.value = G.muted ? 0 : 0.3;
+  if (!noSave) { try { localStorage.setItem(MUTE_KEY, G.muted ? '1' : '0'); } catch (e) {} }
+  const btn = document.getElementById('muteBtn');
+  if (btn) { btn.textContent = G.muted ? '🔇' : '🔊'; btn.setAttribute('aria-pressed', G.muted ? 'true' : 'false'); }
+}
+try { G.muted = localStorage.getItem(MUTE_KEY) === '1'; } catch (e) {}
 
 /* =====================================================================
  *  描画
@@ -1028,7 +1425,8 @@ function drawBody(color, g) {
   ctx.fillStyle = grad; ctx.fill();
   ctx.lineWidth = Math.max(1, g.w * 0.04); ctx.strokeStyle = c.dark; ctx.stroke();
 }
-function drawDecor(color, g, t, flash) {
+// opt: { brave: きりっとした決意顔(落下中の組), sweat: 汗マーク(盤面が危険なとき) }
+function drawDecor(color, g, t, flash, opt) {
   // ハイライト
   ctx.save();
   ctx.fillStyle = 'rgba(255,255,255,0.7)';
@@ -1036,21 +1434,52 @@ function drawDecor(color, g, t, flash) {
   ctx.fillStyle = 'rgba(255,255,255,0.55)';
   ctx.beginPath(); ctx.arc(g.l + g.w * 0.13, g.t + g.h * 0.33, g.w * 0.034, 0, TAU); ctx.fill();
   ctx.restore();
-  drawFace(color, g, t);
+  drawFace(color, g, t, opt);
   if (flash > 0) {
     rr(g.l, g.t, g.w, g.h, g.r);
     ctx.fillStyle = 'rgba(255,255,255,' + flash + ')'; ctx.fill();
   }
 }
-function drawPoyo(color, cx, by, size, sx, sy, t, flash) {
+function drawPoyo(color, cx, by, size, sx, sy, t, flash, opt) {
   const g = geom(cx, by, size, sx, sy);
   drawBody(color, g);
-  drawDecor(color, g, t, flash || 0);
+  drawDecor(color, g, t, flash || 0, opt);
+}
+
+// 汗マーク(右上のしずく)
+function drawSweat(g, t) {
+  const u = g.w, sx0 = g.l + g.w * 0.86, sy0 = g.t + g.h * 0.26 + Math.sin(t * 0.18) * 0.02 * u;
+  ctx.save();
+  ctx.fillStyle = 'rgba(190,225,255,0.97)'; ctx.strokeStyle = 'rgba(70,120,200,0.8)'; ctx.lineWidth = Math.max(1, 0.02 * u);
+  ctx.beginPath(); ctx.moveTo(sx0, sy0 - 0.11 * u);
+  ctx.quadraticCurveTo(sx0 + 0.09 * u, sy0 + 0.03 * u, sx0, sy0 + 0.075 * u);
+  ctx.quadraticCurveTo(sx0 - 0.09 * u, sy0 + 0.03 * u, sx0, sy0 - 0.11 * u); ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+// きりっとした決意顔: 太い眉(内側が下がる)・縦長の黒目に光・への字に結んだ口
+function drawBraveFace(g, u, fx, fy, ink) {
+  for (const s of [-1, 1]) {
+    const ex = fx + s * 0.2 * u, ey = fy - 0.03 * u;
+    ctx.fillStyle = ink; ctx.beginPath(); ctx.ellipse(ex, ey, 0.062 * u, 0.1 * u, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex + 0.02 * u, ey - 0.04 * u, 0.026 * u, 0, TAU); ctx.fill();
+    ctx.strokeStyle = ink; ctx.lineWidth = 0.058 * u;
+    ctx.beginPath(); ctx.moveTo(ex - s * 0.085 * u, ey - 0.115 * u); ctx.lineTo(ex + s * 0.115 * u, ey - 0.205 * u); ctx.stroke();
+  }
+  ctx.strokeStyle = ink; ctx.lineWidth = 0.045 * u;
+  ctx.beginPath(); ctx.moveTo(fx - 0.09 * u, fy + 0.23 * u);
+  ctx.quadraticCurveTo(fx, fy + 0.19 * u, fx + 0.09 * u, fy + 0.23 * u); ctx.stroke();
 }
 
 // 色ごとの表情
-function drawFace(color, g, t) {
+function drawFace(color, g, t, opt) {
   const u = g.w, fx = g.cx, fy = g.t + g.h * 0.54, ink = '#2b1a2e';
+  if (opt && opt.brave && color >= 1 && color <= 5) {
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    drawBraveFace(g, u, fx, fy, ink);
+    ctx.restore();
+    if (opt.sweat) drawSweat(g, t);
+    return;
+  }
   ctx.save();
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   const cheeks = a => {
@@ -1146,25 +1575,92 @@ function drawFace(color, g, t) {
   ctx.restore();
 }
 
+// 4つの先がとがった星(背景・ゲージのきらめき用)
+function starPath(cx, cy, r, rot) {
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const a = rot + i * Math.PI / 4, rad = i % 2 ? r * 0.38 : r;
+    const x = cx + Math.cos(a) * rad, y = cy + Math.sin(a) * rad;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+}
+// 背景: ゆっくり色が動くグラデーション + ふわふわ浮かぶ小さなぽよ/星(タイトル・対戦共通。軽量)
 function drawBackground() {
-  const g = ctx.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, '#2b2166'); g.addColorStop(1, '#130f2b');
+  const t = G.frame, s = t * 0.0035;
+  const g = ctx.createLinearGradient(0, 0, W * 0.25 * Math.sin(s * 0.7), H);
+  g.addColorStop(0, 'hsl(' + (252 + 14 * Math.sin(s)) + ',52%,27%)');
+  g.addColorStop(0.55, 'hsl(' + (262 + 12 * Math.sin(s + 2)) + ',46%,17%)');
+  g.addColorStop(1, 'hsl(' + (246 + 10 * Math.sin(s + 4)) + ',55%,9%)');
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  const t = G.frame;
-  for (let i = 0; i < 7; i++) {
-    const x = (i * 83 + 40 + Math.sin(t * 0.004 + i) * 30) % W;
-    const y = (H - ((t * (0.15 + i * 0.05) + i * 120) % (H + 80))) + 40;
-    ctx.fillStyle = 'rgba(255,255,255,0.045)';
-    ctx.beginPath(); ctx.arc(x, y, 14 + (i % 3) * 9, 0, TAU); ctx.fill();
+  // ゆっくり動く光だまり
+  const gx = W * (0.5 + 0.32 * Math.sin(s * 1.3)), gy = H * (0.28 + 0.1 * Math.cos(s));
+  const rg = ctx.createRadialGradient(gx, gy, 0, gx, gy, W * 0.6);
+  rg.addColorStop(0, 'rgba(160,120,255,0.20)'); rg.addColorStop(1, 'rgba(160,120,255,0)');
+  ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
+  // 浮かぶ小さなぽよと星
+  for (let i = 0; i < 12; i++) {
+    const sp = 0.12 + (i % 4) * 0.05, cyc = H + 90;
+    const y = H + 45 - ((t * sp + i * 97) % cyc);
+    const x = ((i * 131 + 30) % W) + Math.sin(t * 0.01 + i * 1.7) * 18;
+    const sz = 10 + (i % 3) * 5, rot = Math.sin(t * 0.012 + i) * 0.5;
+    ctx.save();
+    ctx.globalAlpha = 0.16 + (i % 3) * 0.04;
+    if (i % 3 === 0) { ctx.fillStyle = '#fff3b0'; starPath(x, y, sz * 0.9, rot + t * 0.01); ctx.fill(); }
+    else {
+      ctx.translate(x, y); ctx.rotate(rot);
+      rr(-sz, -sz, sz * 2, sz * 2, sz * 0.7);
+      ctx.fillStyle = COLORS[1 + (i % 5)].base; ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.beginPath(); ctx.arc(-sz * 0.35, -sz * 0.4, sz * 0.2, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
   }
 }
 
+// いちばん高い列の高さ(危険判定・ピンチ顔に使う)
+function maxHeight(f) {
+  let m = 0;
+  for (let x = 0; x < COLS; x++) { let y = 0; while (y < ROWS && f.board[y][x] === 0) y++; if (ROWS - y > m) m = ROWS - y; }
+  return m;
+}
+
+// 連鎖中だけフィールド中心を基準にわずかに拡大して描く(1.0→1.03。終われば戻る。描画のみ)
 function drawField(f) {
+  const z = f.zoom || 0;
+  if (z <= 0.0005) { drawFieldBody(f); return; }
+  const cx = f.ox + f.fw / 2, cy = f.oy + f.fh / 2, s = 1 + z;
+  ctx.save();
+  ctx.translate(cx, cy); ctx.scale(s, s); ctx.translate(-cx, -cy);
+  drawFieldBody(f);
+  ctx.restore();
+}
+function drawFieldBody(f) {
   const t = G.frame, CELL = f.cell, FX = f.ox, FY = f.oy, FW = f.fw, FH = f.fh;
-  // 枠
-  rr(FX - 7, FY - 7, FW + 14, FH + 14, 16);
+  // 枠(ポップ: 角丸・太い輪郭・プレイヤー色)。危険なときは赤く脈打つ
+  const danger = maxHeight(f) >= DANGER_HEIGHT;
+  const rim = !isVs() ? '#8576e0' : f.idx === 0 ? '#ff8fb0' : '#7db4ff';
+  rr(FX - 8, FY - 8, FW + 16, FH + 16, 18);
   ctx.fillStyle = '#0c0920'; ctx.fill();
-  ctx.lineWidth = 3; ctx.strokeStyle = '#8576e0'; ctx.stroke();
+  ctx.lineWidth = 5; ctx.strokeStyle = rim; ctx.stroke();
+  if (danger && G.phase === 'playing') {
+    ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(255,70,80,' + (0.35 + 0.35 * Math.sin(t * 0.25)) + ')'; ctx.stroke();
+  }
+  rr(FX - 5, FY - 5, FW + 10, FH + 10, 15);
+  ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.stroke();
+  // 持続効果のふち取り(バリア=ピンク / スピードバースト=赤の破線 / タイムストップ=紫)
+  if (G.frame < f.barrierUntil) {
+    rr(FX - 13, FY - 13, FW + 26, FH + 26, 24);
+    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,190,225,' + (0.55 + 0.3 * Math.sin(t * 0.2)) + ')'; ctx.stroke();
+  }
+  if (G.frame < f.speedUntil) {
+    rr(FX - 18, FY - 18, FW + 36, FH + 36, 28);
+    ctx.save(); ctx.setLineDash([10, 8]); ctx.lineDashOffset = -t * 2;
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,110,90,0.85)'; ctx.stroke(); ctx.restore();
+  }
+  if (G.frame < f.stopUntil) {
+    rr(FX - 13, FY - 13, FW + 26, FH + 26, 24);
+    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(190,150,255,' + (0.6 + 0.3 * Math.sin(t * 0.3)) + ')'; ctx.stroke();
+  }
   ctx.save();
   rr(FX, FY, FW, FH, 8); ctx.clip();
   for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
@@ -1187,14 +1683,15 @@ function drawField(f) {
     const cx = FX + (x + 0.5) * CELL, by = FY + (y + 1 - o) * CELL;
     let sx = 1, sy = 1, flash = 0;
     const clearing = f.clr[y][x];
-    if (o > 0) { sy = 1.08; sx = 0.95; }
-    else if (clearing) {
+    if (o > 0) {                       // 重力落下中: 落下速度に応じて縦に伸びる
+      sy = 1.05 + 0.22 * Math.min(1, f.vel[y][x] / DROP_VMAX); sx = 1 - (sy - 1) * 0.6;
+    } else if (clearing) {             // 消去の点滅: ポップに拡大縮小
       flash = (Math.floor(f.clearT / 3) % 2 === 0) ? 0.7 : 0.08;
-      sx = sy = 1 + 0.07 * Math.sin(f.clearT * 0.6);
-    } else if (f.sq[y][x] > 0) {
-      const p = f.sq[y][x] / SQUISH_FRAMES;
-      sy = 1 - 0.3 * p * (0.5 + 0.5 * Math.cos((1 - p) * Math.PI * 3));
-      sx = 1 + (1 - sy) * 0.7;
+      sx = sy = 1 + (0.13 + 0.018 * Math.min(f.curChain, 8)) * Math.sin(f.clearT * 0.75);   // 連鎖が高いほど大きく脈打つ
+    } else if (f.sq[y][x] > 0) {       // 着地: 潰れて、行き過ぎて、ぷるんと戻る(減衰振動)
+      const e = 1 - f.sq[y][x] / SQUISH_FRAMES;
+      const s = Math.exp(-3.4 * e) * Math.cos(e * Math.PI * 2.6);
+      sy = 1 - 0.3 * s; sx = 1 + (1 - sy) * 0.75;
     } else {
       const w = Math.sin(t * 0.09 + x * 1.7 + y * 1.1);
       sy = 1 + 0.02 * w; sx = 1 - 0.013 * w;
@@ -1217,6 +1714,20 @@ function drawField(f) {
     }
   }
   for (const it of items) drawDecor(it.v, it.g, t + it.x * 13 + it.y * 7, it.flash);
+  // 高連鎖の消去中: 消えるぽよの周りに残像のような光の輪(スローモーション感。描画のみでフレーム数は変えない)
+  if (f.sub === 'clear' && f.curChain >= 3) {
+    const e = Math.min(1, f.clearT / CLEAR_FRAMES), cn = Math.min(f.curChain, 8);
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const it of items) {
+      if (!f.clr[it.y][it.x]) continue;
+      const rad = CELL * (0.5 + 0.35 * e + 0.03 * cn);
+      ctx.globalAlpha = (0.16 + 0.02 * cn) * (1 - 0.4 * e);
+      ctx.fillStyle = f.curChain >= 5 ? 'hsl(' + ((t * 9 + it.x * 40 + it.y * 25) % 360) + ',90%,60%)' : '#ffd23a';
+      ctx.beginPath(); ctx.arc(it.cx, FY + (it.y + 0.5) * CELL, rad, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+  }
 
   // 操作中の組 + 着地予測
   const fl = f.fall;
@@ -1236,10 +1747,19 @@ function drawField(f) {
       }
     }
     const w = Math.sin(t * 0.22);
-    const sy = 1 + 0.035 * w, sx = 1 - 0.025 * w;
+    const stopped = G.frame < f.stopUntil;
+    // 落下中は縦に少し伸びる(ソフトドロップ中はさらに)
+    const stretch = stopped ? 0 : 0.045 + (f.keys.down && fl.softArmed ? 0.06 : 0) + 0.12 * fl.frac;
+    const sy = 1 + 0.035 * w + stretch, sx = 1 - 0.025 * w - stretch * 0.5;
     const parts = [[fl.ax, fl.ay, fl.ca], [fl.ax + d[0], fl.ay + d[1], fl.cb]];
+    const opt = { brave: true, sweat: danger };   // きりっと決意顔。危険なら汗
     for (const [px, py, c] of parts) {
-      drawPoyo(c, FX + (px + 0.5) * CELL, FY + (py + 1 + fl.frac) * CELL, CELL, sx, sy, t, 0);
+      const cx = FX + (px + 0.5) * CELL, by = FY + (py + 1 + fl.frac) * CELL;
+      drawPoyo(c, cx, by, CELL, sx, sy, t, 0, opt);
+      if (stopped) {   // タイムストップ中: 紫に凍らせる
+        const g = geom(cx, by, CELL, sx, sy);
+        rr(g.l, g.t, g.w, g.h, g.r); ctx.fillStyle = 'rgba(150,110,255,0.45)'; ctx.fill();
+      }
     }
   }
 
@@ -1249,7 +1769,7 @@ function drawField(f) {
     ctx.save();
     ctx.globalAlpha = a; ctx.translate(p.x, p.y);
     if (p.star) {
-      ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(0, 0, p.size * a, 0, TAU); ctx.fill();
+      ctx.fillStyle = p.color; starPath(0, 0, p.size * a * 1.5, p.rot); ctx.fill();   // キラキラ(4方向の星)
     } else {
       ctx.rotate(p.rot); const s = p.size * (0.4 + 0.6 * a);
       rr(-s / 2, -s / 2, s, s, s * 0.3); ctx.fillStyle = p.color; ctx.fill();
@@ -1259,17 +1779,215 @@ function drawField(f) {
   ctx.restore();
 
   // ポップアップ(連鎖表示など): 発生したフィールド側に出す
+  drawRings(f);
   for (const p of f.popups) {
     const q = p.t / p.life;
-    let sc = 1, a = 1;
-    if (p.pop) sc = 1 + 0.55 * Math.max(0, 1 - q * 5) + 0.05 * Math.sin(p.t * 0.4);
+    let sc = 1, a = 1, rot = 0;
+    if (p.pop) {
+      // バウンス拡大: 0 から一気に膨らみ、行き過ぎて(オーバーシュート)ぷるんと戻る。連鎖が大きいほど行き過ぎる
+      const e = Math.min(1, p.t / 20), g = 1 + 0.04 * Math.min(p.chain || 1, 10);
+      sc = Math.max(0.05, 1 + g * -Math.exp(-2.4 * e) * Math.cos(e * Math.PI * 2.5)) + 0.04 * Math.sin(p.t * 0.4) * (1 - e);
+      rot = Math.sin(p.t * 0.6) * 0.1 * Math.exp(-p.t * 0.12);
+    }
     if (q > 0.7) a = (1 - q) / 0.3;
     ctx.save();
     ctx.globalAlpha = Math.max(0, a);
-    ctx.translate(p.x, p.y - q * 22); ctx.scale(sc, sc);
-    bigText(p.text, 0, 0, p.size, p.color, '#241446');
+    ctx.translate(p.x, p.y - q * 22); ctx.scale(sc, sc); ctx.rotate(rot);
+    if (p.style) drawChainText(p); else bigText(p.text, 0, 0, p.size, p.color, '#241446');
     ctx.restore();
   }
+}
+// 輪と大きな星(高連鎖・全消し)。フィールドの外へも広がる
+function drawRings(f) {
+  if (!f.rings.length) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (const r of f.rings) {
+    if (r.t < 0) continue;
+    const q = r.t / r.life, ease = 1 - (1 - q) * (1 - q), t = G.frame;
+    const col = r.hue < 0 ? '#ffd23a' : 'hsl(' + ((r.hue + t * 10) % 360) + ',95%,62%)';
+    if (r.kind === 'ring') {
+      ctx.globalAlpha = Math.max(0, 1 - q) * 0.9;
+      ctx.lineWidth = r.w * (1 - q * 0.6); ctx.strokeStyle = col;
+      ctx.beginPath(); ctx.arc(r.x, r.y, r.r0 + (r.r1 - r.r0) * ease, 0, TAU); ctx.stroke();
+    } else {
+      ctx.globalAlpha = Math.max(0, Math.sin(q * Math.PI)) * 0.85;
+      ctx.fillStyle = col; starPath(r.x, r.y, r.r1 * Math.min(1, q * 3 + 0.2) * (1 - q * 0.3), r.rot); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+// 連鎖/全消しの文字: 太い輪郭 + 発光(二重描画) + 色の段階(hue=色相回転 / gold=金 / rainbow=虹が時間で回る)
+function drawChainText(p) {
+  ctx.font = 'bold ' + p.size + 'px ' + FONT;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  const tw = ctx.measureText(p.text).width;
+  if (p.maxW && tw > p.maxW) { const k = p.maxW / tw; ctx.scale(k, k); }   // 狭いフィールドからはみ出し過ぎないよう縮める
+  const w = Math.max(tw, 1), hw = w / 2, s = p.size, t = G.frame;
+  let fill, glow;
+  if (p.style === 'rainbow') {
+    const g = ctx.createLinearGradient(-hw, 0, hw, 0);
+    for (let i = 0; i <= 6; i++) g.addColorStop(i / 6, 'hsl(' + ((t * 9 + i * 60) % 360) + ',100%,62%)');
+    fill = g; glow = 'hsl(' + ((t * 9 + 180) % 360) + ',100%,60%)';
+  } else if (p.style === 'gold') {
+    const g = ctx.createLinearGradient(0, -s * 0.5, 0, s * 0.5);
+    g.addColorStop(0, '#fff7b8'); g.addColorStop(0.45, '#ffd23a'); g.addColorStop(1, '#ff9a1a');
+    fill = g; glow = '#ffb300';
+  } else { fill = p.color; glow = p.color; }
+  const sw = s * 0.24;
+  // 1回目: 外側の発光 + 太い輪郭
+  ctx.shadowColor = glow; ctx.shadowBlur = s * 0.45;
+  ctx.lineWidth = sw; ctx.strokeStyle = '#241446'; ctx.strokeText(p.text, 0, 0);
+  // 2回目: 発光を強めた塗り(加算で光らせる) → 通常の塗り
+  ctx.shadowBlur = s * 0.3; ctx.fillStyle = fill; ctx.fillText(p.text, 0, 0);
+  ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
+  ctx.lineWidth = s * 0.05; ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.strokeText(p.text, 0, 0);   // 縁のハイライト
+  ctx.fillStyle = fill; ctx.fillText(p.text, 0, 0);
+}
+
+/* ---- キャラのポートレート: 角丸四角の体 + アクセサリ(炎/ねこ耳/若葉/アンテナ/とんがり帽子/リボン) + 目の形で描き分け ----
+ * mood: 'normal' | 'pinch'(盤面が高い・おじゃま大量) | 'win' | 'lose' */
+function drawChar(idx, cx, cy, size, mood, t) {
+  const ch = CHARS[idx] || CHARS[0], s = size, ink = '#2b1a2e', top = -s * 0.47;
+  let ox = 0, oy = Math.sin(t * 0.08 + idx) * s * 0.02, sx = 1, sy = 1;
+  if (mood === 'win') { const b = Math.abs(Math.sin(t * 0.18)); oy = -b * s * 0.12; sy = 1 + 0.05 * b; sx = 1 - 0.03 * b; }
+  else if (mood === 'lose') { oy = s * 0.05; sy = 0.93; sx = 1.05; }
+  else if (mood === 'pinch') ox = Math.sin(t * 1.3) * s * 0.02;
+  ctx.save();
+  ctx.translate(cx + ox, cy + oy + s * 0.47); ctx.scale(sx, sy); ctx.translate(0, -s * 0.47);
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const lw = s * 0.035;
+  // 体の後ろ側のアクセサリ
+  if (idx === 0) {            // 炎のかんむり
+    for (const [dx, h, w] of [[-0.22, 0.3, 0.13], [0, 0.42, 0.16], [0.22, 0.3, 0.13]]) {
+      const wob = Math.sin(t * 0.25 + dx * 9) * 0.03 * s;
+      ctx.beginPath(); ctx.moveTo((dx - w) * s, top + s * 0.1);
+      ctx.quadraticCurveTo((dx - w * 0.3) * s, top - h * s * 0.45, dx * s + wob, top - h * s);
+      ctx.quadraticCurveTo((dx + w * 0.3) * s, top - h * s * 0.45, (dx + w) * s, top + s * 0.1);
+      ctx.closePath(); ctx.fillStyle = '#ffa63a'; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = ch.dark; ctx.stroke();
+    }
+  } else if (idx === 1) {     // ねこ耳
+    for (const g of [-1, 1]) {
+      ctx.beginPath(); ctx.moveTo(g * s * 0.45, top + s * 0.22); ctx.lineTo(g * s * 0.38, top - s * 0.2); ctx.lineTo(g * s * 0.1, top + s * 0.08); ctx.closePath();
+      ctx.fillStyle = ch.color; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = ch.dark; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(g * s * 0.38, top + s * 0.1); ctx.lineTo(g * s * 0.35, top - s * 0.1); ctx.lineTo(g * s * 0.2, top + s * 0.07); ctx.closePath();
+      ctx.fillStyle = '#ffc2d6'; ctx.fill();
+    }
+  } else if (idx === 2) {     // 若葉
+    ctx.strokeStyle = '#22914a'; ctx.lineWidth = lw * 1.4;
+    ctx.beginPath(); ctx.moveTo(0, top + s * 0.06); ctx.quadraticCurveTo(s * 0.03, top - s * 0.1, 0, top - s * 0.2); ctx.stroke();
+    for (const g of [-1, 1]) {
+      ctx.save(); ctx.translate(g * s * 0.02, top - s * 0.17); ctx.rotate(g * (0.7 + Math.sin(t * 0.07) * 0.08));
+      ctx.beginPath(); ctx.ellipse(g * s * 0.13, 0, s * 0.15, s * 0.075, 0, 0, TAU);
+      ctx.fillStyle = '#7fe59a'; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = '#22914a'; ctx.stroke(); ctx.restore();
+    }
+  } else if (idx === 3) {     // 星つきアンテナ
+    const sw = Math.sin(t * 0.1) * s * 0.04;
+    ctx.strokeStyle = ch.dark; ctx.lineWidth = lw * 1.2;
+    ctx.beginPath(); ctx.moveTo(0, top + s * 0.06); ctx.quadraticCurveTo(sw, top - s * 0.14, sw * 1.5, top - s * 0.27); ctx.stroke();
+    starPath(sw * 1.5, top - s * 0.31, s * 0.15, Math.sin(t * 0.05) * 0.3);
+    ctx.fillStyle = '#fff3b0'; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = ch.dark; ctx.stroke();
+  }
+  // 体
+  const grad = ctx.createLinearGradient(0, top, 0, -top);
+  grad.addColorStop(0, ch.light); grad.addColorStop(0.4, ch.color); grad.addColorStop(1, ch.dark);
+  rr(-s / 2, top, s, s * 0.94, s * 0.34); ctx.fillStyle = grad; ctx.fill();
+  ctx.lineWidth = lw * 1.2; ctx.strokeStyle = ch.dark; ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.7)';
+  ctx.beginPath(); ctx.ellipse(-s * 0.2, top + s * 0.17, s * 0.1, s * 0.055, -0.45, 0, TAU); ctx.fill();
+  // 体の手前のアクセサリ
+  if (idx === 4) {            // とんがり帽子
+    ctx.fillStyle = '#3a2380'; ctx.strokeStyle = '#1f1250'; ctx.lineWidth = lw;
+    ctx.beginPath(); ctx.moveTo(-s * 0.3, top + s * 0.1); ctx.quadraticCurveTo(-s * 0.1, top - s * 0.2, s * 0.22, top - s * 0.46);
+    ctx.quadraticCurveTo(s * 0.2, top - s * 0.1, s * 0.3, top + s * 0.1); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(0, top + s * 0.1, s * 0.5, s * 0.095, 0, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ffd93b'; ctx.beginPath(); ctx.ellipse(0, top + s * 0.07, s * 0.29, s * 0.05, 0, 0, TAU); ctx.fill();
+  } else if (idx === 5) {     // リボン
+    const rx = s * 0.27, ry = top + s * 0.08;
+    ctx.fillStyle = '#ff3d7f'; ctx.strokeStyle = '#a01550'; ctx.lineWidth = lw;
+    for (const g of [-1, 1]) {
+      ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx + g * s * 0.22, ry - s * 0.13); ctx.lineTo(rx + g * s * 0.22, ry + s * 0.13); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+    ctx.beginPath(); ctx.arc(rx, ry, s * 0.055, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(rx + s * 0.14, ry - s * 0.02, s * 0.022, 0, TAU); ctx.arc(rx - s * 0.14, ry + s * 0.02, s * 0.022, 0, TAU); ctx.fill();
+  }
+  // 顔
+  const fy = s * 0.05, cheek = a => {
+    ctx.fillStyle = 'rgba(255,100,140,' + a + ')';
+    for (const g of [-1, 1]) { ctx.beginPath(); ctx.arc(g * 0.33 * s, fy + 0.1 * s, 0.065 * s, 0, TAU); ctx.fill(); }
+  };
+  const eye = (ex, ey, g) => {      // 通常の目(キャラごと)
+    ctx.fillStyle = ink; ctx.strokeStyle = ink;
+    switch (idx) {
+      case 0: ctx.beginPath(); ctx.ellipse(ex, ey, 0.075 * s, 0.115 * s, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex + 0.025 * s, ey - 0.04 * s, 0.032 * s, 0, TAU); ctx.fill(); break;
+      case 1: ctx.beginPath(); ctx.arc(ex, ey, 0.085 * s, 0, Math.PI); ctx.closePath(); ctx.fill();
+        ctx.lineWidth = 0.045 * s; ctx.beginPath(); ctx.moveTo(ex - 0.115 * s, ey); ctx.lineTo(ex + 0.115 * s, ey); ctx.stroke(); break;
+      case 2: ctx.lineWidth = 0.05 * s; ctx.beginPath(); ctx.arc(ex, ey + 0.02 * s, 0.085 * s, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke(); break;
+      case 3: ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex, ey, 0.11 * s, 0, TAU); ctx.fill(); ctx.lineWidth = 0.03 * s; ctx.stroke();
+        ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(ex, ey + 0.01 * s, 0.05 * s, 0, TAU); ctx.fill(); break;
+      case 4: ctx.lineWidth = 0.055 * s; ctx.beginPath(); ctx.moveTo(ex - 0.1 * s, ey - 0.02 * s); ctx.lineTo(ex + 0.1 * s, ey + 0.025 * s); ctx.stroke(); break;
+      default: ctx.beginPath(); ctx.ellipse(ex, ey, 0.07 * s, 0.1 * s, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex + 0.022 * s, ey - 0.04 * s, 0.03 * s, 0, TAU); ctx.fill();
+        ctx.lineWidth = 0.035 * s; ctx.strokeStyle = ink;
+        ctx.beginPath(); ctx.moveTo(ex + g * 0.07 * s, ey - 0.07 * s); ctx.lineTo(ex + g * 0.125 * s, ey - 0.12 * s); ctx.stroke();
+    }
+  };
+  ctx.strokeStyle = ink;
+  if (mood === 'win') {             // 勝利: にっこり目・大きく開いた口・きらきら
+    ctx.lineWidth = 0.055 * s;
+    for (const g of [-1, 1]) { ctx.beginPath(); ctx.arc(g * 0.2 * s, fy - 0.02 * s, 0.085 * s, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke(); }
+    ctx.fillStyle = '#7a1226'; ctx.beginPath(); ctx.moveTo(-0.17 * s, fy + 0.1 * s);
+    ctx.quadraticCurveTo(0, fy + 0.46 * s, 0.17 * s, fy + 0.1 * s); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ff8fa3'; ctx.beginPath(); ctx.ellipse(0, fy + 0.25 * s, 0.07 * s, 0.04 * s, 0, 0, TAU); ctx.fill();
+    cheek(0.5);
+    ctx.fillStyle = '#fff3b0';
+    for (let i = 0; i < 3; i++) { starPath([-0.5, 0.52, 0.4][i] * s, [-0.1, -0.3, 0.3][i] * s, s * (0.11 + 0.03 * Math.sin(t * 0.2 + i * 2)), t * 0.04 + i); ctx.fill(); }
+  } else if (mood === 'lose') {     // 敗北: しょんぼり目に涙・への字の口・八の字の眉
+    for (const g of [-1, 1]) {
+      const ex = g * 0.2 * s, ey = fy - 0.02 * s;
+      ctx.fillStyle = ink; ctx.beginPath(); ctx.ellipse(ex, ey, 0.06 * s, 0.075 * s, 0, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex + 0.015 * s, ey - 0.02 * s, 0.022 * s, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(170,215,255,0.95)';
+      ctx.beginPath(); ctx.moveTo(ex - g * 0.02 * s, ey + 0.08 * s); ctx.quadraticCurveTo(ex + g * 0.05 * s, ey + 0.15 * s, ex - g * 0.02 * s, ey + 0.26 * s);
+      ctx.quadraticCurveTo(ex - g * 0.09 * s, ey + 0.15 * s, ex - g * 0.02 * s, ey + 0.08 * s); ctx.fill();
+      ctx.strokeStyle = ink; ctx.lineWidth = 0.04 * s;
+      ctx.beginPath(); ctx.moveTo(ex - g * 0.09 * s, ey - 0.15 * s); ctx.lineTo(ex + g * 0.1 * s, ey - 0.085 * s); ctx.stroke();
+    }
+    ctx.strokeStyle = ink; ctx.lineWidth = 0.05 * s;
+    ctx.beginPath(); ctx.arc(0, fy + 0.33 * s, 0.1 * s, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+  } else if (mood === 'pinch') {    // ピンチ: 目を見開いて汗・波うつ口
+    for (const g of [-1, 1]) {
+      const ex = g * 0.2 * s, ey = fy - 0.04 * s;
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex, ey, 0.105 * s, 0, TAU); ctx.fill();
+      ctx.lineWidth = 0.03 * s; ctx.strokeStyle = ink; ctx.stroke();
+      ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(ex, ey, 0.032 * s, 0, TAU); ctx.fill();
+      ctx.lineWidth = 0.035 * s;
+      ctx.beginPath(); ctx.moveTo(ex - g * 0.1 * s, ey - 0.2 * s); ctx.lineTo(ex + g * 0.09 * s, ey - 0.15 * s); ctx.stroke();
+    }
+    ctx.strokeStyle = ink; ctx.lineWidth = 0.045 * s;
+    ctx.beginPath(); ctx.moveTo(-0.14 * s, fy + 0.27 * s);
+    ctx.quadraticCurveTo(-0.07 * s, fy + 0.2 * s, 0, fy + 0.27 * s); ctx.quadraticCurveTo(0.07 * s, fy + 0.34 * s, 0.14 * s, fy + 0.27 * s); ctx.stroke();
+    drawSweat({ w: s, l: -s / 2, t: top, h: s * 0.94 }, t);
+  } else {                          // 通常
+    for (const g of [-1, 1]) eye(g * 0.2 * s, fy - 0.03 * s, g);
+    ctx.strokeStyle = ink; ctx.lineWidth = 0.045 * s;
+    switch (idx) {
+      case 0: ctx.fillStyle = '#7a1226'; ctx.beginPath(); ctx.moveTo(-0.15 * s, fy + 0.1 * s);
+        ctx.quadraticCurveTo(0, fy + 0.4 * s, 0.15 * s, fy + 0.1 * s); ctx.closePath(); ctx.fill(); cheek(0.4); break;
+      case 1: ctx.beginPath(); ctx.moveTo(-0.08 * s, fy + 0.22 * s); ctx.lineTo(0.08 * s, fy + 0.22 * s); ctx.stroke(); break;
+      case 2: ctx.beginPath(); ctx.arc(0, fy + 0.1 * s, 0.12 * s, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke(); cheek(0.45); break;
+      case 3: ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(0, fy + 0.22 * s, 0.05 * s, 0, TAU); ctx.fill(); break;
+      case 4: ctx.fillStyle = '#4a1d62'; ctx.beginPath(); ctx.ellipse(0.02 * s, fy + 0.22 * s, 0.04 * s, 0.055 * s, 0, 0, TAU); ctx.fill(); break;
+      default: ctx.beginPath(); ctx.arc(0, fy + 0.13 * s, 0.09 * s, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke(); cheek(0.55);
+    }
+  }
+  ctx.restore();
+}
+// 画面上のプレイヤーの表情: 終了時は勝ち負け、プレイ中は盤面が高い/おじゃま大量ならピンチ
+function moodOf(f) {
+  if (G.phase === 'gameover') return G.draw ? 'normal' : G.winner === f.idx ? 'win' : 'lose';
+  return maxHeight(f) >= DANGER_HEIGHT - 1 || f.pending >= 15 ? 'pinch' : 'normal';
 }
 
 // NEXT の1組ぶんの枠(軸ぽよが下、子ぽよが上)
@@ -1310,16 +2028,54 @@ function drawSide(f) {
   label('色数 ' + colorCountFor(f.level) + '色', L, 599, 12, '#8d84d0', 'left', 'normal');
 }
 
-const playerName = idx => G.mode === 'cpu' ? (idx === 0 ? 'あなた' : 'CPU') : (idx === 0 ? '1P' : '2P');
+const playerName = idx => G.mode === 'cpu' ? (idx === 0 ? 'あなた' : 'CPU')
+  : G.mode === 'ladder' ? (idx === 0 ? 'あなた' : (CHARS[ladderOpp()] || CHARS[1]).name) : (idx === 0 ? '1P' : '2P');
 const winnerText = () => G.draw ? '引き分け！' : G.winner === null ? '' :
-  (G.mode === 'cpu' ? (G.winner === 0 ? 'あなたの勝ち！' : 'CPUの勝ち！') : (G.winner === 0 ? '1Pの勝ち！' : '2Pの勝ち！'));
+  (isCpuMode() ? (G.winner === 0 ? 'あなたの勝ち！' : (G.mode === 'ladder' ? playerName(1) : 'CPU') + 'の勝ち！') : (G.winner === 0 ? '1Pの勝ち！' : '2Pの勝ち！'));
 
-// 対戦用サイドパネル(フィールドの外側): NEXT 2組 + スコア・消した数・最大連鎖
+// 必殺ゲージ(フィールド上部): 溜まるほど 青→緑→黄→橙 と色が変わり、満タンでキラキラ光る
+function drawGauge(f) {
+  const x = f.ox, y = 74, w = f.fw, h = 13, p = Math.min(1, f.gauge / GAUGE_MAX), t = G.frame, full = p >= 1;
+  rr(x, y, w, h, h / 2); ctx.fillStyle = 'rgba(8,6,24,0.8)'; ctx.fill();
+  if (p > 0) {
+    const fw = Math.max(h, w * p), hue = full ? (t * 6) % 360 : 200 - 160 * p;   // 200(青) → 40(橙)
+    const g = ctx.createLinearGradient(x, 0, x + w, 0);
+    g.addColorStop(0, 'hsl(' + (full ? hue : 205) + ',90%,60%)'); g.addColorStop(1, 'hsl(' + (full ? (hue + 60) % 360 : hue) + ',95%,58%)');
+    rr(x, y, fw, h, h / 2); ctx.fillStyle = g; ctx.fill();
+    rr(x + 2, y + 2, Math.max(0, fw - 4), 3, 1.5); ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fill();
+  }
+  rr(x, y, w, h, h / 2); ctx.lineWidth = 3; ctx.strokeStyle = full ? '#fff3b0' : '#ffffff'; ctx.stroke();
+  if (full) {
+    for (let i = 0; i < 5; i++) {
+      const ph = t * 0.12 + i * 1.3, sx = x + w * ((i * 0.23 + t * 0.006) % 1), a = 0.5 + 0.5 * Math.sin(ph);
+      ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = '#fff';
+      starPath(sx, y + h / 2 + Math.sin(ph) * 2, 4 + 6 * a, t * 0.05 + i); ctx.fill(); ctx.restore();
+    }
+    label('ひっさつ OK！', x + w, y - 9, 12, '#ffe066', 'right');
+  } else label('ひっさつ', x, y - 9, 11, '#cfc8ff', 'left', 'normal');
+}
+// 効果の状態表示(フィールド下): バリア / かそく / ストップ とその残り秒数
+function drawEffectChips(f) {
+  const chips = [];
+  if (G.frame < f.barrierUntil) chips.push(['バリア', f.barrierUntil, '#ff8fc7']);
+  if (G.frame < f.speedUntil) chips.push(['かそく', f.speedUntil, '#ff6a50']);
+  if (G.frame < f.stopUntil) chips.push(['ストップ', f.stopUntil, '#a98aff']);
+  chips.forEach(([name, until, col], i) => {
+    const x = f.ox + i * 82, y = f.oy + f.fh + 14, rem = (effectLeft(until) / 60).toFixed(1);
+    rr(x, y, 78, 24, 12); ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
+    label(name + ' ' + rem, x + 39, y + 12.5, 12, '#2a1650', 'center');
+  });
+}
+
+// 対戦用サイドパネル(フィールドの外側): キャラ + NEXT 2組 + スコア・消した数・最大連鎖
 function drawVsSide(f) {
   const left = f.idx === 0;
   const px0 = left ? 0 : f.ox + f.fw + 7;
   const pw = left ? f.ox - 7 : W - px0;
   const cx = px0 + pw / 2;
+  const ch = CHARS[f.char] || CHARS[0];
+  drawChar(f.char, cx, 46, 56, moodOf(f), G.frame + f.idx * 17);
+  label(ch.name, cx, 94, 13, ch.light, 'center');
   label('NEXT', cx, 112, 16, '#cfc8ff', 'center');
   if (f.next[0]) drawNextBox(f.next[0], cx, 126, 38, 104, 100);
   if (f.next[1]) drawNextBox(f.next[1], cx, 236, 30, 84, 82);
@@ -1332,10 +2088,14 @@ function drawVsSide(f) {
   stat('消した数', f.totalErased, 398);
   stat('最大連鎖', f.maxChain, 456);
   const hint = (s, y) => label(s, L, y, 11, '#8d84d0', 'left', 'normal');
-  if (G.mode === '2p' && !left) { hint('← →  いどう', 520); hint('↓  はやく落とす', 536); hint(', . 回転', 552); }
+  if (G.mode === '2p' && !left) { hint('← →  いどう', 520); hint('↓  はやく落とす', 536); hint(', . 回転', 552); hint('Enter  必殺', 568); }
   else if (left) {
     if (G.mode === '2p') { hint('A D  いどう', 520); hint('S  はやく落とす', 536); hint('F G  回転', 552); }
     else { hint('← →  いどう', 520); hint('↓  はやく落とす', 536); hint('Z X  回転', 552); }
+    hint('Space  必殺', 568);
+  } else if (G.mode === 'ladder' && G.ladder) {
+    hint('第' + (G.ladder.pos + 1) + '戦 / ' + G.ladder.order.length, 520);
+    hint('★' + ch.skill, 536);
   } else hint('つよさ ' + LEVEL_NAMES[G.cpuLevel], 520);
 }
 
@@ -1343,15 +2103,22 @@ function drawVsSide(f) {
 function drawVsCenter() {
   for (const f of G.players) {
     const nm = playerName(f.idx) + (G.mode === 'cpu' && f.idx === 1 ? '  ' + LEVEL_NAMES[G.cpuLevel] : '');
-    label(nm, f.ox + f.fw / 2, 60, 24, f.idx === 0 ? '#ff9db0' : '#9cc4ff', 'center');
+    label(nm, f.ox + f.fw / 2, 56, 22, f.idx === 0 ? '#ff9db0' : '#9cc4ff', 'center');
+    drawGauge(f);
+    drawEffectChips(f);
   }
   const cx = W / 2;
+  if (G.mode === 'ladder' && G.ladder) {   // 勝ち抜きの途中経過
+    const L = G.ladder;
+    label(L.wins + '人抜き中！', cx, 22, 18, '#ffe066', 'center');
+    label('最高 ' + L.best + '人抜き', cx, 42, 12, '#cfc8ff', 'center', 'normal');
+  }
   label('おじゃま予告', cx, 106, 12, '#a9a0e0', 'center');
   for (const f of G.players) {
     const y = f.idx === 0 ? 120 : 204, n = f.pending;
-    rr(cx - 47, y, 94, 68, 12);
-    ctx.fillStyle = n > 0 ? 'rgba(70,30,20,0.85)' : 'rgba(8,6,24,0.7)'; ctx.fill();
-    ctx.lineWidth = 2; ctx.strokeStyle = n > 0 ? '#ff9a3c' : '#4a4090'; ctx.stroke();
+    rr(cx - 47, y, 94, 68, 14);
+    ctx.fillStyle = n > 0 ? 'rgba(70,30,20,0.9)' : 'rgba(8,6,24,0.7)'; ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = n > 0 ? '#ff9a3c' : '#6a5dc8'; ctx.stroke();
     label(f.idx === 0 ? '◀ ' + playerName(0) + 'に' : playerName(1) + 'に ▶', cx, y + 14, 13, '#e4e0ff', 'center');
     const bump = n > 0 ? Math.sin(G.frame * 0.15) * 0.03 : 0;
     drawPoyo(OJAMA, cx - 22, y + 62, 30, 1 - bump, 1 + bump, G.frame, 0);
@@ -1363,13 +2130,20 @@ function drawVsCenter() {
 const hitRect = (b, x, y) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
 function titleButtons() {
   return [
-    { id: 'cpu',  x: 40,  y: 292, w: 400, h: 60 },
-    { id: 'lv1',  x: 100, y: 358, w: 104, h: 34 },
-    { id: 'lv2',  x: 212, y: 358, w: 104, h: 34 },
-    { id: 'lv3',  x: 324, y: 358, w: 104, h: 34 },
-    { id: '2p',   x: 40,  y: 404, w: 400, h: 60 },
-    { id: 'solo', x: 40,  y: 476, w: 400, h: 60 },
+    { id: 'cpu',    x: 40,  y: 282, w: 400, h: 52 },
+    { id: 'lv1',    x: 100, y: 338, w: 104, h: 30 },
+    { id: 'lv2',    x: 212, y: 338, w: 104, h: 30 },
+    { id: 'lv3',    x: 324, y: 338, w: 104, h: 30 },
+    { id: 'ladder', x: 40,  y: 376, w: 400, h: 52 },
+    { id: '2p',     x: 40,  y: 436, w: 400, h: 52 },
+    { id: 'solo',   x: 40,  y: 496, w: 400, h: 52 },
   ];
+}
+// キャラ選択画面: 6体のカード(2列x3段) と もどるボタン
+function selectCards() {
+  const out = CHARS.map((c, i) => ({ id: 'c' + i, i, x: 20 + (i % 2) * 250, y: 100 + Math.floor(i / 2) * 152, w: 210, h: 142 }));
+  out.push({ id: 'back', x: 160, y: 580, w: 160, h: 40 });
+  return out;
 }
 function endButtons() {
   const pw = Math.min(420, W - 60), px = (W - pw) / 2, py = 160, ph = 320;
@@ -1379,61 +2153,123 @@ function endButtons() {
     menu:  { id: 'menu',  x: px + 24, y: py + ph - 68,  w: pw - 48, h: 46 },
   };
 }
+// ボタンのバウンド: ホバー(マウスオーバー/タッチ中)で膨らみ、押した瞬間にへこんで弾む(ばねで更新。描画フレームごと)
+const btnAnim = {};
+function btnScale(id, hovered) {
+  const a = btnAnim[id] || (btnAnim[id] = { v: 1, vel: 0 });
+  a.vel += ((hovered ? 1.06 : 1) - a.v) * 0.24; a.vel *= 0.7; a.v += a.vel;
+  return a.v;
+}
+function pressBounce(id) { const a = btnAnim[id] || (btnAnim[id] = { v: 1, vel: 0 }); a.v = 0.88; a.vel = 0.03; }
+const isHover = b => !!G.hover && hitRect(b, G.hover[0], G.hover[1]);
+// ctx を b の中心基準で拡縮する(呼び出し側で save/restore する)
+function scaleAround(b, sc) {
+  const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+  ctx.translate(cx, cy); ctx.scale(sc, sc); ctx.translate(-cx, -cy);
+}
 function drawButton(b, text, hue, active, size) {
   const [c1, c2, edge] = hue;
+  ctx.save();
+  if (b.id) scaleAround(b, btnScale(b.id, isHover(b)));
   rr(b.x, b.y + 4, b.w, b.h, b.h * 0.3); ctx.fillStyle = edge; ctx.fill();
   rr(b.x, b.y, b.w, b.h, b.h * 0.3);
   const g = ctx.createLinearGradient(0, b.y, 0, b.y + b.h);
   g.addColorStop(0, c1); g.addColorStop(1, c2);
   ctx.fillStyle = g; ctx.fill();
-  if (active) { ctx.lineWidth = 3; ctx.strokeStyle = '#ffffff'; ctx.stroke(); }
+  ctx.lineWidth = active ? 4 : 2.5; ctx.strokeStyle = active ? '#ffffff' : 'rgba(255,255,255,0.55)'; ctx.stroke();
   label(text, b.x + b.w / 2, b.y + b.h / 2, size || 22, '#ffffff', 'center');
+  ctx.restore();
 }
 
 function drawTitle() {
-  const t = G.frame;
+  const t = G.frame, T = (performance.now() - G.titleAt) / FRAME_MS;
+  // ロゴ: 1文字ずつポップイン(拡大+バウンス)してから、ゆらゆら揺れる
   const chars = ['ぽ', 'よ', 'ぽ', 'よ'], cols = ['#ff7a80', '#6fa6ff', '#6fe08d', '#ffe066'];
   for (let i = 0; i < 4; i++) {
-    const bounce = Math.abs(Math.sin(t * 0.06 + i * 0.7)) * 22;
-    bigText(chars[i], 90 + i * 100, 118 - bounce, 104, cols[i], '#ffffff', 14);
-    bigText(chars[i], 90 + i * 100, 118 - bounce, 104, cols[i], '#3a2380', 0.1);
+    const tt = (T - i * 7) / 30;
+    if (tt <= 0) continue;
+    const k = Math.min(1, tt);
+    const pop = k >= 1 ? 1 : Math.pow(2, -10 * k) * Math.sin((k * 10 - 0.75) * (TAU / 3)) + 1;   // easeOutElastic
+    if (pop < 0.02) continue;
+    const ramp = Math.min(1, Math.max(0, tt - 0.8) / 0.6);                                         // 出現後に揺れを効かせる
+    const bounce = Math.abs(Math.sin(t * 0.06 + i * 0.7)) * 18 * ramp;
+    ctx.save();
+    ctx.translate(90 + i * 100, 118 - bounce); ctx.rotate(Math.sin(t * 0.045 + i * 1.1) * 0.08 * ramp); ctx.scale(pop, pop * (1 + 0.04 * Math.sin(t * 0.09 + i) * ramp));
+    bigText(chars[i], 0, 0, 104, 'rgba(0,0,0,0)', '#3a2380', 26);
+    bigText(chars[i], 0, 0, 104, cols[i], '#ffffff', 14);
+    ctx.restore();
   }
+  // ぽよたちが浮いて、弾んで、着地でぷにっと潰れる
   const size = 56;
   for (let i = 1; i <= 5; i++) {
-    const ph = t * 0.09 + i * 0.9, sinv = Math.sin(ph);
-    const jump = Math.max(0, sinv) * 26;
-    const sq = sinv < -0.6 ? 0.85 : 1 + 0.05 * sinv;
-    drawPoyo(i, 240 + (i - 3) * 70, 262 - jump, size, 1 + (1 - sq) * 0.7, sq, t + i * 11, 0);
+    const ph = t * 0.075 + i * 1.25, u = ((ph / Math.PI) % 1 + 1) % 1;
+    const jump = 4 * u * (1 - u) * 40, edge = Math.min(u, 1 - u);
+    const sq = edge < 0.1 ? 0.8 + 2 * edge : 1 + 0.07 * (1 - 4 * u * (1 - u));   // 着地で潰れ、跳ぶ瞬間は伸びる
+    drawPoyo(i, 240 + (i - 3) * 70 + Math.sin(t * 0.025 + i * 2) * 7, 262 - jump, size, 1 + (1 - sq) * 0.7, sq, t + i * 11, 0);
   }
   for (const b of titleButtons()) {
     if (b.id === 'cpu') drawButton(b, '1   CPUとたいせん', ['#e0679a', '#b43c72', '#7a1f4b']);
+    else if (b.id === 'ladder') drawButton(b, '4   勝ち抜きバトル', ['#ffc84a', '#e08a1c', '#8f4f0a']);
     else if (b.id === '2p') drawButton(b, '2   2人でたいせん', ['#6f62d8', '#4a3fae', '#2c2475']);
     else if (b.id === 'solo') drawButton(b, '3   ひとりで', ['#35b7a0', '#1f8a77', '#0f5b4d']);
     else {
       const lv = Number(b.id.slice(2)), on = G.cpuLevel === lv;
+      ctx.save(); scaleAround(b, btnScale(b.id, isHover(b)));
       rr(b.x, b.y, b.w, b.h, 12);
       ctx.fillStyle = on ? '#ffd93b' : 'rgba(8,6,24,0.7)'; ctx.fill();
-      ctx.lineWidth = 2; ctx.strokeStyle = on ? '#fff3b0' : '#6a5dc8'; ctx.stroke();
+      ctx.lineWidth = 3; ctx.strokeStyle = on ? '#fff3b0' : '#6a5dc8'; ctx.stroke();
       label(LEVEL_NAMES[lv], b.x + b.w / 2, b.y + b.h / 2, 16, on ? '#3a2380' : '#cfc8ff', 'center');
+      ctx.restore();
     }
   }
-  label('CPUの', 52, 375, 13, '#a9a0e0', 'left', 'normal');
-  rr(24, 544, W - 48, 92, 14); ctx.fillStyle = 'rgba(8,6,24,0.55)'; ctx.fill();
+  label('CPUの', 52, 353, 13, '#a9a0e0', 'left', 'normal');
+  label('最高記録：' + ladderBest() + '人抜き', W / 2, 562, 16, '#ffe066', 'center');
+  rr(24, 578, W - 48, 58, 14); ctx.fillStyle = 'rgba(8,6,24,0.55)'; ctx.fill();
   const lines = [
     'ひとり: ← → ↓ いどう　Z / X 回転',
-    '2人: 1P = A D S F G　　2P = ← → ↓ , .',
-    'キー 1 / 2 / 3 でも選べるよ(CPUの強さは ← →)',
-    '同じ色を4つ以上つなげて消そう！連鎖でおじゃまを送ろう',
+    '2人: 1P = A D S F G + Space　2P = ← → ↓ , . + Enter',
+    'キー 1〜4 でモード選択(CPUの強さは ← →)　M でミュート',
   ];
-  lines.forEach((s, i) => label(s, W / 2, 561 + i * 21, 14, i < 2 ? '#e4e0ff' : '#b3abf0', 'center', 'normal'));
+  lines.forEach((s, i) => label(s, W / 2, 592 + i * 17, 12, i < 2 ? '#e4e0ff' : '#b3abf0', 'center', 'normal'));
+}
+
+// 勝ち抜き: キャラ選択画面(6体の顔・名前・必殺説明。タップか 1〜6 で選ぶ)
+function drawSelect() {
+  const t = G.frame, ink = '#3a2380';
+  bigText('キャラをえらんでね', W / 2, 40, 32, '#fff3b0', '#2a1650');
+  label('えらんだ子いがい 5人 が、じゅんばんに相手だよ', W / 2, 72, 13, '#cfc8ff', 'center', 'normal');
+  label('最高記録：' + ladderBest() + '人抜き', W / 2, 90, 14, '#ffe066', 'center');
+  for (const c of selectCards()) {
+    if (c.id === 'back') { drawButton(c, 'もどる [Esc]', ['#6f62d8', '#4a3fae', '#2c2475'], false, 16); continue; }
+    const ch = CHARS[c.i], hov = isHover(c);
+    ctx.save();
+    scaleAround(c, btnScale(c.id, hov));
+    rr(c.x, c.y + 4, c.w, c.h, 20); ctx.fillStyle = ch.dark; ctx.fill();
+    rr(c.x, c.y, c.w, c.h, 20); ctx.fillStyle = 'rgba(24,18,64,0.94)'; ctx.fill();
+    ctx.lineWidth = hov ? 5 : 4; ctx.strokeStyle = ch.color; ctx.stroke();
+    drawChar(c.i, c.x + 50, c.y + 76, 68, hov ? 'win' : 'normal', t + c.i * 9);
+    rr(c.x + 8, c.y + 8, 26, 22, 8); ctx.fillStyle = ch.color; ctx.fill();
+    label(String(c.i + 1), c.x + 21, c.y + 19.5, 16, ink, 'center');
+    label(ch.name, c.x + 94, c.y + 28, 17, '#ffffff', 'left');
+    label('★' + ch.skill, c.x + 94, c.y + 56, 13, ch.light, 'left');
+    label(ch.desc[0], c.x + 94, c.y + 82, 11.5, '#cfc8ff', 'left', 'normal');
+    label(ch.desc[1], c.x + 94, c.y + 99, 11.5, '#cfc8ff', 'left', 'normal');
+    ctx.restore();
+  }
+  label('タップ か 数字キー 1〜6 でえらぶ', W / 2, 566, 13, '#e4e0ff', 'center', 'normal');
 }
 
 function drawGameOver() {
-  ctx.fillStyle = 'rgba(8,5,25,0.62)'; ctx.fillRect(0, 0, W, H);
+  const e = Math.min(1, G.goTimer / 20), pe = e >= 1 ? 1 : 1 + 1.4 * Math.pow(e - 1, 3) + 0.4 * Math.pow(e - 1, 2);   // easeOutBack
+  ctx.fillStyle = 'rgba(8,5,25,' + (0.62 * e) + ')'; ctx.fillRect(0, 0, W, H);
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, e * 1.6);
+  ctx.translate(0, (1 - pe) * -60);   // 上からスライドイン(終わるとボタン位置と一致)
   const eb = endButtons(), p = eb.panel;
   rr(p.x, p.y, p.w, p.h, 22); ctx.fillStyle = 'rgba(30,22,80,0.95)'; ctx.fill();
-  ctx.lineWidth = 3; ctx.strokeStyle = '#8576e0'; ctx.stroke();
+  ctx.lineWidth = 4; ctx.strokeStyle = '#8576e0'; ctx.stroke();
   const cx = W / 2;
+  const L = G.mode === 'ladder' ? G.ladder : null;
   if (!isVs()) {
     const f = G.players[0];
     bigText('ゲームオーバー', cx, p.y + 46, 40, '#ff7a80', '#2a1650');
@@ -1441,15 +2277,18 @@ function drawGameOver() {
     label(String(f.score), cx, p.y + 134, 38, '#ffffff', 'center');
     label('最大連鎖  ' + f.maxChain + ' 連鎖　／　レベル ' + f.level, cx, p.y + 180, 18, '#ffe066', 'center');
   } else {
-    bigText(winnerText(), cx, p.y + 56, 44, G.draw ? '#ffe066' : G.winner === 0 ? '#ff9db0' : '#9cc4ff', '#2a1650');
+    const champ = L && L.champion && G.winner === 0;
+    bigText(champ ? '優勝！！' : winnerText(), cx, p.y + 56, champ ? 52 : 44, G.draw ? '#ffe066' : champ ? '#ffe066' : G.winner === 0 ? '#ff9db0' : '#9cc4ff', '#2a1650');
     const [a, b] = G.players;
     label('スコア  ' + playerName(0) + ' ' + a.score + ' － ' + playerName(1) + ' ' + b.score, cx, p.y + 118, 18, '#ffffff', 'center');
     label('最大連鎖  ' + a.maxChain + ' － ' + b.maxChain + '　／　消した数  ' + a.totalErased + ' － ' + b.totalErased, cx, p.y + 152, 15, '#ffe066', 'center');
+    if (L) label((champ ? '全員ぬき達成！　' : '') + '勝ち抜き ' + L.wins + '人　／　最高 ' + L.best + '人抜き', cx, p.y + 180, 15, '#ffd0a0', 'center');
   }
   const ready = G.goTimer >= GAMEOVER_LOCK;
-  ctx.save();
-  ctx.globalAlpha = ready ? 1 : 0.4;
-  drawButton(eb.retry, 'もういちど　[Enter]', ['#e0679a', '#b43c72', '#7a1f4b'], false, 20);
+  ctx.globalAlpha = (ready ? 1 : 0.4) * Math.min(1, e * 1.6);
+  let retryText = 'もういちど　[Enter]';
+  if (L) retryText = G.winner === 0 ? (L.champion ? 'はじめから　[Enter]' : 'つぎの相手へ　[Enter]') : 'さいせん　[Enter]';
+  drawButton(eb.retry, retryText, G.winner === 0 && L && !L.champion ? ['#ffc84a', '#e08a1c', '#8f4f0a'] : ['#e0679a', '#b43c72', '#7a1f4b'], false, 20);
   drawButton(eb.menu, 'モード選択へ　[Esc]', ['#6f62d8', '#4a3fae', '#2c2475'], false, 20);
   ctx.restore();
 }
@@ -1458,10 +2297,30 @@ function render() {
   fit();
   ctx.setTransform(K, 0, 0, K, 0, 0);
   drawBackground();
-  if (G.phase === 'title') { drawTitle(); return; }
-  for (const f of G.players) { drawField(f); if (isVs()) drawVsSide(f); else drawSide(f); }
-  if (isVs()) drawVsCenter();
-  if (G.phase === 'gameover') drawGameOver();
+  // 画面シェイク(連鎖・必殺): 背景は固定のまま、手前だけ揺らす。残りフレームに比例して減衰
+  if (G.shakeT > 0) {
+    const a = G.shakeAmp * G.shakeT / G.shakeMax;
+    ctx.translate((Math.random() * 2 - 1) * a, (Math.random() * 2 - 1) * a);
+  }
+  if (G.phase === 'title') drawTitle();
+  else if (G.phase === 'select') drawSelect();
+  else {
+    for (const f of G.players) { drawField(f); if (isVs()) drawVsSide(f); else drawSide(f); }
+    if (isVs()) drawVsCenter();
+    if (G.phase === 'gameover') drawGameOver();
+  }
+  // 全消しのフラッシュ(金白): 揺れの外・最前面。短く減衰
+  if (G.flashT > 0) {
+    ctx.setTransform(K, 0, 0, K, 0, 0);
+    const q = G.flashT / G.flashMax;
+    ctx.fillStyle = 'rgba(255,244,200,' + (G.flashAmp * q * q).toFixed(3) + ')'; ctx.fillRect(0, 0, W, H);
+  }
+  // 画面遷移のフェード(暗い色から明るくなる)
+  const fa = 1 - (performance.now() - G.fadeAt) / (FADE_FRAMES * FRAME_MS);   // 時刻基準(論理フレームを止めていても暗いままにならない)
+  if (fa > 0) {
+    ctx.setTransform(K, 0, 0, K, 0, 0);
+    ctx.fillStyle = 'rgba(16,12,42,' + Math.min(1, fa * fa) + ')'; ctx.fillRect(0, 0, W, H);
+  }
 }
 
 /* =====================================================================
@@ -1470,17 +2329,20 @@ function render() {
 // [プレイヤー番号, 操作名]
 const KEYS_SOLO = {
   ArrowLeft: [0, 'left'], ArrowRight: [0, 'right'], ArrowDown: [0, 'down'], KeyZ: [0, 'rotL'], KeyX: [0, 'rotR'],
+  Space: [0, 'special'],   // ひとり用では必殺は無効(useSpecial が対戦以外では何もしない)
 };
 const KEYS_P1 = {
   KeyA: [0, 'left'], KeyD: [0, 'right'], KeyS: [0, 'down'], KeyF: [0, 'rotL'], KeyG: [0, 'rotR'],
+  Space: [0, 'special'],
 };
 const KEYS_P2 = {
   ArrowLeft: [1, 'left'], ArrowRight: [1, 'right'], ArrowDown: [1, 'down'], Comma: [1, 'rotL'], Period: [1, 'rotR'],
   Numpad4: [1, 'left'], Numpad6: [1, 'right'], Numpad5: [1, 'down'], Numpad1: [1, 'rotL'], Numpad3: [1, 'rotR'],
+  Enter: [1, 'special'], NumpadEnter: [1, 'special'],
 };
 function keyBinding(code) {
   if (G.mode === '2p') return KEYS_P1[code] || KEYS_P2[code] || null;
-  if (G.mode === 'cpu') return KEYS_P1[code] || KEYS_SOLO[code] || null; // CPU戦は1P(左)を矢印キーでも操作できる
+  if (isCpuMode()) return KEYS_P1[code] || KEYS_SOLO[code] || null; // CPU戦は1P(左)を矢印キーでも操作できる
   return KEYS_SOLO[code] || null;
 }
 function pressKey(code, down) {
@@ -1508,14 +2370,24 @@ function clearInputs() {
 
 function chooseMode(mode) {
   if (G.phase !== 'title') return;
+  if (mode === 'ladder') { goSelect(); return; }
   startMode(mode, { cpuLevel: G.cpuLevel });
 }
-function endRetry() { if (G.phase === 'gameover' && G.goTimer >= GAMEOVER_LOCK) startMode(G.mode, { cpuLevel: G.cpuLevel }); }
+function endRetry() {
+  if (G.phase !== 'gameover' || G.goTimer < GAMEOVER_LOCK) return;
+  const L = G.mode === 'ladder' ? G.ladder : null;
+  if (L && G.winner === 0) {          // 勝ち抜き: 勝てば次の相手へ。全員ぬきなら最初から(勝ち抜き数はリセット)
+    if (L.champion) { L.pos = 0; L.wins = 0; L.champion = false; } else L.pos++;
+  }                                   // 負け(引き分け含む)は同じ相手に再戦
+  startMode(G.mode, { cpuLevel: G.cpuLevel });
+}
 function endMenu()  { if (G.phase === 'gameover' && G.goTimer >= GAMEOVER_LOCK) goTitle(); }
 
-const TITLE_KEYS = { Digit1: 'cpu', Numpad1: 'cpu', Digit2: '2p', Numpad2: '2p', Digit3: 'solo', Numpad3: 'solo' };
+const TITLE_KEYS = { Digit1: 'cpu', Numpad1: 'cpu', Digit2: '2p', Numpad2: '2p', Digit3: 'solo', Numpad3: 'solo', Digit4: 'ladder', Numpad4: 'ladder' };
+const SELECT_KEYS = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Digit5: 4, Digit6: 5, Numpad1: 0, Numpad2: 1, Numpad3: 2, Numpad4: 3, Numpad5: 4, Numpad6: 5 };
 window.addEventListener('keydown', e => {
   initAudio();
+  if (e.code === 'KeyM') { if (!e.repeat) setMuted(!G.muted); return; }   // ミュート切替(どの画面でも)
   if (G.phase === 'title') {
     const m = TITLE_KEYS[e.code];
     if (m || e.code === 'ArrowLeft' || e.code === 'ArrowRight') e.preventDefault();
@@ -1523,6 +2395,14 @@ window.addEventListener('keydown', e => {
     if (m) chooseMode(m);
     else if (e.code === 'ArrowLeft') G.cpuLevel = Math.max(1, G.cpuLevel - 1);
     else if (e.code === 'ArrowRight') G.cpuLevel = Math.min(3, G.cpuLevel + 1);
+    return;
+  }
+  if (G.phase === 'select') {
+    const i = SELECT_KEYS[e.code];
+    if (i !== undefined || e.code === 'Escape') e.preventDefault();
+    if (e.repeat) return;
+    if (i !== undefined) { pressBounce('c' + i); pickChar(i); }
+    else if (e.code === 'Escape') { G.phase = 'title'; G.fadeAt = performance.now(); G.titleAt = G.fadeAt; setUiClass(); }
     return;
   }
   if (G.phase === 'gameover') {
@@ -1548,28 +2428,58 @@ function toLogical(e) {
   const r = canvas.getBoundingClientRect();
   return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height];
 }
+canvas.addEventListener('pointermove', e => { G.hover = toLogical(e); });
+canvas.addEventListener('pointerleave', () => { G.hover = null; });
+canvas.addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') G.hover = null; });   // タッチは離したらホバー扱いを解除
+canvas.addEventListener('pointercancel', () => { G.hover = null; });
 canvas.addEventListener('pointerdown', e => {
   initAudio();
   e.preventDefault();
   const [x, y] = toLogical(e);
+  G.hover = [x, y];
   if (G.phase === 'title') {
     for (const b of titleButtons()) {
       if (!hitRect(b, x, y)) continue;
-      if (b.id === 'cpu' || b.id === '2p' || b.id === 'solo') chooseMode(b.id);
+      pressBounce(b.id);
+      if (b.id === 'cpu' || b.id === '2p' || b.id === 'solo' || b.id === 'ladder') chooseMode(b.id);
       else G.cpuLevel = Number(b.id.slice(2));
+      return;
+    }
+  } else if (G.phase === 'select') {
+    for (const c of selectCards()) {
+      if (!hitRect(c, x, y)) continue;
+      pressBounce(c.id);
+      if (c.id === 'back') { G.phase = 'title'; G.fadeAt = performance.now(); G.titleAt = G.fadeAt; setUiClass(); }
+      else pickChar(c.i);
       return;
     }
   } else if (G.phase === 'gameover') {
     const eb = endButtons();
-    if (hitRect(eb.retry, x, y)) endRetry();
-    else if (hitRect(eb.menu, x, y)) endMenu();
+    if (hitRect(eb.retry, x, y)) { pressBounce('retry'); endRetry(); }
+    else if (hitRect(eb.menu, x, y)) { pressBounce('menu'); endMenu(); }
   }
 });
+// ミュートボタン(DOM)
+(function () {
+  const btn = document.getElementById('muteBtn');
+  btn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); initAudio(); setMuted(!G.muted); });
+  btn.addEventListener('contextmenu', e => e.preventDefault());
+})();
+
+// 必殺ボタンの見た目: ゲージ満タンなら光る / それ以外は暗い(押しても何も起きない)
+const spButtons = Array.from(document.querySelectorAll('.btn[data-act="special"]'));
+function updateSpecialButtons() {
+  for (const el of spButtons) {
+    const f = G.players[Number(el.dataset.p) || 0];
+    const ready = !!f && isVs() && G.phase === 'playing' && f.gauge >= GAUGE_MAX;
+    if (el._ready !== ready) { el._ready = ready; el.classList.toggle('ready', ready); el.classList.toggle('dim', !ready); }
+  }
+}
 
 // タッチボタン: 指ごとに pointerId を管理し、各ボタンが対象プレイヤー(data-p)へ入力を送る
 function uiPress(p, name, down) {
   if (down && G.phase !== 'playing') return;
-  if (G.mode === 'cpu' && p === 1) return;   // CPU戦の2P側は CPU だけが操作する
+  if (isCpuMode() && p === 1) return;   // CPU戦(勝ち抜き含む)の2P側は CPU だけが操作する
   inputField(G.players[p], name, down);
 }
 document.querySelectorAll('#pad .btn, #padVs .btn').forEach(btn => {
@@ -1614,6 +2524,7 @@ function loop(now) {
     if (n >= 6) acc = 0;
   }
   render();
+  updateSpecialButtons();
 }
 
 /* =====================================================================
@@ -1666,7 +2577,7 @@ function resolveNow(f) {
     f.fall = fl;
     return;
   }
-  if (G.phase === 'playing' && animating) f.sub = 'spawn';
+  if (G.phase === 'playing' && animating) { if (!restoreFall(f)) f.sub = 'spawn'; }   // ウェーブ消しで退避中の組があれば戻す
 }
 
 function setBoardP(idx, g) {
@@ -1679,6 +2590,7 @@ function setBoardP(idx, g) {
   }
   f.off = grid(0); f.vel = grid(0); f.sq = grid(0); f.clr = grid(false);
   f.clearing = null; f.clearOjama = []; f.chain = 0; f.fall = null; f.afterOjama = false; f.ojamaDropped = false;
+  f.resumeFall = null; f.waitT = 0;
   if (G.phase === 'playing') f.sub = 'spawn';
 }
 
@@ -1689,7 +2601,7 @@ function spawnPairP(idx, ca, cb) {
   // 進行中の消去・落下を先に確定させ、盤面と状態を整合させてから出現させる
   if (f.sub === 'clear' || f.sub === 'drop') resolveNow(f);
   if (G.phase !== 'playing') return;
-  f.clearing = null;
+  f.clearing = null; f.resumeFall = null; f.waitT = 0;   // 直接出現は従来どおり即時(待ち時間なし)
   if (f.board[SPAWN_Y][SPAWN_X] !== 0 || f.board[SPAWN_Y - 1][SPAWN_X] !== 0) {
     f.fall = null; // 出現失敗: 通常の spawn() と同じく falling を残さない
     gameOver(f);
@@ -1729,6 +2641,7 @@ function getState() {
     level: f.level, colorCount: colorCountFor(f.level), fallInterval: fieldInterval(f),
     next: f.next.map(p => p.slice()),
     resolving: G.phase === 'playing' && (f.sub === 'drop' || f.sub === 'clear'),
+    muted: G.muted,
   };
 }
 
@@ -1738,9 +2651,22 @@ function setCpuLevel(n) {
   if (G.mode === 'cpu' && G.players[1]) G.players[1].fallBase = CPU_FALL[G.cpuLevel];
 }
 
+// 勝ち抜きの状態(mode が 'ladder' のときだけ active)。me=自分のキャラ / opponent=現在の相手のキャラ
+function getLadder() {
+  const L = G.ladder;
+  if (!L) return { active: false, best: loadBest() };
+  return {
+    active: G.mode === 'ladder', me: L.me, order: L.order.slice(), pos: L.pos, opponent: L.order[L.pos],
+    round: L.pos + 1, total: L.order.length, wins: L.wins, best: L.best, champion: L.champion,
+    fallInterval: LADDER_FALL[L.pos], gaugeMul: LADDER_GAUGE[L.pos], cpuLevel: LADDER_CPU_LEVEL[L.pos],
+  };
+}
+
 function getVsState() {
   return {
     mode: G.mode, phase: G.phase, winner: G.winner, draw: G.draw, cpuLevel: G.cpuLevel,
+    muted: G.muted,
+    ladder: G.mode === 'ladder' ? getLadder() : null,
     players: G.players.map(f => ({
       board: f.board.map(r => r.slice()),
       falling: fallingOf(f),
@@ -1749,6 +2675,9 @@ function getVsState() {
       next: f.next.map(p => p.slice()),
       ojamaFrac: f.ojamaFrac, lastChain: f.lastChain,
       fallInterval: fieldInterval(f),
+      sub: f.sub,
+      char: f.char, gauge: f.gauge, gaugeMax: GAUGE_MAX, gaugeFull: f.gauge >= GAUGE_MAX,
+      speedUp: effectLeft(f.speedUntil), stop: effectLeft(f.stopUntil), barrier: effectLeft(f.barrierUntil),
     })),
   };
 }
@@ -1756,7 +2685,21 @@ function getVsState() {
 window.__poyo = {
   getState,
   getVsState,
+  getLadder,
   debug: {
+    getLadder,
+    selectChar(i) { if (G.phase === 'title') goSelect(); pickChar(i | 0); },
+    useSpecial(idx) { return useSpecial(G.players[idx]); },
+    setGauge(idx, n) {
+      const f = G.players[idx];
+      if (!f) return;
+      f.gauge = Math.max(0, Math.min(GAUGE_MAX, Number(n) || 0));
+    },
+    setChar(idx, c) {
+      const f = G.players[idx];
+      if (f) f.char = Math.max(0, Math.min(CHARS.length - 1, Math.floor(Number(c)) || 0));
+    },
+    setMuted(b) { setMuted(!!b); },
     start() { startGame(); },
     startMode(mode, opts) { startMode(mode, opts); },
     setCpuLevel(n) { setCpuLevel(n); },
@@ -1789,6 +2732,8 @@ window.__poyo = {
 };
 
 G.players = [makeField(0, LAYOUT_SOLO, false)];
+G.fadeAt = performance.now(); G.titleAt = G.fadeAt;
+setMuted(G.muted, true);
 setUiClass();
 requestAnimationFrame(loop);
 </script>
