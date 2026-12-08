@@ -71,24 +71,24 @@
   /* 横持ち: 左クラスタ | ステージ | 右クラスタ */
   @media (orientation: landscape) and (min-aspect-ratio: 3/2) {
     #app {
-      flex-direction: row; align-items: stretch; justify-content: space-between; gap: 8px;
-      padding: env(safe-area-inset-top) max(8px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(8px, env(safe-area-inset-left));
+      flex-direction: row; align-items: stretch; justify-content: space-between; gap: 4px;
+      padding: env(safe-area-inset-top) max(4px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(4px, env(safe-area-inset-left));
     }
     #stage { order: 2; flex: 1 1 0; width: auto; min-width: 0; }
     #app.solo #pad, #app.vs #padVs, #app.cpu .vp[data-p="0"] { display: contents; }
-    .cl, .cr { flex: 0 0 auto; width: clamp(180px, 40vh, 230px); align-self: flex-end; margin-bottom: 10px; gap: 8px; }
+    .cl, .cr { flex: 0 0 auto; width: clamp(124px, 30vh, 148px); align-self: flex-end; margin-bottom: 6px; gap: 6px; }
     .cl { order: 1; } .cr { order: 3; }
     /* ひとり用/CPU対戦: 基本ルールの .vp .cl/.cr { width: 48% } (詳細度が高い) が display:contents 下で #app 基準に効き、
        クラスタが肥大してステージを潰していたため、同等以上の詳細度で固定幅に戻す */
-    #app.solo .cl, #app.solo .cr, #app.cpu .vp .cl, #app.cpu .vp .cr { flex: 0 0 auto; width: clamp(180px, 40vh, 230px); gap: 8px; margin-bottom: 10px; }
-    #app.cpu .vp .btn { height: clamp(44px, 14vh, 76px); font-size: clamp(16px, 3vh, 22px); }
-    .btn { height: clamp(44px, 14vh, 76px); }
+    #app.solo .cl, #app.solo .cr, #app.cpu .vp .cl, #app.cpu .vp .cr { flex: 0 0 auto; width: clamp(124px, 30vh, 148px); gap: 6px; margin-bottom: 6px; }
+    #app.cpu .vp .btn { height: clamp(40px, 12vh, 54px); font-size: clamp(14px, 2.8vh, 18px); }
+    .btn { height: clamp(40px, 12vh, 54px); font-size: clamp(14px, 2.8vh, 18px); border-radius: 14px; }
     /* 2人対戦: 1P のクラスタを左、2P のクラスタを右に縦積み */
-    #app.vs:not(.cpu) .vp { flex-direction: column; justify-content: flex-end; align-items: center; flex: 0 0 auto; gap: 8px; margin-bottom: 10px; }
+    #app.vs:not(.cpu) .vp { flex-direction: column; justify-content: flex-end; align-items: center; flex: 0 0 auto; gap: 6px; margin-bottom: 6px; }
     #app.vs:not(.cpu) .vp[data-p="0"] { order: 1; }
     #app.vs:not(.cpu) .vp[data-p="1"] { order: 3; }
-    #app.vs:not(.cpu) .vp .cl, #app.vs:not(.cpu) .vp .cr { order: 0; width: clamp(110px, 34vh, 170px); margin-bottom: 0; gap: 6px; }
-    .vp .btn { height: clamp(34px, 9.5vh, 54px); }
+    #app.vs:not(.cpu) .vp .cl, #app.vs:not(.cpu) .vp .cr { order: 0; width: clamp(100px, 27vh, 132px); margin-bottom: 0; gap: 6px; }
+    .vp .btn { height: clamp(34px, 11vh, 54px); }
   }
 </style>
 </head>
