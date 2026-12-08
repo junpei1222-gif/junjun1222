@@ -1420,8 +1420,9 @@ function bigText(str, x, y, size, fill, stroke, sw) {
 }
 
 // ぽよの幾何: (cx, by)=マス下辺中央。下辺を基準に縦横スケール
+// v5.3: 基準形は幅:高さ = 1.2:1 の横長(w=0.96size, h=0.80size)。sx/sy のアニメ倍率はそのまま乗る
 function geom(cx, by, size, sx, sy) {
-  const w = size * 0.94 * sx, h = size * 0.94 * sy;
+  const w = size * 0.96 * sx, h = size * 0.80 * sy;
   return { w, h, l: cx - w / 2, t: by - size * 0.03 - h, cx, r: Math.min(w, h) * 0.36 };
 }
 function drawBody(color, g) {
@@ -1432,14 +1433,14 @@ function drawBody(color, g) {
   ctx.fillStyle = grad; ctx.fill();
   ctx.lineWidth = Math.max(1, g.w * 0.04); ctx.strokeStyle = c.dark; ctx.stroke();
 }
-// opt: { brave: きりっとした決意顔(落下中の組), sweat: 汗マーク(盤面が危険なとき) }
+// opt: { angry: 怒った顔(落下中の組), sweat: 汗マーク(盤面が危険なとき) }
 function drawDecor(color, g, t, flash, opt) {
   // ハイライト
   ctx.save();
   ctx.fillStyle = 'rgba(255,255,255,0.7)';
   ctx.beginPath(); ctx.ellipse(g.l + g.w * 0.3, g.t + g.h * 0.2, g.w * 0.14, g.h * 0.075, -0.45, 0, TAU); ctx.fill();
   ctx.fillStyle = 'rgba(255,255,255,0.55)';
-  ctx.beginPath(); ctx.arc(g.l + g.w * 0.13, g.t + g.h * 0.33, g.w * 0.034, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(g.l + g.w * 0.13, g.t + g.h * 0.33, g.w * 0.034, g.w * 0.034, 0, 0, TAU); ctx.fill();
   ctx.restore();
   drawFace(color, g, t, opt);
   if (flash > 0) {
@@ -1453,129 +1454,161 @@ function drawPoyo(color, cx, by, size, sx, sy, t, flash, opt) {
   drawDecor(color, g, t, flash || 0, opt);
 }
 
-// 汗マーク(右上のしずく)
-function drawSweat(g, t) {
-  const u = g.w, sx0 = g.l + g.w * 0.86, sy0 = g.t + g.h * 0.26 + Math.sin(t * 0.18) * 0.02 * u;
+// 汗マーク(しずく)。既定は右上。ax/ay は体の幅・高さに対する中心位置の割合
+// 顔まわりは横=ux(=g.w)・縦=uy(=g.h) の単位に分離(横長ボディでも縦オフセットが体外へはみ出さない)
+function drawSweat(g, t, ax, ay) {
+  const ux = g.w, uy = g.h;
+  const sx0 = g.l + g.w * (ax === undefined ? 0.86 : ax);
+  const sy0 = g.t + g.h * (ay === undefined ? 0.26 : ay) + Math.sin(t * 0.18) * 0.02 * uy;
   ctx.save();
-  ctx.fillStyle = 'rgba(190,225,255,0.97)'; ctx.strokeStyle = 'rgba(70,120,200,0.8)'; ctx.lineWidth = Math.max(1, 0.02 * u);
-  ctx.beginPath(); ctx.moveTo(sx0, sy0 - 0.11 * u);
-  ctx.quadraticCurveTo(sx0 + 0.09 * u, sy0 + 0.03 * u, sx0, sy0 + 0.075 * u);
-  ctx.quadraticCurveTo(sx0 - 0.09 * u, sy0 + 0.03 * u, sx0, sy0 - 0.11 * u); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = 'rgba(190,225,255,0.97)'; ctx.strokeStyle = 'rgba(70,120,200,0.8)'; ctx.lineWidth = Math.max(1, 0.02 * ux);
+  ctx.beginPath(); ctx.moveTo(sx0, sy0 - 0.11 * uy);
+  ctx.quadraticCurveTo(sx0 + 0.09 * ux, sy0 + 0.03 * uy, sx0, sy0 + 0.075 * uy);
+  ctx.quadraticCurveTo(sx0 - 0.09 * ux, sy0 + 0.03 * uy, sx0, sy0 - 0.11 * uy); ctx.fill(); ctx.stroke();
   ctx.restore();
 }
-// きりっとした決意顔: 太い眉(内側が下がる)・縦長の黒目に光・への字に結んだ口
-function drawBraveFace(g, u, fx, fy, ink) {
-  for (const s of [-1, 1]) {
-    const ex = fx + s * 0.2 * u, ey = fy - 0.03 * u;
-    ctx.fillStyle = ink; ctx.beginPath(); ctx.ellipse(ex, ey, 0.062 * u, 0.1 * u, 0, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex + 0.02 * u, ey - 0.04 * u, 0.026 * u, 0, TAU); ctx.fill();
-    ctx.strokeStyle = ink; ctx.lineWidth = 0.058 * u;
-    ctx.beginPath(); ctx.moveTo(ex - s * 0.085 * u, ey - 0.115 * u); ctx.lineTo(ex + s * 0.115 * u, ey - 0.205 * u); ctx.stroke();
+// 怒った顔(落下中の組): 太く急角度の怒り眉・半目でにらむ縦長の黒目(上まぶた線つき)・への字の口・頭の横の怒りマーク
+function drawAngryFace(g, fx, fy, ink, t) {
+  const ux = g.w, uy = g.h;
+  for (const s of [-1, 1]) {   // s=-1 左目 / s=1 右目。内側(中央寄り)= ex - s*…
+    const ex = fx + s * 0.2 * ux, ey = fy - 0.02 * uy;
+    // 上まぶた線(内側が低く外側が高い)より下だけに黒目を描く(半目)
+    const ix = ex - s * 0.09 * ux, iy = ey - 0.03 * uy, ox = ex + s * 0.09 * ux, oy = ey - 0.065 * uy;
+    ctx.save();
+    ctx.beginPath(); ctx.moveTo(ix, iy); ctx.lineTo(ox, oy); ctx.lineTo(ox, oy + 0.3 * uy); ctx.lineTo(ix, iy + 0.3 * uy); ctx.closePath(); ctx.clip();
+    ctx.fillStyle = ink; ctx.beginPath(); ctx.ellipse(ex, ey + 0.005 * uy, 0.055 * ux, 0.098 * uy, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(ex + 0.016 * ux, ey - 0.012 * uy, 0.018 * ux, 0.018 * uy, 0, 0, TAU); ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = ink; ctx.lineWidth = 0.045 * ux;
+    ctx.beginPath(); ctx.moveTo(ix, iy); ctx.lineTo(ox, oy); ctx.stroke();
+    // 怒り眉: 太く(0.07u)急角度で内側が低い。目に近づける
+    ctx.lineWidth = 0.07 * ux;
+    ctx.beginPath(); ctx.moveTo(ex - s * 0.09 * ux, ey - 0.115 * uy); ctx.lineTo(ex + s * 0.085 * ux, ey - 0.24 * uy); ctx.stroke();
   }
-  ctx.strokeStyle = ink; ctx.lineWidth = 0.045 * u;
-  ctx.beginPath(); ctx.moveTo(fx - 0.09 * u, fy + 0.23 * u);
-  ctx.quadraticCurveTo(fx, fy + 0.19 * u, fx + 0.09 * u, fy + 0.23 * u); ctx.stroke();
+  // への字の口: 両端が下がり中央が上がる(従来より幅広く深い)
+  ctx.strokeStyle = ink; ctx.lineWidth = 0.05 * ux;
+  ctx.beginPath(); ctx.moveTo(fx - 0.115 * ux, fy + 0.265 * uy);
+  ctx.quadraticCurveTo(fx, fy + 0.16 * uy, fx + 0.115 * ux, fy + 0.265 * uy); ctx.stroke();
+  // 怒りマーク(💢): 斜め4方向の丸みのある突起が十字の隙間をあけて集まる。赤系+濃い縁取りでどの体色でも見える
+  const mx = g.l + g.w * 0.83, my = g.t + g.h * 0.17, k = 1 + 0.1 * Math.sin(t * 0.3);
+  // 内側半径を大きく・弧を短く・線幅を細くして、4つの突起が独立し中心に十字の隙間が残るようにする
+  const R = 0.065 * ux * k, lw = 0.03 * ux * k;
+  for (const pass of [0, 1]) {
+    ctx.strokeStyle = pass ? '#e23b3b' : '#7a1226'; ctx.lineWidth = pass ? lw : lw + 0.016 * ux;
+    for (let i = 0; i < 4; i++) {
+      const a = Math.PI / 4 + i * Math.PI / 2;
+      ctx.beginPath(); ctx.ellipse(mx, my, R, R * (uy / ux), 0, a - 0.25, a + 0.25); ctx.stroke();
+    }
+  }
 }
 
-// 色ごとの表情
+// 色ごとの表情(横=ux=g.w、縦=uy=g.h の単位。円は ellipse(rx=ux倍率, ry=uy倍率)で体の縦横比にそろえる)
 function drawFace(color, g, t, opt) {
-  const u = g.w, fx = g.cx, fy = g.t + g.h * 0.54, ink = '#2b1a2e';
-  if (opt && opt.brave && color >= 1 && color <= 5) {
+  const ux = g.w, uy = g.h, fx = g.cx, fy = g.t + g.h * 0.54, ink = '#2b1a2e';
+  if (opt && opt.angry && color >= 1 && color <= 5) {
     ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    drawBraveFace(g, u, fx, fy, ink);
+    drawAngryFace(g, fx, fy, ink, t);
     ctx.restore();
-    if (opt.sweat) drawSweat(g, t);
+    if (opt.sweat) drawSweat(g, t, 0.88, 0.5);   // 怒りマークと重ならないよう右の頬あたりに
     return;
   }
   ctx.save();
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   const cheeks = a => {
     ctx.fillStyle = 'rgba(255,110,150,' + a + ')';
-    for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(fx + s * 0.33 * u, fy + 0.1 * u, 0.06 * u, 0, TAU); ctx.fill(); }
+    for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(fx + s * 0.33 * ux, fy + 0.1 * uy, 0.06 * ux, 0.06 * uy, 0, 0, TAU); ctx.fill(); }
   };
   switch (color) {
-    case 1: // 赤: 元気な笑顔
+    case 1: // 赤: 元気な笑顔(+元気な上がり眉)
       for (const s of [-1, 1]) {
-        const ex = fx + s * 0.2 * u;
-        ctx.fillStyle = ink; ctx.beginPath(); ctx.ellipse(ex, fy - 0.08 * u, 0.07 * u, 0.108 * u, 0, 0, TAU); ctx.fill();
-        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex + 0.02 * u, fy - 0.12 * u, 0.03 * u, 0, TAU); ctx.fill();
+        const ex = fx + s * 0.2 * ux;
+        ctx.fillStyle = ink; ctx.beginPath(); ctx.ellipse(ex, fy - 0.08 * uy, 0.07 * ux, 0.108 * uy, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(ex + 0.02 * ux, fy - 0.12 * uy, 0.03 * ux, 0.03 * uy, 0, 0, TAU); ctx.fill();
+        // 強化: 外側が少し上がった元気な眉
+        ctx.strokeStyle = ink; ctx.lineWidth = 0.036 * ux;
+        ctx.beginPath(); ctx.moveTo(ex - s * 0.07 * ux, fy - 0.215 * uy); ctx.quadraticCurveTo(ex, fy - 0.265 * uy, ex + s * 0.075 * ux, fy - 0.25 * uy); ctx.stroke();
       }
       ctx.fillStyle = '#7a1226';
-      ctx.beginPath(); ctx.moveTo(fx - 0.18 * u, fy + 0.08 * u);
-      ctx.quadraticCurveTo(fx, fy + 0.44 * u, fx + 0.18 * u, fy + 0.08 * u); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#ff8fa3'; ctx.beginPath(); ctx.ellipse(fx, fy + 0.2 * u, 0.065 * u, 0.04 * u, 0, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(fx - 0.18 * ux, fy + 0.08 * uy);
+      ctx.quadraticCurveTo(fx, fy + 0.44 * uy, fx + 0.18 * ux, fy + 0.08 * uy); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ff8fa3'; ctx.beginPath(); ctx.ellipse(fx, fy + 0.2 * uy, 0.065 * ux, 0.04 * uy, 0, 0, TAU); ctx.fill();
       cheeks(0.4);
       break;
-    case 2: // 青: クールなすまし顔(半目・まっすぐな口)
+    case 2: // 青: クールなすまし顔(半目・口角を少しだけ上げた余裕の口)
       for (const s of [-1, 1]) {
-        const ex = fx + s * 0.2 * u, ey = fy - 0.06 * u;
-        ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(ex, ey, 0.078 * u, 0, Math.PI); ctx.closePath(); ctx.fill();
-        ctx.strokeStyle = ink; ctx.lineWidth = 0.04 * u;
-        ctx.beginPath(); ctx.moveTo(ex - 0.105 * u, ey); ctx.lineTo(ex + 0.105 * u, ey); ctx.stroke();
-        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex + 0.025 * u, ey + 0.03 * u, 0.02 * u, 0, TAU); ctx.fill();
+        const ex = fx + s * 0.2 * ux, ey = fy - 0.06 * uy;
+        ctx.fillStyle = ink; ctx.beginPath(); ctx.ellipse(ex, ey, 0.078 * ux, 0.078 * uy, 0, 0, Math.PI); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = ink; ctx.lineWidth = 0.04 * ux;
+        ctx.beginPath(); ctx.moveTo(ex - 0.105 * ux, ey); ctx.lineTo(ex + 0.105 * ux, ey); ctx.stroke();
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(ex + 0.025 * ux, ey + 0.03 * uy, 0.02 * ux, 0.02 * uy, 0, 0, TAU); ctx.fill();
       }
-      ctx.strokeStyle = ink; ctx.lineWidth = 0.04 * u;
-      ctx.beginPath(); ctx.moveTo(fx - 0.09 * u, fy + 0.21 * u); ctx.lineTo(fx + 0.09 * u, fy + 0.21 * u); ctx.stroke();
+      ctx.strokeStyle = ink; ctx.lineWidth = 0.04 * ux;
+      ctx.beginPath(); ctx.moveTo(fx - 0.09 * ux, fy + 0.2 * uy);
+      ctx.quadraticCurveTo(fx, fy + 0.232 * uy, fx + 0.09 * ux, fy + 0.2 * uy); ctx.stroke();   // 強化: 口角をほんのり上げる
       break;
-    case 3: // 緑: にっこり穏やか(弧の目・やさしい口)
-      ctx.strokeStyle = ink; ctx.lineWidth = 0.045 * u;
+    case 3: // 緑: にっこり穏やか(弧の目・やさしい口・少し濃い頬)
+      ctx.strokeStyle = ink; ctx.lineWidth = 0.045 * ux;
       for (const s of [-1, 1]) {
-        ctx.beginPath(); ctx.arc(fx + s * 0.2 * u, fy - 0.02 * u, 0.078 * u, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(fx + s * 0.2 * ux, fy - 0.02 * uy, 0.078 * ux, 0.078 * uy, 0, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke();
       }
-      ctx.beginPath(); ctx.arc(fx, fy + 0.07 * u, 0.13 * u, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
-      cheeks(0.45);
+      ctx.beginPath(); ctx.ellipse(fx, fy + 0.07 * uy, 0.13 * ux, 0.13 * uy, 0, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
+      cheeks(0.62);   // 強化: 頬を濃く(0.45→0.62)
       break;
-    case 4: // 黄: びっくり顔(大きな丸目・小さい○の口)
+    case 4: // 黄: びっくり顔(大きな丸目・小さい○の口・少し太い眉)
       for (const s of [-1, 1]) {
-        const ex = fx + s * 0.2 * u, ey = fy - 0.08 * u;
-        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex, ey, 0.108 * u, 0, TAU); ctx.fill();
-        ctx.strokeStyle = ink; ctx.lineWidth = 0.03 * u; ctx.stroke();
-        ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(ex, ey + 0.005 * u, 0.05 * u, 0, TAU); ctx.fill();
-        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex + 0.015 * u, ey - 0.015 * u, 0.017 * u, 0, TAU); ctx.fill();
-        ctx.strokeStyle = ink; ctx.lineWidth = 0.03 * u;
-        ctx.beginPath(); ctx.moveTo(ex - 0.08 * u, ey - 0.16 * u); ctx.lineTo(ex + 0.08 * u, ey - 0.18 * u + s * 0.02 * u); ctx.stroke();
+        const ex = fx + s * 0.2 * ux, ey = fy - 0.08 * uy;
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(ex, ey, 0.108 * ux, 0.108 * uy, 0, 0, TAU); ctx.fill();
+        ctx.strokeStyle = ink; ctx.lineWidth = 0.03 * ux; ctx.stroke();
+        ctx.fillStyle = ink; ctx.beginPath(); ctx.ellipse(ex, ey + 0.005 * uy, 0.05 * ux, 0.05 * uy, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(ex + 0.015 * ux, ey - 0.015 * uy, 0.017 * ux, 0.017 * uy, 0, 0, TAU); ctx.fill();
+        ctx.strokeStyle = ink; ctx.lineWidth = 0.044 * ux;   // 強化: 眉を太く(0.03→0.044)
+        ctx.beginPath(); ctx.moveTo(ex - 0.08 * ux, ey - 0.16 * uy); ctx.lineTo(ex + 0.08 * ux, ey - 0.18 * uy + s * 0.02 * uy); ctx.stroke();
       }
-      ctx.fillStyle = ink; ctx.beginPath(); ctx.arc(fx, fy + 0.2 * u, 0.05 * u, 0, TAU); ctx.fill();
+      ctx.fillStyle = ink; ctx.beginPath(); ctx.ellipse(fx, fy + 0.2 * uy, 0.05 * ux, 0.05 * uy, 0, 0, TAU); ctx.fill();
       break;
-    case 5: { // 紫: 眠そう(閉じかけの目・小さく開いた口・Z)
-      ctx.strokeStyle = ink; ctx.lineWidth = 0.05 * u;
+    case 5: { // 紫: 眠そう(閉じかけの目・小さく開いた口・大小2つのZ)
+      ctx.strokeStyle = ink; ctx.lineWidth = 0.05 * ux;
       for (const s of [-1, 1]) {
-        const ex = fx + s * 0.2 * u, ey = fy - 0.05 * u;
-        ctx.beginPath(); ctx.moveTo(ex - 0.09 * u, ey - 0.025 * u); ctx.lineTo(ex + 0.09 * u, ey + 0.025 * u); ctx.stroke();
+        const ex = fx + s * 0.2 * ux, ey = fy - 0.05 * uy;
+        ctx.beginPath(); ctx.moveTo(ex - 0.09 * ux, ey - 0.025 * uy); ctx.lineTo(ex + 0.09 * ux, ey + 0.025 * uy); ctx.stroke();
       }
       ctx.fillStyle = '#4a1d62';
-      ctx.beginPath(); ctx.ellipse(fx + 0.02 * u, fy + 0.2 * u, 0.04 * u, 0.055 * u, 0, 0, TAU); ctx.fill();
-      const k = u * 0.13, x0 = g.l + g.w * 0.68, y0 = g.t + g.h * 0.1 + Math.sin(t * 0.05) * 0.02 * u;
-      ctx.strokeStyle = 'rgba(255,255,255,0.92)'; ctx.lineWidth = 0.04 * u;
-      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 + k, y0); ctx.lineTo(x0, y0 + k); ctx.lineTo(x0 + k, y0 + k); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(fx + 0.02 * ux, fy + 0.2 * uy, 0.04 * ux, 0.055 * uy, 0, 0, TAU); ctx.fill();
+      // 「Z」: 大(0.13)と小(0.085)の2つ。k を kx=ux*k / ky=uy*k に分離。小は右上で位相をずらして揺らす
+      ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+      for (const [kk, zx, zy, ph, lw] of [[0.13, 0.55, 0.16, 0, 0.04], [0.085, 0.74, 0.20, 1.3, 0.034]]) {
+        const kx = ux * kk, ky = uy * kk, x0 = g.l + g.w * zx, y0 = g.t + g.h * zy + Math.sin(t * 0.05 + ph) * 0.02 * uy;
+        ctx.lineWidth = lw * ux;
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 + kx, y0); ctx.lineTo(x0, y0 + ky); ctx.lineTo(x0 + kx, y0 + ky); ctx.stroke();
+      }
       break;
     }
     case 6: { // おじゃま: 困った顔(>< の目・八の字の眉・への字の口・汗)
-      ctx.strokeStyle = ink; ctx.lineWidth = 0.05 * u;
+      ctx.strokeStyle = ink; ctx.lineWidth = 0.05 * ux;
       for (const s of [-1, 1]) {
-        const ex = fx + s * 0.2 * u, ey = fy - 0.04 * u;
+        const ex = fx + s * 0.2 * ux, ey = fy - 0.04 * uy;
         // 目: 左が ">" 右が "<"
         ctx.beginPath();
-        ctx.moveTo(ex + s * 0.075 * u, ey - 0.085 * u);
-        ctx.lineTo(ex - s * 0.075 * u, ey);
-        ctx.lineTo(ex + s * 0.075 * u, ey + 0.085 * u);
+        ctx.moveTo(ex + s * 0.075 * ux, ey - 0.085 * uy);
+        ctx.lineTo(ex - s * 0.075 * ux, ey);
+        ctx.lineTo(ex + s * 0.075 * ux, ey + 0.085 * uy);
         ctx.stroke();
         // 困り眉: 内側が高く外側が低い
-        ctx.lineWidth = 0.035 * u;
+        ctx.lineWidth = 0.035 * ux;
         ctx.beginPath();
-        ctx.moveTo(ex + s * 0.11 * u, ey - 0.12 * u);
-        ctx.lineTo(ex - s * 0.08 * u, ey - 0.205 * u);
+        ctx.moveTo(ex + s * 0.11 * ux, ey - 0.12 * uy);
+        ctx.lineTo(ex - s * 0.08 * ux, ey - 0.205 * uy);
         ctx.stroke();
-        ctx.lineWidth = 0.05 * u;
+        ctx.lineWidth = 0.05 * ux;
       }
-      ctx.lineWidth = 0.045 * u;
-      ctx.beginPath(); ctx.arc(fx, fy + 0.33 * u, 0.1 * u, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+      ctx.lineWidth = 0.045 * ux;
+      ctx.beginPath(); ctx.ellipse(fx, fy + 0.33 * uy, 0.1 * ux, 0.1 * uy, 0, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
       // 汗
       ctx.fillStyle = 'rgba(190,225,255,0.95)';
       const sx0 = g.l + g.w * 0.86, sy0 = g.t + g.h * 0.3;
-      ctx.beginPath(); ctx.moveTo(sx0, sy0 - 0.09 * u);
-      ctx.quadraticCurveTo(sx0 + 0.07 * u, sy0 + 0.02 * u, sx0, sy0 + 0.06 * u);
-      ctx.quadraticCurveTo(sx0 - 0.07 * u, sy0 + 0.02 * u, sx0, sy0 - 0.09 * u); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(sx0, sy0 - 0.09 * uy);
+      ctx.quadraticCurveTo(sx0 + 0.07 * ux, sy0 + 0.02 * uy, sx0, sy0 + 0.06 * uy);
+      ctx.quadraticCurveTo(sx0 - 0.07 * ux, sy0 + 0.02 * uy, sx0, sy0 - 0.09 * uy); ctx.fill();
       break;
     }
   }
@@ -1707,13 +1740,23 @@ function drawFieldBody(f) {
   }
   for (const it of items) drawBody(it.v, it.g);
   // 同色の隣接ぽよをつなぐ(ぷにっと感)。おじゃまはつながない
+  // v5.3 メモ(コード変更なし): 横長化(w=0.96,h=0.80 CELL)後も接続 fillRect は破綻しない。
+  //  横: 体どうしの隙間は 0.04 CELL(従来 0.06)で、帯(高さ0.44 CELL, 中心0.5 CELL)が体の縦範囲(0.17〜0.97)に収まり、橋として自然。
+  //  縦: 体どうしの縦の隙間が 0.03→0.20 CELL に広がるが、帯(幅0.44 CELL)が隙間を埋めるので「首」状につながる(異色の縦並びは隙間が見える)。
   for (const it of items) {
     if (!it.still || it.v === OJAMA) continue;
     const c = COLORS[it.v].base;
     ctx.fillStyle = c;
     const rv = f.board[it.y][it.x + 1];
     if (it.x + 1 < COLS && rv === it.v && f.off[it.y][it.x + 1] === 0 && !f.clr[it.y][it.x + 1]) {
-      ctx.fillRect(it.cx, FY + (it.y + 0.5) * CELL - CELL * 0.22, CELL, CELL * 0.44);
+      // 帯は左右の本体 geom が重なる区間の中央に置き、高さは CELL*0.18〜0.44 に収める
+      // (最大0.44 CELL: 静止時に帯が本体の角丸・陰影を覆って平らに見えるのを防ぐ。squash 時も本体からはみ出さない)
+      const nb = items.find(o => o.y === it.y && o.x === it.x + 1);
+      if (nb) {
+        const oTop = Math.max(it.g.t, nb.g.t), oBot = Math.min(it.g.t + it.g.h, nb.g.t + nb.g.h);
+        const mid = (oTop + oBot) / 2, hh = Math.min(Math.max(oBot - oTop, CELL * 0.18), CELL * 0.44);
+        ctx.fillRect(it.cx, mid - hh / 2, CELL, hh);
+      }
     }
     const dv = it.y + 1 < ROWS ? f.board[it.y + 1][it.x] : 0;
     if (dv === it.v && f.off[it.y + 1][it.x] === 0 && !f.clr[it.y + 1][it.x]) {
@@ -1759,7 +1802,7 @@ function drawFieldBody(f) {
     const stretch = stopped ? 0 : 0.045 + (f.keys.down && fl.softArmed ? 0.06 : 0) + 0.12 * fl.frac;
     const sy = 1 + 0.035 * w + stretch, sx = 1 - 0.025 * w - stretch * 0.5;
     const parts = [[fl.ax, fl.ay, fl.ca], [fl.ax + d[0], fl.ay + d[1], fl.cb]];
-    const opt = { brave: true, sweat: danger };   // きりっと決意顔。危険なら汗
+    const opt = { angry: true, sweat: danger };   // 怒った顔。危険なら汗
     for (const [px, py, c] of parts) {
       const cx = FX + (px + 0.5) * CELL, by = FY + (py + 1 + fl.frac) * CELL;
       drawPoyo(c, cx, by, CELL, sx, sy, t, 0, opt);
