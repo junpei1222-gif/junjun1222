@@ -229,7 +229,7 @@ const FRAME_MS = 1000 / 60;           // 1論理フレーム
 const SQUISH_FRAMES = 22;             // 着地で潰れて、ぷるんと戻るまでの時間(減衰振動)
 const CLEAR_FRAMES = 42;             // 消える前の点滅時間
 const GAMEOVER_LOCK = 45;             // ゲームオーバー直後の誤操作防止
-const QUICK_TURN_FRAMES = 18;         // クイックターン受付: 回転失敗から次の回転失敗までの猶予(0.3秒)
+const QUICK_TURN_FRAMES = 18;         // ダブルタップ入替受付: 回転ボタンの前回押下から次の押下までの猶予(0.3秒)
 const WAIT_FRAMES = 16;               // 組の解決が終わってから次の組が出るまでの間(約270ms)
 const DANGER_HEIGHT = 9;              // いずれかの列がこの高さ以上なら「危険」(落下中の組が汗をかく)
 const FADE_FRAMES = 22;               // 画面遷移のフェード時間
@@ -643,7 +643,8 @@ function spawn(f) {
 function newFall(ca, cb) {
   // softArmed: ソフトドロップが有効か。この組が出た後に↓を押し直したときだけ true(押しっぱなしは次の組に引き継がない)
   // hidden: 色を隠して描く(置くまで) / noRot: 回転できない。どちらも相手の必殺で付く(withPairEffects)
-  return { ax: SPAWN_X, ay: SPAWN_Y, rot: 0, ca, cb, cnt: 0, lock: 0, resets: 0, frac: 0, maxAy: SPAWN_Y, failRotAt: -1e9, softArmed: false, hidden: false, noRot: false };
+  // lastRotAt/lastRotDir: この組に対する回転ボタンの前回押下フレームと方向(成否を問わない)。ダブルタップ入替の判定に使う
+  return { ax: SPAWN_X, ay: SPAWN_Y, rot: 0, ca, cb, cnt: 0, lock: 0, resets: 0, frac: 0, maxAy: SPAWN_Y, lastRotAt: -1e9, lastRotDir: 0, softArmed: false, hidden: false, noRot: false };
 }
 // 出現する組に、残り手数があれば 色隠し / 回転不可 のフラグを付けてカウンタを1減らす(spawn と debug の spawnPairP で共通)
 function withPairEffects(f, fl) {
@@ -1014,15 +1015,28 @@ function tryMove(f, dx) {
   const fl = f.fall;
   if (!placeable(f, fl.ax + dx, fl.ay, fl.rot)) return false;
   const wasGrounded = !placeable(f, fl.ax, fl.ay + 1, fl.rot);
-  fl.ax += dx; afterAdjust(f, wasGrounded); sfx.move();
+  fl.ax += dx;
+  fl.lastRotAt = -1e9; fl.lastRotDir = 0; // 移動が成功したら回転の連続押下は切れる(ダブルタップは回転だけを続けて押した場合のみ)
+  afterAdjust(f, wasGrounded); sfx.move();
   return true;
 }
 const rotKicks = d => [[0, 0], [-d[0], -d[1]], [1, 0], [-1, 0], [0, -1]]; // CPU の経路探索と共有
 function rotate(f, dir) { // dir: +1=右(時計回り) -1=左
   if (!canAct(f)) return false;
-  if (f.fall.noRot) return false;   // 回転不可(相手のきいろぼ): 失敗記録も付けない(クイックターンも出ない)
+  if (f.fall.noRot) return false;   // 回転不可(相手のきいろぼ): 押下記録も付けない(ダブルタップ入替も出ない)
   const fl = f.fall, nr = (fl.rot + dir + 4) % 4, d = DIRS[nr];
   const wasGrounded = !placeable(f, fl.ax, fl.ay + 1, fl.rot);
+  // ダブルタップ入替: 同じ回転ボタンを短時間に2回連続で押すと、1回目の回転の成否や隙間の有無にかかわらず
+  // 軸と子の色を入れ替える(プレイヤーのみ)。縦組なら上下、横組なら左右の中身がその場で入れ替わる。
+  // 組の位置・向き・占める2マスは変わらないので置ける判定は不要 (軸を子のマスへ移す方式では見た目の上下が変わらないため、色の交換で実現する)。
+  // 逆方向の押下は「回し直し」として通常回転になる(方向が違う場合は入替にしない)。
+  // 発動したら押下記録はリセットする(続く3回目は通常回転から数え直す)
+  if (!isCpuSeat(f) && fl.lastRotDir === dir && G.frame - fl.lastRotAt <= QUICK_TURN_FRAMES) {
+    [fl.ca, fl.cb] = [fl.cb, fl.ca];
+    fl.lastRotAt = -1e9; fl.lastRotDir = 0;
+    afterAdjust(f, wasGrounded); sfx.rotate();
+    return true;
+  }
   // 簡易ウォールキック: そのまま → 子の向きと逆に軸をずらす → 左右±1 → 上
   const tries = rotKicks(d);
   let capped = false; // 設置可能な候補が猶予リセット上限で棄却されたか
@@ -1033,25 +1047,14 @@ function rotate(f, dir) { // dir: +1=右(時計回り) -1=左
       const lifts = wasGrounded && placeable(f, fl.ax + sx, fl.ay + sy + 1, nr);
       if (lifts && fl.resets >= MAX_LOCK_RESETS) { capped = true; continue; }
       fl.ax += sx; fl.ay += sy; fl.rot = nr; // 落下カウンター(cnt)は回転ではリセットしない
-      fl.failRotAt = -1e9;
+      fl.lastRotAt = G.frame; fl.lastRotDir = dir; // 押下を記録(成功でもダブルタップ判定の1回目になる)
       afterAdjust(f, wasGrounded); sfx.rotate();
       return true;
     }
   }
-  // 設置可能な候補が上限で棄却されただけなら「回転失敗」ではない: クイックターン判定も失敗記録もしない
+  // 設置可能な候補が上限で棄却されただけなら「回転失敗」ではない: 押下としても記録しない
   if (capped) return false;
-  // クイックターン: 回転できない状態で短時間に回転ボタンを2回押すと軸と子を入れ替えて180度反転(プレイヤーのみ)。
-  // 入れ替え後も組が占める2マスは同じなので置ける判定は不要
-  if (!isCpuSeat(f) && G.frame - fl.failRotAt <= QUICK_TURN_FRAMES) {
-    const qd = DIRS[fl.rot];
-    fl.ax += qd[0]; fl.ay += qd[1];
-    fl.rot = (fl.rot + 2) % 4;
-    [fl.ca, fl.cb] = [fl.cb, fl.ca];
-    fl.failRotAt = -1e9;
-    afterAdjust(f, wasGrounded); sfx.rotate();
-    return true;
-  }
-  fl.failRotAt = G.frame;
+  fl.lastRotAt = G.frame; fl.lastRotDir = dir; // 失敗も押下として記録(次の同方向の押下でダブルタップ入替になる)
   return false;
 }
 
@@ -1486,6 +1489,7 @@ function recomputeAssistHint(f, fl) {
   fl.assistTry = G.frame;   // null 時の再試行(30フレームごと)の起点
   fl.assistFull = fullAssistLeft(f) > 0;   // 算出時点のフルアシスト状態(切替検出用)
   fl.assistNoRotNext = f.noRotLeft > 0;   // 算出時点の「次の組への回転不可」前提(変化検出用)
+  fl.assistPairKey = fl.ca * 16 + fl.cb;   // 算出時点の色の並び(ダブルタップ入替での変化検出用)
   if (fl.assistHint) f.assistEst = fl.assistHint.est;
 }
 // 毎フレームの保守(tick から)。キャッシュ済みヒントが今の組位置から到達不能なら再算出して差し替える。
@@ -1498,6 +1502,8 @@ function maintainAssistHint(f) {
   if (h !== undefined && !!fl.assistFull !== (fullAssistLeft(f) > 0)) { recomputeAssistHint(f, fl); return; }
   // 相手の必殺で「次の組の回転不可」前提が変わったら、先読みが変わるため再算出する
   if (h !== undefined && !!fl.assistNoRotNext !== (f.noRotLeft > 0)) { recomputeAssistHint(f, fl); return; }
+  // ダブルタップ入替で色の並びが変わったら、ヒントの色と見込みが変わるため再算出する
+  if (h !== undefined && fl.assistPairKey !== fl.ca * 16 + fl.cb) { recomputeAssistHint(f, fl); return; }
   if (h === undefined) { ensureAssistHint(f); return; }
   if (h === null) {
     if (G.frame - (fl.assistTry || 0) >= ASSIST_RETRY_FRAMES) recomputeAssistHint(f, fl);
