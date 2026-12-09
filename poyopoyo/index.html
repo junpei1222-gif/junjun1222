@@ -99,28 +99,27 @@
     .btn { height: clamp(96px, 29vh, 136px); font-size: clamp(14px, 2.8vh, 18px); border-radius: 14px; }
     .btn[data-act="left"], .btn[data-act="right"], .btn[data-act="rotL"], .btn[data-act="rotR"] { height: clamp(96px, 29vh, 136px); }
     .btn[data-act="down"], .btn.sp { height: clamp(48px, 14.4vh, 65px); }
-    /* CPU戦・勝ち抜き: 1P の操作ボタンを右側に縦一列でまとめる。上から 必殺 → ↺↻ → ◀▶ → ▼。盤面(ステージ)は左〜中央。
-       .vp を右端の縦フレックス列にし、.cr(必殺/↺↻) を .cl(◀▶/▼) より上へ並べ替える */
-    #app.cpu .vp[data-p="0"] {
-      order: 3; flex: 0 0 auto; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch;
-      width: clamp(124px, 30vh, 148px); gap: 6px; margin-bottom: 6px;
-    }
-    #app.cpu .vp .cl, #app.cpu .vp .cr { flex: 0 0 auto; width: auto; align-self: stretch; margin-bottom: 0; gap: 6px; }
-    #app.cpu .vp .cr { order: 0; }
-    #app.cpu .vp .cl { order: 1; }
+    /* CPU戦・勝ち抜き: v6.4 で 1人用と同じ左右分割レイアウトに戻す(左クラスタ | 盤面 | 右クラスタ)。
+       #padVs と .vp を display: contents にして .cl/.cr を #app の並びへ直接戻す(.cl=order1 左 / .cr=order3 右) */
+    #app.cpu #padVs { display: contents; }
+    #app.cpu .vp[data-p="0"] { display: contents; }
+    #app.cpu .vp .cl, #app.cpu .vp .cr { flex: 0 0 auto; width: clamp(100px, min(30vh, 12.5vw), 148px); gap: 6px; margin-bottom: 6px; }
     /* 2人対戦: 1P のクラスタを左、2P のクラスタを右に縦積み(左右対称) */
     #app.vs:not(.cpu) .vp { flex-direction: column; justify-content: flex-end; align-items: center; flex: 0 0 auto; gap: 6px; margin-bottom: 6px; }
     #app.vs:not(.cpu) .vp[data-p="0"] { order: 1; }
     #app.vs:not(.cpu) .vp[data-p="1"] { order: 3; }
     #app.vs:not(.cpu) .vp .cl, #app.vs:not(.cpu) .vp .cr { order: 0; width: clamp(100px, 27vh, 132px); margin-bottom: 0; gap: 6px; }
-    /* 対戦の縦積み(2人対戦の各列 / CPU戦の右列): 合計 = 2×(方向+▼) + gap 3つ(18px) + 下余白(6px)。
+    /* 対戦の縦積み(2人対戦の各列): 合計 = 2×(方向+▼) + gap 3つ(18px) + 下余白(6px)。
        方向+▼ を予算 B = 100vh - 72px(ミュートボタン分) - safe-area 上下 の半分以下(.338B + .16B)に抑え、ミュートボタンと重ねない。
        通常高では 28vh / 13.2vh(v5.4 の 33vh / 11vh を 0.85倍 / 1.2倍) */
     .vp .btn { height: clamp(84px, min(28vh, calc((100vh - 72px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * .338)), 138px); }
     #app.cpu .vp .btn { font-size: clamp(14px, 2.8vh, 18px); }   /* CPU戦の文字サイズは v5.4 と同じ(ひとり用と揃える) */
     .vp .btn[data-act="down"], .vp .btn.sp { height: clamp(38px, min(13.2vh, calc((100vh - 72px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * .16)), 65px); }
+    /* CPU戦・勝ち抜き(左右分割): ボタン高さは 1人用と揃える(方向/回転 = clamp(96px,29vh,136px) / ▼・必殺 = その約半分) */
+    #app.cpu .vp .btn { height: clamp(96px, 29vh, 136px); }
+    #app.cpu .vp .btn[data-act="down"], #app.cpu .vp .btn.sp { height: clamp(48px, 14.4vh, 65px); }
   }
-  /* 横持ち対戦(2人対戦・CPU戦の縦一列)で画面高が小さい場合: ボタン高さの上限を抑え(比率は約2.1倍を維持)、ミュートボタンと重ねない */
+  /* 横持ち対戦(2人対戦の縦積み列 / CPU戦・勝ち抜きの左右分割)で画面高が小さい場合: ボタン高さの上限を抑え(比率は約2.1倍を維持)、ミュートボタンと重ねない */
   @media (orientation: landscape) and (min-aspect-ratio: 3/2) and (max-height: 340px) {
     #app.vs .vp .btn:not(.sp):not([data-act="down"]) { height: clamp(48px, 16vh, 68px); }
     #app.vs .vp .btn.sp, #app.vs .vp .btn[data-act="down"] { height: clamp(22px, 7.6vh, 32px); }
@@ -262,10 +261,10 @@ const LADDER_SPECIAL_DELAY = [0, 360, 60, 24]; // 勝ち抜き戦ではやさし
 
 // ---- 勝ち抜きモード ----
 const LADDER_KEY = 'poyopoyo_ladder_v1', MUTE_KEY = 'poyopoyo_muted';
-const LADDER_FALL = [55, 50, 45, 38, 30];              // 相手の出現順 0..4 の落下間隔
-const LADDER_GAUGE = [0.8, 0.95, 1.1, 1.25, 1.45];     // 相手の必殺ゲージ倍率
-const LADDER_CPU_LEVEL = [1, 1, 2, 2, 3];              // 相手の思考レベル(既存 CPU の1..3段階を流用)
-const LADDER_CPU_SPEED = [1.3, 1.0, 1.0, 0.8, 0.65];   // 相手の思考/移動待ち時間の倍率(小さいほど速い)
+const LADDER_FALL = [55, 50, 45, 38, 30, 25];              // 相手の出現順 0..5 の落下間隔(v6.4: 相手は6体)
+const LADDER_GAUGE = [0.8, 0.95, 1.1, 1.25, 1.45, 1.6];     // 相手の必殺ゲージ倍率
+const LADDER_CPU_LEVEL = [1, 1, 2, 2, 3, 3];              // 相手の思考レベル(既存 CPU の1..3段階を流用)
+const LADDER_CPU_SPEED = [1.3, 1.0, 1.0, 0.8, 0.65, 0.55];   // 相手の思考/移動待ち時間の倍率(小さいほど速い)
 
 // ---- キャラクター(必殺技つき) ----
 // pat: 必殺おじゃまの落下パターン(OJAMA_PATTERNS のキー)。desc は選択画面で2行(1行目=落とし方 / 2行目=追加効果)
@@ -276,19 +275,19 @@ const CHARS = [
   { name: 'きいろぼ',   color: '#ffd93b', dark: '#c99a10', light: '#fff09a', pat: 'center', skill: 'ぐるぐるロック',   desc: ['まん中におじゃま', '相手は3手 回せない'] },
   { name: 'むらさきの', color: '#b36cff', dark: '#7a3cc4', light: '#dbb3ff', pat: 'right',  skill: 'てっぺんクリア',   desc: ['右半分におじゃま', '自分の上3段を消す'] },
   { name: 'ももか',     color: '#ff8fc7', dark: '#d1508f', light: '#ffc9e4', pat: 'left',   skill: 'ぽよバリア',       desc: ['左半分におじゃま', '来るおじゃまを消す'] },
-  // v6b: ちーたん(由来はチート)。ひとり用(solo)専用。必殺でおじゃまを送らないので pat は null。light は差し色(黄)
-  { name: 'ちーたん',   color: '#3a3a44', dark: '#0d0d11', light: '#ffd93b', pat: null,     skill: 'フルアシスト',     desc: ['1.2びょうごにヒント', '5れんさ ねらい'], soloOnly: true },
+  // ちーたん(由来はチート)。v6.4 から全モードで使える。必殺でおじゃまを送らないので pat は null。light は差し色(黄)
+  { name: 'ちーたん',   color: '#3a3a44', dark: '#0d0d11', light: '#ffd93b', pat: null,     skill: 'フルアシスト',     desc: ['ヒントつねに表示', '3れんさ ねらい'] },
 ];
 const CHEAT_CHAR = 6;                          // ちーたんの添字
-const isSoloOnlyChar = i => !!(CHARS[i] && CHARS[i].soloOnly);
 // ---- ちーたんのアシスト(ヒント) ----
-const ASSIST_DELAY = 72;                       // 組の出現からヒントを出すまで(1.2秒)
+const ASSIST_DELAY = 0;                        // ヒントは常時表示(出現直後から)。遅延なし
 const FULL_ASSIST_FRAMES = 1800;               // 必殺フルアシストの効果時間(30秒)
-const ASSIST_GOAL = 5;                         // ねらう連鎖数(通常時)
-const ASSIST_GOAL_FULL = 8;                    // フルアシスト中のねらう連鎖数(7〜8連鎖)
-const ASSIST_RELEASE_HEIGHT = 9;               // いずれかの列がこの高さ以上に積み上がったら連鎖の解放を優先(DANGER_HEIGHT と同水準)
+const ASSIST_GOAL = 3;                         // ねらう連鎖数(通常時)
+const ASSIST_CAP = 7;                          // 連鎖の構築範囲: 下からこの段数まで(通常時)
+const ASSIST_CAP_FULL = 8;                     // フルアシスト中の構築範囲: 下からこの段数まで(目標は固定せず範囲内で最大化)
+const ASSIST_RELEASE_HEIGHT = 8;               // 通常時の解放開始高さ(= ASSIST_CAP + 1)。解放判定は「構築範囲を超えたら」で行うため、フルアシスト中は9段から
 const ASSIST_FAVOR_RATE = 0.5;                 // フルアシスト中、組の各色が有利色に寄る確率(良ぽよチート)
-const ASSIST_BIG_CHAIN = 5;                    // 即この連鎖数以上が出せるなら「形の完成」として優先(通常時)。フルアシスト中は 7
+const ASSIST_BIG_CHAIN = 3;                    // 即この連鎖数以上が出せるなら「形の完成」として優先(通常時)。フルアシスト中は 5
 const ASSIST_KEEP_MARGIN = 1.0;                // 目先の小さい消去を避ける est の許容差
 // キャラ挿絵(dots作) data URI: 512x512 WebP。原画は ~/workspace/poyopoyo-characters/
 const CHAR_ART = [
@@ -473,12 +472,11 @@ function loadBest() {
 // 書き込み直前に保存値を読み直し、大きい方を残す(別タブで更新された記録を下げない)
 function saveBest(n) { try { localStorage.setItem(LADDER_KEY, String(Math.max(Number(n) || 0, loadBest()))); } catch (e) {} }
 function ladderBest() { return G.ladder ? G.ladder.best : loadBest(); }
-// me: 自分のキャラ。残り5体がロスター順に相手になる(ひとり用専用キャラ=ちーたんは自分にも相手にもならない)
+// me: 自分のキャラ。残り6体がロスター順に相手になる(ちーたんも自分・相手のどちらにもなりうる)
 function setupLadder(me, pos) {
   me = Math.max(0, Math.min(CHARS.length - 1, Math.floor(Number(me)) || 0));
-  if (isSoloOnlyChar(me)) me = 0;
   const order = [];
-  for (let i = 0; i < CHARS.length; i++) if (i !== me && !isSoloOnlyChar(i)) order.push(i);
+  for (let i = 0; i < CHARS.length; i++) if (i !== me) order.push(i);
   pos = Math.max(0, Math.min(order.length - 1, Math.floor(Number(pos)) || 0));
   G.ladder = { me, order, pos, wins: 0, best: loadBest(), champion: false };
 }
@@ -491,10 +489,10 @@ function ladderWon() {
 }
 const ladderOpp = () => (G.ladder ? G.ladder.order[G.ladder.pos] : 1);
 
-// 対戦で使えるキャラの正規化(範囲外・ひとり用専用キャラは既定へ)
+// 対戦で使えるキャラの正規化(範囲外は既定へ。全キャラ使用可)
 function validVsChar(v, fb) {
   const n = Math.floor(Number(v));
-  return Number.isFinite(n) && n >= 0 && n < CHARS.length && !isSoloOnlyChar(n) ? n : fb;
+  return Number.isFinite(n) && n >= 0 && n < CHARS.length ? n : fb;
 }
 
 function startMode(mode, opts) {
@@ -522,8 +520,6 @@ function startMode(mode, opts) {
     const me = Math.floor(Number(opts.me));
     G.players[0].char = Number.isFinite(me) && me >= 0 && me < CHARS.length ? me : 0;
   }
-  // ひとり用専用キャラ(ちーたん)は対戦では使えない: 割当後に残っていれば既定(1P=0, 2P=1)へ戻す
-  if (mode !== 'solo') G.players.forEach((p, i) => { if (isSoloOnlyChar(p.char)) p.char = i === 0 ? 0 : 1; });
   G.phase = 'playing'; G.winner = null; G.draw = false; G.losers = []; G.ojamaQueue = []; G.goTimer = 0;
   G.paused = false;
   G.shakeT = 0; G.flashT = 0; G.fadeAt = performance.now();
@@ -572,8 +568,8 @@ function goSelect(ctx) {
   clearInputs();
   setUiClass();
 }
-// 選択画面でそのカードを選べるか(ひとり用以外の文脈ではひとり用専用キャラはグレーアウト)
-const charSelectable = i => i >= 0 && i < CHARS.length && !(G.selectMode !== 'solo' && isSoloOnlyChar(i));
+// 選択画面でそのカードを選べるか(全モード・全キャラ選択可)
+const charSelectable = i => i >= 0 && i < CHARS.length;
 // 選択画面の「もどる」: 2人対戦で 2P が選択中なら 1P の選択へ戻る。それ以外はタイトルへ
 function selectBack() {
   if (G.selectMode === '2p' && G.selectStep === 1) {
@@ -590,8 +586,8 @@ function pickChar(i) {
   if (!charSelectable(i)) return;
   if (G.selectMode === 'solo') { startMode('solo', { me: i }); return; }
   if (G.selectMode === 'cpu') {
-    // CPU のキャラはランダム(自分と ひとり用専用キャラを除く)
-    const pool = CHARS.map((c, j) => j).filter(j => j !== i && !isSoloOnlyChar(j));
+    // CPU のキャラはランダム(自分を除く全キャラから。ちーたんも含む)
+    const pool = CHARS.map((c, j) => j).filter(j => j !== i);
     const cpuChar = pool[Math.floor(Math.random() * pool.length)];
     startMode('cpu', { cpuLevel: G.cpuLevel, p1: i, p2: cpuChar });
     return;
@@ -1081,7 +1077,8 @@ function inputField(f, name, down) {
 /* =====================================================================
  *  必殺技
  *  発動条件: 対戦(isVs) で playing 中・ゲージ満タン・自分が 'fall'(操作中)。発動でゲージ0
- *  全キャラ共通: 相手へ SPECIAL_OJAMA(2列分)個のおじゃまを、キャラごとの落下パターン(CHARS[].pat)で送る
+ *  ちーたん以外は共通: 相手へ SPECIAL_OJAMA(2列分)個のおじゃまを、キャラごとの落下パターン(CHARS[].pat)で送る
+ *  ちーたんは例外: おじゃまではなく フルアシスト(制限時間つきのアシスト強化。ひとり用でも発動可)に分岐する
  *  追加効果: あかまる=1列分を focus で追加 / あおすけ=自分の下2段消し / みどりん=相手の色隠し3手 /
  *            きいろぼ=相手の回転不可3手 / むらさきの=自分の上3段消し / ももか=自分への予告おじゃまを全消し
  * ===================================================================== */
@@ -1113,7 +1110,7 @@ function useSpecial(f) {
   sfx.special();
   return true;
 }
-// ちーたんの必殺: 10秒間フルアシスト(ヒントを出現直後から常時表示)。ゲージ消費。おじゃまは送らない
+// ちーたんの必殺: 30秒間フルアシスト(ヒント常時表示+構築範囲8段で最大化+良ぽよチート)。ゲージ消費。おじゃまは送らない
 function useFullAssist(f) {
   const ch = CHARS[CHEAT_CHAR];
   f.gauge = 0; f.cpuSpecialT = -1;
@@ -1337,9 +1334,11 @@ function cpuSpecial(f) {
 }
 
 /* =====================================================================
- *  ちーたんのアシスト(通常5連鎖ねらい / フルアシスト中は7〜8連鎖ねらいのヒント)
- *  - 対象: char===CHEAT_CHAR の人間フィールド(実質ひとり用の1P)
- *  - 組の出現から ASSIST_DELAY(1.2秒)経過後、またはフルアシスト中は出現直後から、推奨配置をゴースト表示する
+ *  ちーたんのアシスト(通常3連鎖ねらい・下7段で構築 / フルアシスト中は下8段で最大化のヒント)
+ *  - 対象: char===CHEAT_CHAR の人間フィールド(全モードのプレイヤー側。CPU席は除く)
+ *  - ヒントは常時表示: 組の出現直後から推奨配置をゴースト表示する(遅延なし)
+ *  - 構築範囲: 置いた後の盤面の高さが ASSIST_CAP(通常7段)/ ASSIST_CAP_FULL(フルアシスト中8段)を超える配置は候補から外す(全候補が超える場合のみ例外)
+ *  - 解放: いずれかの列が構築範囲(通常7段/フル8段)を超えて積み上がっていたら、形作りより「今ある連鎖の発火」を優先する
  *  - 算出は表示が必要になった時点で行い、その組(fall オブジェクト)の assistHint にキャッシュする。毎フレーム到達性を検証し、到達不能なら再算出(null は30フレームごとに再試行)
  *  - 評価: 到達可能な全配置 → [配置→重力→全連鎖解決] → 次の組(next[0])の最良配置まで読む2手読み。
  *          est = 2手の合計連鎖数 + 解決後盤面のタネ評価(同色3連結=1.0 / 2連結=0.34)
@@ -1349,7 +1348,7 @@ const isCheatan = f => !!f && f.char === CHEAT_CHAR && !isCpuSeat(f);
 const fullAssistLeft = f => Math.max(0, (f.fullAssistUntil || 0) - G.frame);   // 残りフレーム
 function hintVisible(f) {
   if (!isCheatan(f) || G.phase !== 'playing' || f.sub !== 'fall' || !f.fall) return false;
-  return fullAssistLeft(f) > 0 || G.frame - f.spawnFrame >= ASSIST_DELAY;
+  return (G.frame - (f.spawnFrame ?? G.frame)) >= ASSIST_DELAY;   // ASSIST_DELAY=0 のため常時表示(出現直後から)
 }
 const makeSim = () => ({ board: grid(0), sq: grid(0), clr: grid(false), off: grid(0), vel: grid(0) });
 function copyBoardTo(dst, src) { for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) dst[y][x] = src[y][x]; }
@@ -1395,16 +1394,17 @@ function restCells(b, p, ca, cb) {
   const drop = (x, y) => { while (y + 1 < ROWS && b[y + 1][x] === 0) y++; return y; };
   return [{ x: p.ax, y: drop(p.ax, p.ay), c: ca }, { x: p.bx, y: drop(p.bx, p.by), c: cb }];
 }
-const assistGoal = f => (fullAssistLeft(f) > 0 ? ASSIST_GOAL_FULL : ASSIST_GOAL);   // 今の目標連鎖数
+const assistGoal = f => ASSIST_GOAL;   // 今の目標連鎖数(通常・フルアシスト共通。フルアシスト中は目標を固定せず範囲内で最大化する)
+const assistCap = f => (fullAssistLeft(f) > 0 ? ASSIST_CAP_FULL : ASSIST_CAP);   // 今の構築範囲(下から何段までか)
+const boardMaxH = b => { let m = 0; for (let x = 0; x < COLS; x++) m = Math.max(m, colHeight(b, x)); return m; };
 const assistProgress = (est, goal = ASSIST_GOAL) => (est >= goal ? 'じゅんびOK！' : 'あと' + Math.max(1, Math.round((goal - est) * 2)) + '手くらい');
 const round6 = v => Math.round(v * 1e6) / 1e6;
 function computeAssistHint(f) {
   const fl = f.fall;
   if (!fl) return null;
-  const goal = assistGoal(f);
-  // 解放モード: どれかの列が ASSIST_RELEASE_HEIGHT 以上に積み上がっていたら、形作りより「今ある連鎖の発火」を優先
-  let maxH = 0; for (let x = 0; x < COLS; x++) maxH = Math.max(maxH, colHeight(f.board, x));
-  const releaseMode = maxH >= ASSIST_RELEASE_HEIGHT;
+  const goal = assistGoal(f), cap = assistCap(f), full = fullAssistLeft(f) > 0;
+  // 解放モード: どれかの列が構築範囲(通常7段/フル8段)を超えて積み上がっていたら、形作りより「今ある連鎖の発火」を優先
+  const releaseMode = boardMaxH(f.board) > cap;
   const A = makeSim(), B = makeSim(), nx = f.next[0], cands = [];
   for (const p of assistPlacements(f, fl)) {
     copyBoardTo(A.board, f.board);
@@ -1412,11 +1412,14 @@ function computeAssistHint(f) {
     applyGravity(A, false);
     const r1 = cpuResolve(A, true);
     const dead = spawnBlocked(A.board);
+    const over = boardMaxH(A.board) > cap;   // 置いた後の盤面が構築範囲(下 cap 段)を超える配置
     const seed1 = assistSeed(A.board), spawnH = colHeight(A.board, SPAWN_X);
-    // 2手目: 次の組の最良配置(連鎖数 + タネ評価)。置けない/無いときは1手目の盤面のタネ評価で代用
-    let best2 = -Infinity;
+    // 2手目: 次の組の最良配置(連鎖数 + タネ評価)。構築範囲に収まる配置を優先して読み、
+    // 範囲内に置けない場合でも範囲を超えて置けるなら「詰み」にはしない。置けない/無いときは1手目の盤面のタネ評価で代用
+    let best2In = -Infinity, best2Any = -Infinity;
     if (!dead && nx) {
       const fl2 = newFall(nx[0], nx[1]);
+      if (f.noRotLeft > 0) fl2.noRot = true;   // 次の組にも回転不可が及ぶなら先読みに反映する
       for (const q of assistPlacements(A, fl2)) {
         copyBoardTo(B.board, A.board);
         B.board[q.ay][q.ax] = fl2.ca; B.board[q.by][q.bx] = fl2.cb;
@@ -1424,37 +1427,52 @@ function computeAssistHint(f) {
         const r2 = cpuResolve(B, true);
         if (spawnBlocked(B.board)) continue;
         const v = r2.chain + assistSeed(B.board);
-        if (v > best2) best2 = v;
+        if (v > best2Any) best2Any = v;
+        if (boardMaxH(B.board) <= cap && v > best2In) best2In = v;
       }
     }
-    const trapped = !dead && !!nx && best2 === -Infinity;   // 次の組をどこに置いても詰む
-    if (best2 === -Infinity) best2 = seed1;
+    const trapped = !dead && !!nx && best2Any === -Infinity;   // 次の組をどこにも置けない
+    const best2 = best2In !== -Infinity ? best2In : (best2Any !== -Infinity ? round6(best2Any - 1) : seed1);
     const est = round6(r1.chain + best2);
-    // 選出キー: est を基本に、詰みと出現列の積み上がりだけ減点する(表示する est には含めない)
-    const key = round6(est - (dead ? 1000 : 0) - (trapped ? 5 : 0) - Math.max(0, spawnH - 8) * 1.5);
-    cands.push({ ax: p.ax, ay: p.ay, rot: p.rot, cells: restCells(f.board, p, fl.ca, fl.cb), chain1: r1.chain, est, key, seed: round6(seed1), spawnH, dead });
+    // 選出キー: est を基本に、詰み・構築範囲超え・出現列の積み上がりを減点する(表示する est には含めない)
+    const key = round6(est - (dead ? 1000 : 0) - (over ? 500 : 0) - (trapped ? 5 : 0) - Math.max(0, spawnH - 8) * 1.5);
+    // 解放手の比較専用キー: 構築範囲超えの減点を含まない(解放手には範囲制限を適用しないため)
+    const keyRaw = round6(est - (dead ? 1000 : 0) - (trapped ? 5 : 0) - Math.max(0, spawnH - 8) * 1.5);
+    cands.push({ ax: p.ax, ay: p.ay, rot: p.rot, cells: restCells(f.board, p, fl.ca, fl.cb), chain1: r1.chain, est, key, keyRaw, seed: round6(seed1), spawnH, dead, over });
   }
   if (!cands.length) return null;
-  const alive = cands.filter(c => !c.dead), pool = alive.length ? alive : cands;
+  const alive = cands.filter(c => !c.dead);
+  const base = alive.length ? alive : cands;
   // 同点なら タネ評価 → 出現列の高さが低い方
   const better = (a, b) => (a.key !== b.key ? a.key > b.key : a.seed !== b.seed ? a.seed > b.seed : a.spawnH < b.spawnH);
+  const betterRaw = (a, b) => (a.keyRaw !== b.keyRaw ? a.keyRaw > b.keyRaw : a.seed !== b.seed ? a.seed > b.seed : a.spawnH < b.spawnH);
   const pick = list => list.reduce((m, c) => (better(c, m) ? c : m));
   let choice;
-  const firing = releaseMode ? pool.filter(c => c.chain1 > 0) : [];   // 解放モード: 発火できる手
-  const bigMin = fullAssistLeft(f) > 0 ? 7 : ASSIST_BIG_CHAIN;
-  const big = pool.filter(c => c.chain1 >= bigMin);   // 即大連鎖 = 形の完成として優先
-  if (firing.length) choice = firing.reduce((m, c) => (c.chain1 > m.chain1 || (c.chain1 === m.chain1 && better(c, m)) ? c : m));
-  else if (big.length) choice = big.reduce((m, c) => (c.chain1 > m.chain1 || (c.chain1 === m.chain1 && better(c, m)) ? c : m));
+  // 解放モード: 発火できる手を最優先する。発火には範囲を超えて積むしかないことが多いため、構築範囲の制限は解放手には適用しない(比較キーも範囲超え減点なしの keyRaw を使う)
+  const firing = releaseMode ? base.filter(c => c.chain1 > 0) : [];
+  if (firing.length) choice = firing.reduce((m, c) => (c.chain1 > m.chain1 || (c.chain1 === m.chain1 && betterRaw(c, m)) ? c : m));
   else {
-    choice = pick(pool);
-    // 目先の小さい消去で形を崩す手は、形を保つ(消さない)手の est が近ければ避ける
-    if (choice.chain1 > 0) {
-      const keep = pool.filter(c => c.chain1 === 0 && c.key >= choice.key - ASSIST_KEEP_MARGIN);
-      if (keep.length) choice = pick(keep);
+    let pool = base;
+    const inCap = pool.filter(c => !c.over);   // 構築範囲に収まる配置を優先(全て超える場合は範囲外から選ぶ)
+    if (inCap.length) pool = inCap;
+    if (full) {
+      // フルアシスト中は「範囲内でできる限り大きく」が目的: 形の完成優先も形を保つ差し替えもせず、est 最大の手をそのまま推奨する
+      choice = pick(pool);
+    } else {
+      const big = pool.filter(c => c.chain1 >= ASSIST_BIG_CHAIN);   // 即大連鎖 = 形の完成として優先
+      if (big.length) choice = big.reduce((m, c) => (c.chain1 > m.chain1 || (c.chain1 === m.chain1 && better(c, m)) ? c : m));
+      else {
+        choice = pick(pool);
+        // 目先の小さい消去で形を崩す手は、形を保つ(消さない)手の est が近ければ避ける
+        if (choice.chain1 > 0) {
+          const keep = pool.filter(c => c.chain1 === 0 && c.key >= choice.key - ASSIST_KEEP_MARGIN);
+          if (keep.length) choice = pick(keep);
+        }
+      }
     }
   }
   const released = releaseMode && choice.chain1 > 0;
-  return { ax: choice.ax, ay: choice.ay, rot: choice.rot, cells: choice.cells, est: choice.est, release: released, label: released ? 'れんさ かいほう！' : assistProgress(choice.est, goal) };
+  return { ax: choice.ax, ay: choice.ay, rot: choice.rot, cells: choice.cells, est: choice.est, release: released, over: !!choice.over, label: released ? 'れんさ かいほう！' : (full ? 'できるだけ おおきく！' : assistProgress(choice.est, goal)) };
 }
 // 表示が必要なら(初回だけ算出して)ヒントを返す。不要なら null
 function ensureAssistHint(f) {
@@ -1467,6 +1485,7 @@ function recomputeAssistHint(f, fl) {
   fl.assistHint = computeAssistHint(f);
   fl.assistTry = G.frame;   // null 時の再試行(30フレームごと)の起点
   fl.assistFull = fullAssistLeft(f) > 0;   // 算出時点のフルアシスト状態(切替検出用)
+  fl.assistNoRotNext = f.noRotLeft > 0;   // 算出時点の「次の組への回転不可」前提(変化検出用)
   if (fl.assistHint) f.assistEst = fl.assistHint.est;
 }
 // 毎フレームの保守(tick から)。キャッシュ済みヒントが今の組位置から到達不能なら再算出して差し替える。
@@ -1477,6 +1496,8 @@ function maintainAssistHint(f) {
   const fl = f.fall, h = fl.assistHint;
   // フルアシストの開始・終了で目標/優先順位が変わるため、状態が切り替わったら再算出する
   if (h !== undefined && !!fl.assistFull !== (fullAssistLeft(f) > 0)) { recomputeAssistHint(f, fl); return; }
+  // 相手の必殺で「次の組の回転不可」前提が変わったら、先読みが変わるため再算出する
+  if (h !== undefined && !!fl.assistNoRotNext !== (f.noRotLeft > 0)) { recomputeAssistHint(f, fl); return; }
   if (h === undefined) { ensureAssistHint(f); return; }
   if (h === null) {
     if (G.frame - (fl.assistTry || 0) >= ASSIST_RETRY_FRAMES) recomputeAssistHint(f, fl);
@@ -1490,7 +1511,7 @@ function assistState(f) {
     isCheatan: isCheatan(f),
     pairAge: f.fall ? G.frame - f.spawnFrame : null,
     hintVisible: vis && !!h,
-    hint: h ? { ax: h.ax, ay: h.ay, rot: h.rot, cells: h.cells.map(c => ({ x: c.x, y: c.y, c: c.c })), est: h.est, release: !!h.release, label: h.label } : null,
+    hint: h ? { ax: h.ax, ay: h.ay, rot: h.rot, cells: h.cells.map(c => ({ x: c.x, y: c.y, c: c.c })), est: h.est, release: !!h.release, over: !!h.over, label: h.label } : null,
     fullAssistLeft: fullAssistLeft(f),
   };
 }
@@ -2283,7 +2304,7 @@ function drawFieldBody(f) {
     ctx.restore();
   }
   ctx.restore();
-  drawAssistLabel(f);   // ちーたん: フィールド上部の「7連鎖ねらい」+ 進捗
+  drawAssistLabel(f);   // ちーたん: フィールド上部の「3連鎖ねらい」+ 進捗(フルアシスト中は最大化表示)
 
   // ポップアップ(連鎖表示など): 発生したフィールド側に出す
   drawRings(f);
@@ -2328,14 +2349,17 @@ function drawAssistGhost(f) {
   }
   ctx.restore();
 }
-// ちーたん: フィールド上部に「○連鎖ねらい」を常時表示(直近に算出したヒントの est で進捗の概算を添える)
+// ちーたん: 「○連鎖ねらい」を常時表示(直近に算出したヒントの est で進捗の概算を添える)
+// ひとり用はフィールド上部。対戦は上部が必殺ゲージと重なるためフィールド下部に表示する
 function drawAssistLabel(f) {
   if (!isCheatan(f)) return;
+  const ly = isVs() ? f.oy + f.fh + 52 : f.oy - 19;   // 対戦: 効果チップ(フィールド下 +14〜+38)のさらに下
   const cur = f.fall && f.fall.assistHint;
-  if (cur && cur.release && hintVisible(f)) { label('れんさ かいほう！', f.ox + f.fw / 2, f.oy - 19, 13, '#ffd93b', 'center'); return; }
+  if (cur && cur.release && hintVisible(f)) { label('れんさ かいほう！', f.ox + f.fw / 2, ly, 13, '#ffd93b', 'center'); return; }
   const est = f.assistEst, goal = assistGoal(f);
-  const text = goal + '連鎖ねらい' + (typeof est === 'number' ? '　' + assistProgress(est, goal) : '');
-  label(text, f.ox + f.fw / 2, f.oy - 19, 13, '#ffd93b', 'center');
+  const text = fullAssistLeft(f) > 0 ? 'フルアシスト: できるだけ おおきく！'
+    : goal + '連鎖ねらい' + (typeof est === 'number' ? '　' + assistProgress(est, goal) : '');
+  label(text, f.ox + f.fw / 2, ly, 13, '#ffd93b', 'center');
 }
 // 輪と大きな星(高連鎖・全消し)。フィールドの外へも広がる
 function drawRings(f) {
@@ -2912,7 +2936,7 @@ function drawTitle() {
 }
 
 // キャラ選択画面(7体の顔・名前・必殺説明。タップか 1〜7 で選ぶ)。文脈: G.selectMode = 'ladder' | 'solo' | 'cpu' | '2p'
-// ひとり用以外の文脈では ひとり用専用キャラ(ちーたん)のカードはグレーアウトして選べない
+// 全モードで全キャラ(ちーたん含む)が選べる
 function drawSelect() {
   const t = G.frame, ink = '#3a2380', sm = G.selectMode;
   const title = sm === '2p' ? (G.selectStep === 1 ? '2Pのキャラをえらんでね' : '1Pのキャラをえらんでね') : 'キャラをえらんでね';
@@ -2932,7 +2956,7 @@ function drawSelect() {
       label('2P は このあと つづけて えらぶよ', W / 2, 90, 13, '#ffe066', 'center', 'normal');
     }
   } else {
-    label('えらんだ子いがい 5人 が、じゅんばんに相手だよ', W / 2, 72, 13, '#cfc8ff', 'center', 'normal');
+    label('えらんだ子いがい ' + (CHARS.length - 1) + '人 が、じゅんばんに相手だよ', W / 2, 72, 13, '#cfc8ff', 'center', 'normal');
     label('最高記録：' + ladderBest() + '人抜き', W / 2, 90, 14, '#ffe066', 'center');
   }
   for (const c of selectCards()) {
@@ -2964,18 +2988,6 @@ function drawSelect() {
       label('★' + ch.skill, tx, c.y + c.h * (56 / 142), 13 * fk, ch.light, 'left');
       label(ch.desc[0], tx, c.y + c.h * (82 / 142), 11.5 * fk, '#cfc8ff', 'left', 'normal');
       label(ch.desc[1], tx, c.y + c.h * (102 / 142), 11.5 * fk, '#cfc8ff', 'left', 'normal');
-    }
-    if (!ok) {
-      // グレーアウト: カード範囲の彩度を落として(saturation 合成)暗くし、注記を重ねる
-      ctx.save();
-      rr(c.x, c.y, c.w, c.h, 20); ctx.clip();
-      ctx.globalCompositeOperation = 'saturation'; ctx.fillStyle = '#808080'; ctx.fillRect(c.x, c.y, c.w, c.h);
-      ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = 'rgba(10,8,22,0.58)'; ctx.fillRect(c.x, c.y, c.w, c.h);
-      ctx.restore();
-      const ny = c.y + c.h * 0.5, nh = Math.min(30, c.h * 0.26);
-      rr(c.x + 10, ny - nh / 2, c.w - 20, nh, nh / 2); ctx.fillStyle = 'rgba(20,16,40,0.92)'; ctx.fill();
-      ctx.lineWidth = 2; ctx.strokeStyle = '#8d84d0'; ctx.stroke();
-      label('対戦・つよい では使えません', c.x + c.w / 2, ny + 0.5, Math.min(13, (c.w - 32) / 13), '#e4e0ff', 'center');
     }
     if (sm === '2p' && G.selectStep === 1 && c.i === G.selectP1) {
       // 2P の選択中: 1P が選んだカードに目印(右上)
@@ -3139,7 +3151,7 @@ window.addEventListener('keydown', e => {
     const i = SELECT_KEYS[e.code];
     if (i !== undefined || e.code === 'Escape') e.preventDefault();
     if (e.repeat) return;
-    if (i !== undefined) { if (charSelectable(i)) { pressBounce('c' + i); pickChar(i); } }   // グレーアウト中のカードは無効
+    if (i !== undefined) { if (charSelectable(i)) { pressBounce('c' + i); pickChar(i); } }
     else if (e.code === 'Escape') selectBack();
     return;
   }
@@ -3194,7 +3206,7 @@ canvas.addEventListener('pointerdown', e => {
   } else if (G.phase === 'select') {
     for (const c of selectCards()) {
       if (!hitRect(c, x, y)) continue;
-      if (c.id !== 'back' && !charSelectable(c.i)) return;   // グレーアウト中のカードはタップしても何も起きない
+      if (c.id !== 'back' && !charSelectable(c.i)) return;
       pressBounce(c.id);
       if (c.id === 'back') selectBack();
       else pickChar(c.i);
@@ -3468,7 +3480,6 @@ window.__poyo = {
       const f = G.players[idx];
       if (!f) return;
       const v = Math.max(0, Math.min(CHARS.length - 1, Math.floor(Number(c)) || 0));
-      if (isVs() && isSoloOnlyChar(v)) return;   // 対戦中は ひとり用専用キャラ(ちーたん)への変更を無視
       if (f.char !== v) f.fullAssistUntil = 0;   // キャラが実際に変わるときだけフルアシストを切る(ゲージはそのまま)
       f.char = v;
       setUiClass();                              // ひとり用の必殺ボタン表示(.cheat)を追随させる
