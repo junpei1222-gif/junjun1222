@@ -72,6 +72,16 @@
   }
   #muteBtn:active { transform: scale(.88); transition: transform .05s; }
 
+  /* 一時停止ボタン(右上・ミュートの左)。playing のときだけ表示 */
+  #pauseBtn {
+    position: fixed; top: calc(env(safe-area-inset-top) + 6px); right: calc(env(safe-area-inset-right) + 54px); z-index: 10;
+    width: 38px; height: 38px; border: 3px solid #ffffff; border-radius: 50%; padding: 0; cursor: pointer;
+    background: linear-gradient(#35b7a0, #1f8a77); color: #fff; font-size: 16px; line-height: 1;
+    box-shadow: 0 3px 0 #0f5b4d, 0 4px 10px rgba(0,0,0,.4); touch-action: none;
+    transition: transform .16s cubic-bezier(.3, 2.1, .5, 1);
+  }
+  #pauseBtn:active { transform: scale(.88); transition: transform .05s; }
+
   /* 横持ち: 左クラスタ | ステージ | 右クラスタ */
   @media (orientation: landscape) and (min-aspect-ratio: 3/2) {
     #app {
@@ -160,6 +170,7 @@
   </div>
 </div>
 <button id="muteBtn" type="button" aria-label="ミュート切替">🔊</button>
+<button id="pauseBtn" type="button" aria-label="一時停止・再開" style="display:none">⏸</button>
 
 <script>
 'use strict';
@@ -266,14 +277,14 @@ const CHARS = [
   { name: 'むらさきの', color: '#b36cff', dark: '#7a3cc4', light: '#dbb3ff', pat: 'right',  skill: 'てっぺんクリア',   desc: ['右半分におじゃま', '自分の上3段を消す'] },
   { name: 'ももか',     color: '#ff8fc7', dark: '#d1508f', light: '#ffc9e4', pat: 'left',   skill: 'ぽよバリア',       desc: ['左半分におじゃま', '来るおじゃまを消す'] },
   // v6b: ちーたん(由来はチート)。ひとり用(solo)専用。必殺でおじゃまを送らないので pat は null。light は差し色(黄)
-  { name: 'ちーたん',   color: '#3a3a44', dark: '#0d0d11', light: '#ffd93b', pat: null,     skill: 'フルアシスト',     desc: ['2びょうごにヒント', '10れんさ ねらい'], soloOnly: true },
+  { name: 'ちーたん',   color: '#3a3a44', dark: '#0d0d11', light: '#ffd93b', pat: null,     skill: 'フルアシスト',     desc: ['1.2びょうごにヒント', '7れんさ ねらい'], soloOnly: true },
 ];
 const CHEAT_CHAR = 6;                          // ちーたんの添字
 const isSoloOnlyChar = i => !!(CHARS[i] && CHARS[i].soloOnly);
 // ---- ちーたんのアシスト(ヒント) ----
-const ASSIST_DELAY = 120;                      // 組の出現からヒントを出すまで(2秒)
-const FULL_ASSIST_FRAMES = 600;                // 必殺フルアシストの効果時間(10秒)
-const ASSIST_GOAL = 10;                        // ねらう連鎖数
+const ASSIST_DELAY = 72;                       // 組の出現からヒントを出すまで(1.2秒)
+const FULL_ASSIST_FRAMES = 1800;               // 必殺フルアシストの効果時間(30秒)
+const ASSIST_GOAL = 7;                         // ねらう連鎖数
 const ASSIST_BIG_CHAIN = 7;                    // 即この連鎖数以上が出せるなら「形の完成」として優先
 const ASSIST_KEEP_MARGIN = 1.0;                // 目先の小さい消去を避ける est の許容差
 // キャラ挿絵(dots作) data URI: 512x512 WebP。原画は ~/workspace/poyopoyo-characters/
@@ -337,7 +348,10 @@ const G = {
   mode: 'solo',              // 'solo' | 'cpu' | '2p' | 'ladder'
   cpuLevel: 2,               // 1=やさしい 2=ふつう 3=つよい
   phase: 'title',            // 'title' | 'select'(キャラ選択) | 'playing' | 'gameover'
-  selectMode: 'ladder',      // キャラ選択画面の文脈: 'ladder'(勝ち抜き) | 'solo'(ひとり用)
+  paused: false,             // 一時停止中(playing のみ)。true の間 tick() が進まず盤面・タイマー・CPUがすべて止まる
+  selectMode: 'ladder',      // キャラ選択画面の文脈: 'ladder'(勝ち抜き) | 'solo'(ひとり用) | 'cpu' | '2p'(全モードがキャラ選択を経由)
+  selectStep: 0,             // 2人対戦の選択段階: 0=1Pが選択中 / 1=2Pが選択中
+  selectP1: null,            // 2人対戦で 1P が先に選んだキャラ(2P の選択中に保持)
   ladder: null,              // 勝ち抜きの状態 { me, order[], pos, wins, best, champion }
   muted: false,
   shakeT: 0, shakeMax: 1, shakeAmp: 0,   // 画面シェイク(残りフレーム / 開始時の長さ / 振幅)
@@ -446,6 +460,12 @@ function ladderWon() {
 }
 const ladderOpp = () => (G.ladder ? G.ladder.order[G.ladder.pos] : 1);
 
+// 対戦で使えるキャラの正規化(範囲外・ひとり用専用キャラは既定へ)
+function validVsChar(v, fb) {
+  const n = Math.floor(Number(v));
+  return Number.isFinite(n) && n >= 0 && n < CHARS.length && !isSoloOnlyChar(n) ? n : fb;
+}
+
 function startMode(mode, opts) {
   if (mode !== 'solo' && mode !== 'cpu' && mode !== '2p' && mode !== 'ladder') mode = 'solo';
   opts = opts || {};
@@ -463,7 +483,9 @@ function startMode(mode, opts) {
     p0.char = L.me; p1.char = L.order[L.pos];
     p1.fallBase = LADDER_FALL[L.pos]; p1.gaugeMul = LADDER_GAUGE[L.pos];
   } else if (mode !== 'solo') {
-    G.players[0].char = 0; G.players[1].char = 1;                  // 通常の対戦: 1P=あかまる 2P=あおすけ
+    // 通常の対戦: キャラ選択で決めた opts.p1 / opts.p2(未指定なら従来どおり 1P=あかまる 2P=あおすけ)
+    G.players[0].char = validVsChar(opts.p1, 0);
+    G.players[1].char = validVsChar(opts.p2, 1);
   } else if (opts.me !== undefined) {
     // ひとり用: 選んだキャラ(範囲外・非数は 0)
     const me = Math.floor(Number(opts.me));
@@ -472,37 +494,86 @@ function startMode(mode, opts) {
   // ひとり用専用キャラ(ちーたん)は対戦では使えない: 割当後に残っていれば既定(1P=0, 2P=1)へ戻す
   if (mode !== 'solo') G.players.forEach((p, i) => { if (isSoloOnlyChar(p.char)) p.char = i === 0 ? 0 : 1; });
   G.phase = 'playing'; G.winner = null; G.draw = false; G.losers = []; G.ojamaQueue = []; G.goTimer = 0;
+  G.paused = false;
   G.shakeT = 0; G.flashT = 0; G.fadeAt = performance.now();
   clearInputs();
   setUiClass();
+  updatePauseBtn();
   for (const f of G.players) spawn(f);
 }
 const startGame = () => startMode('solo');
 
+// 一時停止ボタンの表示更新: playing のときだけ出し、停止中は ▶ にする
+function updatePauseBtn() {
+  const btn = document.getElementById('pauseBtn');
+  if (!btn) return;
+  const show = G.phase === 'playing';
+  btn.style.display = show ? '' : 'none';
+  btn.textContent = G.paused ? '▶' : '⏸';
+  btn.setAttribute('aria-pressed', G.paused ? 'true' : 'false');
+}
+// 一時停止の切替(playing のみ)。対戦でも両者共通で止まる。BGM はスケジューラ側が paused を見て止める
+function togglePause() {
+  if (G.phase !== 'playing') return;
+  G.paused = !G.paused;
+  if (bgmGain && actx) bgmGain.gain.setTargetAtTime(G.paused ? 0.0001 : 0.5, actx.currentTime, 0.03);   // BGM はスケジューラ周期を待たず即絞る/戻す
+  if (G.paused) { clearInputs(); for (const f of G.players) { f.keys.left = f.keys.right = f.keys.down = false; } }
+  updatePauseBtn();
+}
+
 function goTitle() {
   G.phase = 'title'; G.winner = null; G.draw = false; G.losers = []; G.ojamaQueue = []; G.goTimer = 0;
+  G.paused = false; updatePauseBtn();
   G.shakeT = 0; G.flashT = 0; G.fadeAt = performance.now(); G.titleAt = G.fadeAt;
   W = LAYOUT_SOLO.W; H = LAYOUT_SOLO.H;
   G.players = [makeField(0, LAYOUT_SOLO, false)];
   clearInputs();
   setUiClass();
 }
-// キャラ選択画面へ。ctx: 'ladder'(勝ち抜き。既定) | 'solo'(ひとり用)
+// キャラ選択画面へ。ctx: 'ladder'(勝ち抜き。既定) | 'solo'(ひとり用) | 'cpu' | '2p'。全モードが開始前にここを経由する
 function goSelect(ctx) {
   if (G.phase !== 'title') return;
-  G.selectMode = ctx === 'solo' ? 'solo' : 'ladder';
+  G.selectMode = ctx === 'solo' || ctx === 'cpu' || ctx === '2p' ? ctx : 'ladder';
+  G.selectStep = 0; G.selectP1 = null;
   if (!G.ladder) setupLadder(0, 0);
   G.ladder.best = loadBest();
   G.phase = 'select'; G.fadeAt = performance.now();
   clearInputs();
   setUiClass();
 }
-// 選択画面でそのカードを選べるか(勝ち抜きの文脈ではひとり用専用キャラはグレーアウト)
+// 選択画面でそのカードを選べるか(ひとり用以外の文脈ではひとり用専用キャラはグレーアウト)
 const charSelectable = i => i >= 0 && i < CHARS.length && !(G.selectMode !== 'solo' && isSoloOnlyChar(i));
+// 選択画面の「もどる」: 2人対戦で 2P が選択中なら 1P の選択へ戻る。それ以外はタイトルへ
+function selectBack() {
+  if (G.selectMode === '2p' && G.selectStep === 1) {
+    G.selectStep = 0; G.selectP1 = null; G.fadeAt = performance.now();
+    clearInputs();
+    return;
+  }
+  G.phase = 'title'; G.fadeAt = performance.now(); G.titleAt = G.fadeAt;
+  clearInputs();
+  setUiClass();
+}
 function pickChar(i) {
   if (G.phase !== 'select' || !(i >= 0 && i < CHARS.length)) return;
   if (!charSelectable(i)) return;
   if (G.selectMode === 'solo') { startMode('solo', { me: i }); return; }
+  if (G.selectMode === 'cpu') {
+    // CPU のキャラはランダム(自分と ひとり用専用キャラを除く)
+    const pool = CHARS.map((c, j) => j).filter(j => j !== i && !isSoloOnlyChar(j));
+    const cpuChar = pool[Math.floor(Math.random() * pool.length)];
+    startMode('cpu', { cpuLevel: G.cpuLevel, p1: i, p2: cpuChar });
+    return;
+  }
+  if (G.selectMode === '2p') {
+    if (G.selectStep === 0) {   // 1P が決まったら、そのまま 2P の選択へ
+      G.selectP1 = i; G.selectStep = 1; G.fadeAt = performance.now();
+      clearInputs();
+      return;
+    }
+    startMode('2p', { p1: G.selectP1, p2: i });
+    return;
+  }
   setupLadder(i, 0);
   startMode('ladder');
 }
@@ -570,6 +641,7 @@ function gameOver(f) {
 // losers: 出現不能になったフィールド。1つなら相手の勝ち、両方なら引き分け
 function concludeGame(losers) {
   G.phase = 'gameover';
+  G.paused = false; updatePauseBtn();
   G.goTimer = 0;
   G.draw = isVs() && losers.length >= 2;
   G.winner = isVs() && losers.length === 1 ? 1 - losers[0].idx : null;
@@ -1234,9 +1306,9 @@ function cpuSpecial(f) {
 }
 
 /* =====================================================================
- *  ちーたんのアシスト(10連鎖ねらいのヒント)
+ *  ちーたんのアシスト(7連鎖ねらいのヒント)
  *  - 対象: char===CHEAT_CHAR の人間フィールド(実質ひとり用の1P)
- *  - 組の出現から ASSIST_DELAY(2秒)経過後、またはフルアシスト中は出現直後から、推奨配置をゴースト表示する
+ *  - 組の出現から ASSIST_DELAY(1.2秒)経過後、またはフルアシスト中は出現直後から、推奨配置をゴースト表示する
  *  - 算出は表示が必要になった時点で行い、その組(fall オブジェクト)の assistHint にキャッシュする。毎フレーム到達性を検証し、到達不能なら再算出(null は30フレームごとに再試行)
  *  - 評価: 到達可能な全配置 → [配置→重力→全連鎖解決] → 次の組(next[0])の最良配置まで読む2手読み。
  *          est = 2手の合計連鎖数 + 解決後盤面のタネ評価(同色3連結=1.0 / 2連結=0.34)
@@ -1381,6 +1453,7 @@ function assistState(f) {
 }
 
 function tick() {
+  if (G.paused) return;   // 一時停止中は論理フレームを進めない(落下・タイマー・アシスト・フルアシスト残時間・CPU思考がすべて止まる)
   G.frame++;
   for (const f of G.players) {
     updateParticles(f); updatePopups(f); updateZoom(f);
@@ -1583,6 +1656,7 @@ function initAudio() {
     } catch (e) { actx = null; }
   }
   if (actx && actx.state === 'suspended') actx.resume().catch(() => {});
+  startBgm();   // BGM もユーザー操作起点で開始する(自動再生制限への配慮)
 }
 function tone(freq, dur, type, vol, delay, slideTo) {
   if (!actx) return;
@@ -1657,6 +1731,56 @@ const sfx = {
     noise(0.25, 0.16, 0.05);
   },
 };
+
+/* =====================================================================
+ *  BGM (WebAudio シンセのループ。外部ファイルなし)
+ *  master 経由で鳴らすので、既存のミュートで効果音と一緒に ON/OFF される。
+ *  開始は initAudio(=ユーザーのタップ/キー操作)起点で、自動再生制限に配慮する。
+ *  曲は2つ: タイトル/選択画面用(ゆるやか) と プレイ中用(軽快)。小節ごとに切替える。
+ * ===================================================================== */
+let bgmGain = null, bgmTimer = null, bgmStep = 0, bgmNext = 0, bgmTrack = '';
+const BGM_TRACKS = {
+  // step: 8分音符の秒数 / chords: 4小節の和音(3音) / bass: 各小節のルート
+  title:  { step: 60 / 96 / 2,  chords: [[261.63, 329.63, 392.00], [220.00, 261.63, 329.63], [174.61, 220.00, 261.63], [196.00, 246.94, 293.66]], bass: [130.81, 110.00, 87.31, 98.00] },
+  battle: { step: 60 / 138 / 2, chords: [[220.00, 261.63, 329.63], [174.61, 220.00, 261.63], [196.00, 246.94, 293.66], [164.81, 196.00, 246.94]], bass: [110.00, 87.31, 98.00, 82.41] },
+};
+function bgmNote(freq, t, dur, type, vol) {
+  if (!actx || !bgmGain) return;
+  try {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(bgmGain);
+    o.start(t); o.stop(t + dur + 0.03);
+  } catch (e) {}
+}
+function bgmSchedule() {
+  if (!actx || actx.state !== 'running') return;
+  // 一時停止中は BGM ゲインを落として、予約済みの音も含めてすぐ静かにする
+  if (bgmGain) { const tgt = G.paused ? 0.0001 : 0.5; if (Math.abs(bgmGain.gain.value - tgt) > 0.01) bgmGain.gain.setTargetAtTime(tgt, actx.currentTime, 0.03); }
+  const want = (G.phase === 'title' || G.phase === 'select') ? 'title' : 'battle';
+  if (want !== bgmTrack) { bgmTrack = want; bgmStep = 0; bgmNext = actx.currentTime + 0.06; }
+  if (bgmNext < actx.currentTime - 0.05) bgmNext = actx.currentTime + 0.05;   // 遅延時のバースト防止
+  if (G.paused) { bgmNext = actx.currentTime + 0.06; return; }                 // 一時停止中は音を出さない
+  const tr = BGM_TRACKS[bgmTrack];
+  while (bgmNext < actx.currentTime + 0.18) {
+    const bar = Math.floor(bgmStep / 8) % 4, s8 = bgmStep % 8, chord = tr.chords[bar];
+    if (s8 % 2 === 0) bgmNote(tr.bass[bar], bgmNext, tr.step * 1.8, 'sine', 0.5);              // ベース(4分音符)
+    bgmNote(chord[s8 % 3] * (s8 >= 6 ? 2 : 1), bgmNext, tr.step * 0.95, 'triangle', 0.16);      // アルペジオ(8分音符)
+    if (s8 === 0) chord.forEach(f => bgmNote(f / 2, bgmNext, tr.step * 6, 'sine', 0.05));       // 小節頭のパッド
+    bgmStep++; bgmNext += tr.step;
+  }
+}
+function startBgm() {
+  if (!actx || bgmTimer) return;
+  try {
+    bgmGain = actx.createGain(); bgmGain.gain.value = 0.5; bgmGain.connect(master);
+    bgmNext = actx.currentTime + 0.06;
+    bgmTimer = setInterval(bgmSchedule, 90);
+  } catch (e) { bgmTimer = null; }
+}
 
 // ミュート: master gain を 0 にする。状態は localStorage に保存し、DOM ボタンの表示も更新する
 function setMuted(b, noSave) {
@@ -2116,7 +2240,7 @@ function drawFieldBody(f) {
     ctx.restore();
   }
   ctx.restore();
-  drawAssistLabel(f);   // ちーたん: フィールド上部の「10連鎖ねらい」+ 進捗
+  drawAssistLabel(f);   // ちーたん: フィールド上部の「7連鎖ねらい」+ 進捗
 
   // ポップアップ(連鎖表示など): 発生したフィールド側に出す
   drawRings(f);
@@ -2139,6 +2263,7 @@ function drawFieldBody(f) {
 }
 // ちーたんのヒント: 推奨配置の2マスに 半透明の色 + 白枠(色隠し中は灰色)、目標列の上部に ▼
 function drawAssistGhost(f) {
+  if (G.paused) return;   // 停止中は描画経路でヒントを初回算出しない(キャッシュも書き換えない)
   const h = ensureAssistHint(f);
   if (!h) return;
   const C = f.cell, FX = f.ox, FY = f.oy, t = G.frame, pulse = 0.5 + 0.5 * Math.sin(t * 0.15);
@@ -2160,7 +2285,7 @@ function drawAssistGhost(f) {
   }
   ctx.restore();
 }
-// ちーたん: フィールド上部に「10連鎖ねらい」を常時表示(直近に算出したヒントの est で進捗の概算を添える)
+// ちーたん: フィールド上部に「7連鎖ねらい」を常時表示(直近に算出したヒントの est で進捗の概算を添える)
 function drawAssistLabel(f) {
   if (!isCheatan(f)) return;
   const est = f.assistEst;
@@ -2628,6 +2753,23 @@ function endButtons() {
     menu:  { id: 'menu',  x: px + 24, y: py + ph - 68,  w: pw - 48, h: 46 },
   };
 }
+// 一時停止オーバーレイのパネルと再開ボタン
+function pauseButtons() {
+  const pw = Math.min(360, W - 60), px = (W - pw) / 2, py = 220, ph = 190;
+  return {
+    panel: { x: px, y: py, w: pw, h: ph },
+    resume: { id: 'resume', x: px + 24, y: py + ph - 74, w: pw - 48, h: 50 },
+  };
+}
+function drawPaused() {
+  ctx.fillStyle = 'rgba(8,5,25,0.66)'; ctx.fillRect(0, 0, W, H);
+  const pb = pauseButtons(), p = pb.panel;
+  rr(p.x, p.y, p.w, p.h, 22); ctx.fillStyle = 'rgba(30,22,80,0.96)'; ctx.fill();
+  ctx.lineWidth = 4; ctx.strokeStyle = '#8576e0'; ctx.stroke();
+  bigText('一時停止中', W / 2, p.y + 52, 36, '#ffe066', '#2a1650');
+  label('P キー でも つづけられるよ', W / 2, p.y + 92, 14, '#cfc8ff', 'center', 'normal');
+  drawButton(pb.resume, 'つづける', ['#35b7a0', '#1f8a77', '#0f5b4d'], false, 20);
+}
 // ボタンのバウンド: ホバー(マウスオーバー/タッチ中)で膨らみ、押した瞬間にへこんで弾む(ばねで更新。描画フレームごと)
 const btnAnim = {};
 function btnScale(id, hovered) {
@@ -2724,14 +2866,26 @@ function drawTitle() {
   lines.forEach((s, i) => label(s, W / 2, ly0 + i * lsp, lfs, i < 2 ? '#e4e0ff' : '#b3abf0', 'center', 'normal'));
 }
 
-// キャラ選択画面(7体の顔・名前・必殺説明。タップか 1〜7 で選ぶ)。文脈: G.selectMode = 'ladder'(勝ち抜き) | 'solo'(ひとり用)
-// 勝ち抜きの文脈では ひとり用専用キャラ(ちーたん)のカードはグレーアウトして選べない
+// キャラ選択画面(7体の顔・名前・必殺説明。タップか 1〜7 で選ぶ)。文脈: G.selectMode = 'ladder' | 'solo' | 'cpu' | '2p'
+// ひとり用以外の文脈では ひとり用専用キャラ(ちーたん)のカードはグレーアウトして選べない
 function drawSelect() {
-  const t = G.frame, ink = '#3a2380', solo = G.selectMode === 'solo';
-  bigText('キャラをえらんでね', W / 2, 40, 32, '#fff3b0', '#2a1650');
-  if (solo) {
+  const t = G.frame, ink = '#3a2380', sm = G.selectMode;
+  const title = sm === '2p' ? (G.selectStep === 1 ? '2Pのキャラをえらんでね' : '1Pのキャラをえらんでね') : 'キャラをえらんでね';
+  bigText(title, W / 2, 40, 32, '#fff3b0', '#2a1650');
+  if (sm === 'solo') {
     label('ひとりで あそぶ子を えらんでね', W / 2, 72, 13, '#cfc8ff', 'center', 'normal');
     label('ひとり用で ひっさつが使えるのは ちーたん だけ', W / 2, 90, 13, '#ffe066', 'center');
+  } else if (sm === 'cpu') {
+    label('じぶんの子を えらんでね（CPU の子は ランダム）', W / 2, 72, 13, '#cfc8ff', 'center', 'normal');
+    label('CPU のつよさ：' + LEVEL_NAMES[G.cpuLevel], W / 2, 90, 14, '#ffe066', 'center');
+  } else if (sm === '2p') {
+    if (G.selectStep === 1) {
+      label('1P は「' + CHARS[G.selectP1].name + '」に きめた', W / 2, 72, 13, '#cfc8ff', 'center', 'normal');
+      label('つぎは 2P の番だよ（もどる で 1P をえらび直せる）', W / 2, 90, 13, '#ffe066', 'center', 'normal');
+    } else {
+      label('2人でたいせん： まずは 1P から えらんでね', W / 2, 72, 13, '#cfc8ff', 'center', 'normal');
+      label('2P は このあと つづけて えらぶよ', W / 2, 90, 13, '#ffe066', 'center', 'normal');
+    }
   } else {
     label('えらんだ子いがい 5人 が、じゅんばんに相手だよ', W / 2, 72, 13, '#cfc8ff', 'center', 'normal');
     label('最高記録：' + ladderBest() + '人抜き', W / 2, 90, 14, '#ffe066', 'center');
@@ -2777,6 +2931,12 @@ function drawSelect() {
       rr(c.x + 10, ny - nh / 2, c.w - 20, nh, nh / 2); ctx.fillStyle = 'rgba(20,16,40,0.92)'; ctx.fill();
       ctx.lineWidth = 2; ctx.strokeStyle = '#8d84d0'; ctx.stroke();
       label('対戦・つよい では使えません', c.x + c.w / 2, ny + 0.5, Math.min(13, (c.w - 32) / 13), '#e4e0ff', 'center');
+    }
+    if (sm === '2p' && G.selectStep === 1 && c.i === G.selectP1) {
+      // 2P の選択中: 1P が選んだカードに目印(右上)
+      rr(c.x + c.w - 44, c.y + 8, 36, 24, 8); ctx.fillStyle = '#ff7a80'; ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+      label('1P', c.x + c.w - 26, c.y + 20.5, 15, '#ffffff', 'center');
     }
     ctx.restore();
   }
@@ -2827,7 +2987,8 @@ function render() {
   ctx.setTransform(K, 0, 0, K, 0, 0);
   drawBackground();
   // 画面シェイク(連鎖・必殺): 背景は固定のまま、手前だけ揺らす。残りフレームに比例して減衰
-  if (G.shakeT > 0) {
+  // 一時停止中は揺らさない(残り時間も tick 側で止まっている。オーバーレイのボタン位置とタップ判定を一致させる)
+  if (G.shakeT > 0 && !G.paused) {
     const a = G.shakeAmp * G.shakeT / G.shakeMax;
     ctx.translate((Math.random() * 2 - 1) * a, (Math.random() * 2 - 1) * a);
   }
@@ -2837,6 +2998,7 @@ function render() {
     for (const f of G.players) { drawField(f); if (isVs()) drawVsSide(f); else drawSide(f); }
     if (isVs()) drawVsCenter();
     if (G.phase === 'gameover') drawGameOver();
+    if (G.paused && G.phase === 'playing') drawPaused();
   }
   // 全消しのフラッシュ(金白): 揺れの外・最前面。短く減衰
   if (G.flashT > 0) {
@@ -2899,9 +3061,7 @@ function clearInputs() {
 
 function chooseMode(mode) {
   if (G.phase !== 'title') return;
-  if (mode === 'ladder') { goSelect('ladder'); return; }
-  if (mode === 'solo') { goSelect('solo'); return; }   // ひとり用もキャラ選択を経由する
-  startMode(mode, { cpuLevel: G.cpuLevel });
+  goSelect(mode);   // 全モードとも、開始前にキャラ選択を経由する
 }
 function endRetry() {
   if (G.phase !== 'gameover' || G.goTimer < GAMEOVER_LOCK) return;
@@ -2909,8 +3069,10 @@ function endRetry() {
   if (L && G.winner === 0) {          // 勝ち抜き: 勝てば次の相手へ。全員ぬきなら最初から(勝ち抜き数はリセット)
     if (L.champion) { L.pos = 0; L.wins = 0; L.champion = false; } else L.pos++;
   }                                   // 負け(引き分け含む)は同じ相手に再戦
-  // ひとり用は選んだキャラのまま もういちど(勝ち抜きに me を渡すと記録がリセットされるので solo だけ)
-  startMode(G.mode, G.mode === 'solo' ? { cpuLevel: G.cpuLevel, me: G.players[0].char } : { cpuLevel: G.cpuLevel });
+  // 選んだキャラのまま もういちど(勝ち抜きに me を渡すと記録がリセットされるので、キャラの引き継ぎは solo / 通常対戦だけ)
+  if (G.mode === 'solo') startMode('solo', { cpuLevel: G.cpuLevel, me: G.players[0].char });
+  else if (G.mode === 'cpu' || G.mode === '2p') startMode(G.mode, { cpuLevel: G.cpuLevel, p1: G.players[0].char, p2: G.players[1].char });
+  else startMode(G.mode, { cpuLevel: G.cpuLevel });
 }
 function endMenu()  { if (G.phase === 'gameover' && G.goTimer >= GAMEOVER_LOCK) goTitle(); }
 
@@ -2933,7 +3095,7 @@ window.addEventListener('keydown', e => {
     if (i !== undefined || e.code === 'Escape') e.preventDefault();
     if (e.repeat) return;
     if (i !== undefined) { if (charSelectable(i)) { pressBounce('c' + i); pickChar(i); } }   // グレーアウト中のカードは無効
-    else if (e.code === 'Escape') { G.phase = 'title'; G.fadeAt = performance.now(); G.titleAt = G.fadeAt; setUiClass(); }
+    else if (e.code === 'Escape') selectBack();
     return;
   }
   if (G.phase === 'gameover') {
@@ -2943,6 +3105,9 @@ window.addEventListener('keydown', e => {
     else if (e.code === 'Escape') endMenu();
     return;
   }
+  // playing 中(この分岐に来るのは playing のみ): P / Esc で一時停止・再開
+  if (e.code === 'KeyP' || e.code === 'Escape') { e.preventDefault(); if (!e.repeat) togglePause(); return; }
+  if (G.paused) return;   // 停止中は移動キー等を受け付けない
   if (keyBinding(e.code)) e.preventDefault();
   if (e.repeat) return;
   pressKey(e.code, true);
@@ -2968,6 +3133,11 @@ canvas.addEventListener('pointerdown', e => {
   e.preventDefault();
   const [x, y] = toLogical(e);
   G.hover = [x, y];
+  if (G.paused && G.phase === 'playing') {   // 停止中は再開ボタンだけ反応する
+    const pb = pauseButtons();
+    if (hitRect(pb.resume, x, y)) { pressBounce('resume'); togglePause(); }
+    return;
+  }
   if (G.phase === 'title') {
     for (const b of titleButtons()) {
       if (!hitRect(b, x, y)) continue;
@@ -2981,7 +3151,7 @@ canvas.addEventListener('pointerdown', e => {
       if (!hitRect(c, x, y)) continue;
       if (c.id !== 'back' && !charSelectable(c.i)) return;   // グレーアウト中のカードはタップしても何も起きない
       pressBounce(c.id);
-      if (c.id === 'back') { G.phase = 'title'; G.fadeAt = performance.now(); G.titleAt = G.fadeAt; setUiClass(); }
+      if (c.id === 'back') selectBack();
       else pickChar(c.i);
       return;
     }
@@ -2997,6 +3167,17 @@ canvas.addEventListener('pointerdown', e => {
   btn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); initAudio(); setMuted(!G.muted); });
   btn.addEventListener('contextmenu', e => e.preventDefault());
 })();
+// 一時停止ボタン(DOM)
+(function () {
+  const btn = document.getElementById('pauseBtn');
+  if (!btn) return;
+  btn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); initAudio(); togglePause(); });
+  btn.addEventListener('contextmenu', e => e.preventDefault());
+})();
+// タッチ端末では pointerdown だけでは AudioContext が suspended のままになることがあるため、
+// pointerup / click でも初期化を試みる(initAudio は冪等)
+window.addEventListener('pointerup', () => initAudio());
+window.addEventListener('click', () => initAudio());
 
 // 必殺ボタンの見た目: ゲージ満タンなら光る / それ以外は暗い(押しても何も起きない)
 const spButtons = Array.from(document.querySelectorAll('.btn[data-act="special"]'));
@@ -3010,6 +3191,7 @@ function updateSpecialButtons() {
 
 // タッチボタン: 指ごとに pointerId を管理し、各ボタンが対象プレイヤー(data-p)へ入力を送る
 function uiPress(p, name, down) {
+  if (G.paused) return;   // 停止中はタッチボタンを受け付けない
   if (down && G.phase !== 'playing') return;
   if (isCpuMode() && p === 1) return;   // CPU戦(勝ち抜き含む)の2P側は CPU だけが操作する
   inputField(G.players[p], name, down);
@@ -3175,7 +3357,7 @@ function getState() {
     next: f.next.map(p => p.slice()),
     resolving: G.phase === 'playing' && (f.sub === 'drop' || f.sub === 'clear'),
     muted: G.muted,
-    mode: G.mode, selectMode: G.selectMode,
+    mode: G.mode, selectMode: G.selectMode, selectStep: G.selectStep, selectP1: G.selectP1, paused: G.paused,
     char: f.char, gauge: f.gauge, gaugeFull: f.gauge >= GAUGE_MAX,
     assist: assistState(f),
   };
@@ -3226,6 +3408,7 @@ window.__poyo = {
   getState,
   getVsState,
   getLadder,
+  audioState() { return { ctx: actx ? actx.state : null, bgmPlaying: !!bgmTimer, track: bgmTrack, muted: G.muted, paused: G.paused }; },
   debug: {
     getLadder,
     selectChar(i) { if (G.phase === 'title') goSelect(); pickChar(i | 0); },   // 勝ち抜きの文脈(従来どおり)
@@ -3246,6 +3429,7 @@ window.__poyo = {
       setUiClass();                              // ひとり用の必殺ボタン表示(.cheat)を追随させる
     },
     setMuted(b) { setMuted(!!b); },
+    togglePause() { togglePause(); },
     start() { startGame(); },
     startMode(mode, opts) { startMode(mode, opts); },
     setCpuLevel(n) { setCpuLevel(n); },
