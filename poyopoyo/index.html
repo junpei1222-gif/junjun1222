@@ -229,7 +229,7 @@ const FRAME_MS = 1000 / 60;           // 1論理フレーム
 const SQUISH_FRAMES = 22;             // 着地で潰れて、ぷるんと戻るまでの時間(減衰振動)
 const CLEAR_FRAMES = 42;             // 消える前の点滅時間
 const GAMEOVER_LOCK = 45;             // ゲームオーバー直後の誤操作防止
-const QUICK_TURN_FRAMES = 18;         // ダブルタップ入替受付: 回転ボタンの前回押下から次の押下までの猶予(0.3秒)
+const QUICK_TURN_FRAMES = 18;         // ダブルタップ入替受付: 回転ボタンの前回押下から次の押下までの猶予(0.3秒)。入替は回転できないときだけ発動する
 const WAIT_FRAMES = 16;               // 組の解決が終わってから次の組が出るまでの間(約270ms)
 const DANGER_HEIGHT = 9;              // いずれかの列がこの高さ以上なら「危険」(落下中の組が汗をかく)
 const FADE_FRAMES = 22;               // 画面遷移のフェード時間
@@ -1026,35 +1026,41 @@ function rotate(f, dir) { // dir: +1=右(時計回り) -1=左
   if (f.fall.noRot) return false;   // 回転不可(相手のきいろぼ): 押下記録も付けない(ダブルタップ入替も出ない)
   const fl = f.fall, nr = (fl.rot + dir + 4) % 4, d = DIRS[nr];
   const wasGrounded = !placeable(f, fl.ax, fl.ay + 1, fl.rot);
-  // ダブルタップ入替: 同じ回転ボタンを短時間に2回連続で押すと、1回目の回転の成否や隙間の有無にかかわらず
-  // 軸と子の色を入れ替える(プレイヤーのみ)。縦組なら上下、横組なら左右の中身がその場で入れ替わる。
-  // 組の位置・向き・占める2マスは変わらないので置ける判定は不要 (軸を子のマスへ移す方式では見た目の上下が変わらないため、色の交換で実現する)。
-  // 逆方向の押下は「回し直し」として通常回転になる(方向が違う場合は入替にしない)。
-  // 発動したら押下記録はリセットする(続く3回目は通常回転から数え直す)
-  if (!isCpuSeat(f) && fl.lastRotDir === dir && G.frame - fl.lastRotAt <= QUICK_TURN_FRAMES) {
-    [fl.ca, fl.cb] = [fl.cb, fl.ca];
-    fl.lastRotAt = -1e9; fl.lastRotDir = 0;
-    afterAdjust(f, wasGrounded); sfx.rotate();
-    return true;
-  }
   // 簡易ウォールキック: そのまま → 子の向きと逆に軸をずらす → 左右±1 → 上
+  // まず適用できる候補を探す(この時点ではまだ盤面を変えない)。入替の発動条件に「回転できるか」が必要なため
   const tries = rotKicks(d);
-  let capped = false; // 設置可能な候補が猶予リセット上限で棄却されたか
+  let kick = null, capped = false; // capped: 設置可能な候補が猶予リセット上限で棄却されたか
   for (const [sx, sy] of tries) {
     if (placeable(f, fl.ax + sx, fl.ay + sy, nr)) {
       // 接地した組を浮かせる回転(床キックで軸が上がる場合を含む)は猶予リセットを消費する。
       // 上限到達後はそのような回転を成立させない(接地したまま浮かない回転・空中の回転は従来どおり)
       const lifts = wasGrounded && placeable(f, fl.ax + sx, fl.ay + sy + 1, nr);
       if (lifts && fl.resets >= MAX_LOCK_RESETS) { capped = true; continue; }
-      fl.ax += sx; fl.ay += sy; fl.rot = nr; // 落下カウンター(cnt)は回転ではリセットしない
-      fl.lastRotAt = G.frame; fl.lastRotDir = dir; // 押下を記録(成功でもダブルタップ判定の1回目になる)
-      afterAdjust(f, wasGrounded); sfx.rotate();
-      return true;
+      kick = [sx, sy];
+      break;
     }
+  }
+  // ダブルタップ入替 (本人の指示 2026-12-10 で発動条件を変更): 同じ回転ボタンを短時間に2回連続で押しても、
+  // 回転できる状況なら通常回転を優先し、狭い場所などで回転できないときに限って軸と子の色を入れ替える(プレイヤーのみ)。
+  // 縦組なら上下、横組なら左右の中身がその場で入れ替わる。組の位置・向き・占める2マスは変わらないので置ける判定は不要
+  // (軸を子のマスへ移す方式では見た目の上下が変わらないため、色の交換で実現する)。
+  // 逆方向の押下は「回し直し」として通常回転になる(方向が違う場合は入替にしない)。
+  // 発動したら押下記録はリセットする(続く3回目は通常回転から数え直す)
+  if (!kick && !capped && !isCpuSeat(f) && fl.lastRotDir === dir && G.frame - fl.lastRotAt <= QUICK_TURN_FRAMES) {
+    [fl.ca, fl.cb] = [fl.cb, fl.ca];
+    fl.lastRotAt = -1e9; fl.lastRotDir = 0;
+    afterAdjust(f, wasGrounded); sfx.rotate();
+    return true;
+  }
+  if (kick) {
+    fl.ax += kick[0]; fl.ay += kick[1]; fl.rot = nr; // 落下カウンター(cnt)は回転ではリセットしない
+    fl.lastRotAt = G.frame; fl.lastRotDir = dir; // 押下を記録(成功でもダブルタップ判定の1回目になる)
+    afterAdjust(f, wasGrounded); sfx.rotate();
+    return true;
   }
   // 設置可能な候補が上限で棄却されただけなら「回転失敗」ではない: 押下としても記録しない
   if (capped) return false;
-  fl.lastRotAt = G.frame; fl.lastRotDir = dir; // 失敗も押下として記録(次の同方向の押下でダブルタップ入替になる)
+  fl.lastRotAt = G.frame; fl.lastRotDir = dir; // 失敗も押下として記録(次の同方向の押下で、回転できなければダブルタップ入替になる)
   return false;
 }
 
