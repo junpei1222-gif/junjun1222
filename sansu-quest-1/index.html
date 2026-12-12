@@ -89,6 +89,7 @@ button{font-family:inherit;cursor:pointer}
 .enemy-pos.chestmode{pointer-events:auto}   /* 宝箱モードだけ敵（宝箱）スプライトのクリックで開けられる */
 .shadow{position:absolute;left:12%;right:12%;bottom:-2%;height:9%;border-radius:50%;background:rgba(10,8,30,.4)}
 .hero-pos svg,.enemy-body svg{width:100%;height:100%;display:block;overflow:visible}
+.enemy-body img.bossimg{width:100%;height:100%;display:block;object-fit:contain;object-position:50% 100%;-webkit-user-drag:none;user-select:none}   /* rev23：四天王・大魔王のドット絵（枠は従来の敵表示枠。足元をそろえる） */
 .enemy-body,.hero-idle,.enemy-idle{position:absolute;inset:0}
 .hero-idle,.enemy-idle{transform-origin:50% 100%;animation:idle 2.4s ease-in-out infinite}
 .hero-idle{animation-delay:-.8s;animation-duration:2.1s}
@@ -529,6 +530,7 @@ button{font-family:inherit;cursor:pointer}
 .scard .s-num{font-weight:900;font-size:clamp(10px,2vmin,14px);color:#ffd77a;letter-spacing:.06em}
 .scard .s-art{height:clamp(46px,10vmin,84px);display:flex;justify-content:center}
 .scard .s-art svg{height:100%;aspect-ratio:1}
+.scard .s-art img.bossimg,.fcard .f-art img.bossimg{height:100%;width:auto;max-width:100%;object-fit:contain;display:block;-webkit-user-drag:none;user-select:none}   /* rev23：ボスカードのドット絵 */
 .scard .s-name{font-weight:900;font-size:clamp(11px,2.5vmin,17px);font-style:italic;color:#fff;text-shadow:0 2px 0 #000;line-height:1.2}
 .scard .s-info{font-weight:800;font-size:clamp(8px,1.6vmin,11px);color:#cfd8ff;line-height:1.35}
 .scard.cleared{box-shadow:0 0 0 2px #4a5163,0 0 0 3px #3fe07a,0 5px 0 #05060f}
@@ -554,6 +556,11 @@ button{font-family:inherit;cursor:pointer}
 
 /* 装備選択・店 */
 .eq-grid{display:grid;grid-template-columns:1fr 1fr;gap:clamp(8px,2vmin,18px);margin:8px 0}
+.eq-grid.three{grid-template-columns:repeat(3,1fr)}   /* 魔人のクリスタル：合成する／付け替える／やめておく の3択 */
+.eq-card.disabled{filter:grayscale(.85) brightness(.6)}
+.crystal-chip{display:flex;align-items:center;gap:5px;min-width:0;background:rgba(8,10,28,.76);border:2px solid #b07aff;border-radius:6px;padding:2px 8px;font-weight:900;font-size:clamp(10px,2.2vmin,15px);color:#e8d4ff;white-space:nowrap;pointer-events:none;box-shadow:0 0 6px #b07aff55}
+.crystal-chip b{color:#ffe27a}
+.crystal-gem{display:inline-block;width:.8em;height:1em;background:linear-gradient(135deg,#f0e0ff,#a060ff 55%,#5a2aa8);clip-path:polygon(50% 0,100% 35%,80% 100%,20% 100%,0 35%);flex:0 0 auto}
 .eq-card{border:none;color:var(--ink);background:linear-gradient(#2a2e42,#171926);border-radius:10px;padding:clamp(6px,1.4vmin,12px);
   box-shadow:0 0 0 2px #4a5163,0 6px 0 #05060f;display:flex;flex-direction:column;align-items:center;gap:3px;transition:transform .08s}
 .eq-card.new{box-shadow:0 0 0 2px #4a5163,0 0 0 4px var(--gold),0 6px 0 #05060f}
@@ -991,7 +998,7 @@ button{font-family:inherit;cursor:pointer}
       <h2 class="sec-title" id="cmp-title">くらべてみよう</h2>
       <div class="cmp-grid" id="cmp-grid"></div>
       <div class="cmp-rows" id="cmp-rows"></div>
-      <div class="sub-row"><button class="big-btn" id="btn-cmp-buy" type="button" style="font-size:clamp(14px,3.4vmin,26px)">かう</button><button class="ghost-btn" id="btn-cmp-cancel" type="button">かわない</button></div>
+      <div class="sub-row"><button class="big-btn" id="btn-cmp-fuse" type="button" style="font-size:clamp(14px,3.4vmin,26px);display:none">ごうせいする</button><button class="big-btn" id="btn-cmp-buy" type="button" style="font-size:clamp(14px,3.4vmin,26px)">かう</button><button class="ghost-btn" id="btn-cmp-cancel" type="button">かわない</button></div>
     </div></div>
   </div>
   <!-- 一時停止 -->
@@ -1034,6 +1041,7 @@ button{font-family:inherit;cursor:pointer}
   <div class="save-warn" id="save-warn" role="alert" hidden>⚠ セーブできませんでした！ いまの すすみぐあいは のこらないかも（ブラウザの ほぞんが ゆるされているか たしかめてね）</div>
 </div>
 
+<!--BOSSIMG-DATA-->
 <script>
 'use strict';
 /* =====================================================================
@@ -1265,13 +1273,13 @@ const MONSTERS = {
   metal_almiraj: { id: 'metal_almiraj', name: 'はぐれスライム', book: 3, tier: 'normal', shape: 'slime', color: '#c8d0dc', color2: '#6a7488', metal: true, special: { name: 'はぐれタックル', mult: 1.5 } },
   // --- rev19：大魔王（旧 rev8 ラスボス「やみの りゅうおう」を置き換え。id は overlord のまま）。HPは flatHp 9999 固定。見た目は rev8 と同じ（ドラゴンの色違い＋王冠＋もや）。
   //   通常の反撃・従来の敵スペシャルは行わない（special なし）。攻撃手段は大技（BALANCE.daimaou）と、その初回発動後の先制攻撃＋時間短縮だけ。攻撃力（BALANCE.finalBoss.attack）は表示・互換用 ---
-  overlord: { id: 'overlord', name: 'だいまおう', book: 20, tier: 'strong', shape: 'dragon', color: '#3a2468', color2: '#150a2e', scale: 1.4, finalBoss: true, flatHp: 9999 },
+  overlord: { id: 'overlord', name: '魔人', book: 20, tier: 'strong', shape: 'dragon', color: '#3a2468', color2: '#150a2e', scale: 1.4, finalBoss: true, flatHp: 9999 },
   // --- rev19：四天王（rev21：各ワールドの隠しステージのボス・ラストダンジョンのフロア0〜3）。HPは flatHp 1000 固定・攻撃は通常のボス式。world＝担当ワールド。
   //   既存 shape の色違い＋王冠（crownTop）。常時能力（BALANCE.tennou）が攻撃手段のすべてなので special は持たない ---
-  fire_tennou:  { id: 'fire_tennou',  name: 'ほのおの してんのう', book: 15, tier: 'strong', shape: 'dragon',   color: '#e8402a', color2: '#8a1a10', scale: 1.2,  tennou: true, world: 'add', elem: 'fire',  flatHp: 1000 },
-  water_tennou: { id: 'water_tennou', name: 'みずの してんのう',   book: 15, tier: 'strong', shape: 'slime',    color: '#3a7aff', color2: '#1a3aa8', scale: 1.25, tennou: true, world: 'sub', elem: 'water', flatHp: 1000, crown: true },
-  wind_tennou:  { id: 'wind_tennou',  name: 'かぜの してんのう',   book: 15, tier: 'strong', shape: 'griffin',  color: '#4fc86a', color2: '#1f7a3a', scale: 1.2,  tennou: true, world: 'mul', elem: 'wind',  flatHp: 1000 },
-  earth_tennou: { id: 'earth_tennou', name: 'つちの してんのう',   book: 15, tier: 'strong', shape: 'minotaur', color: '#8a5a2a', color2: '#4a2e12', scale: 1.2,  tennou: true, world: 'div', elem: 'earth', flatHp: 1000 }
+  fire_tennou:  { id: 'fire_tennou',  name: '炎の魔人', book: 15, tier: 'strong', shape: 'dragon',   color: '#e8402a', color2: '#8a1a10', scale: 1.2,  tennou: true, world: 'add', elem: 'fire',  flatHp: 1000 },
+  water_tennou: { id: 'water_tennou', name: '氷の魔人',   book: 15, tier: 'strong', shape: 'slime',    color: '#3a7aff', color2: '#1a3aa8', scale: 1.25, tennou: true, world: 'sub', elem: 'water', flatHp: 1000, crown: true },
+  wind_tennou:  { id: 'wind_tennou',  name: '風の魔人',   book: 15, tier: 'strong', shape: 'griffin',  color: '#4fc86a', color2: '#1f7a3a', scale: 1.2,  tennou: true, world: 'mul', elem: 'wind',  flatHp: 1000 },
+  earth_tennou: { id: 'earth_tennou', name: '土の魔人',   book: 15, tier: 'strong', shape: 'minotaur', color: '#8a5a2a', color2: '#4a2e12', scale: 1.2,  tennou: true, world: 'div', elem: 'earth', flatHp: 1000 }
 };
 // rev19：ワールド → そのワールドの四天王（rev21：隠しステージのボス。ラストダンジョンにも出る）
 const TENNOU_BY_WORLD = { add: 'fire_tennou', sub: 'water_tennou', mul: 'wind_tennou', div: 'earth_tennou' };
@@ -1410,7 +1418,7 @@ const HIDDEN_INDEX = FINAL_INDEX + 1;
 const HIDDEN_THEME = { fire: 'volcano', water: 'sea', wind: 'sky', earth: 'cave' };
 const HIDDEN_STAGE_BY_WORLD = {};
 Object.keys(TENNOU_BY_WORLD).forEach(w => {
-  HIDDEN_STAGE_BY_WORLD[w] = Object.assign(stageDef('してんのうの すみか', 11, STAGES.map(s => s.boss), TENNOU_BY_WORLD[w], HIDDEN_THEME[MONSTERS[TENNOU_BY_WORLD[w]].elem]), { hidden: true, world: w });
+  HIDDEN_STAGE_BY_WORLD[w] = Object.assign(stageDef('魔人の すみか', 11, STAGES.map(s => s.boss), TENNOU_BY_WORLD[w], HIDDEN_THEME[MONSTERS[TENNOU_BY_WORLD[w]].elem]), { hidden: true, world: w });
 });
 // ステージ番号 → ステージ定義（0〜11 は STAGES、FINAL_INDEX はラスボス、HIDDEN_INDEX はいまのワールドの隠しステージ。範囲外は undefined）
 function stageAt(i) { return i === FINAL_INDEX ? FINAL_STAGE : i === HIDDEN_INDEX ? HIDDEN_STAGE_BY_WORLD[currentWorld()] : STAGES[i]; }
@@ -1473,20 +1481,51 @@ function createHero(companionId) {
   return {
     level: 1, xp: 0, hp: s.maxHp, maxHp: s.maxHp, attack: s.attack, defense: s.defense,
     stones: BALANCE.startStones, weapon: START_WEAPON, shield: START_SHIELD, ring: null, ringUses: null, herbs: 0,
+    crystals: 0, ringBonus: {},   // 魔人のクリスタルの所持数／指輪ごとの合成ボーナス（{ 指輪id: 増えた上限 }。装備を外しても消えない）
     companion: cid, buffs: []
   };
 }
 // rev13：指輪の入手（宝箱・店・選択画面すべてここ経由）。装備して残り回数を満タン（ringMaxUses）に戻す。id が null なら指輪なし（ringUses も null）
 // rev20：指輪ごとの使用回数の上限。ITEMS[id].maxUses（伝説の指輪＝9）があればそれ、なければ BALANCE.ringMaxUses（3）。未知の id でも 3
-function ringMaxOf(id) { return (own(ITEMS, id) && ITEMS[id].maxUses) || BALANCE.ringMaxUses; }
+// 魔人のクリスタル合成：指輪ごとの「基本の上限」＋合成ボーナスが実際の上限。BALANCE には入れない（BALANCE を丸ごと比較する既存 probe を壊さないため）
+const RING_FUSION = { gain: 3, capNormal: 9, capLegend: 12, crystalMax: 99 };   // gain＝1回の合成で増える上限（残りも同じだけ増える）／cap＝合成で届く上限の天井／crystalMax＝所持数の上限（セーブ検証と同じ）
+function ringBaseMaxOf(id) { return (own(ITEMS, id) && ITEMS[id].maxUses) || BALANCE.ringMaxUses; }   // 合成ボーナスを含まない基本の上限（rev20 までの ringMaxOf と同じ）
+function ringCapOf(id) { return own(ITEMS, id) && ITEMS[id].kind === 'legend' ? RING_FUSION.capLegend : RING_FUSION.capNormal; }   // 合成で届く上限の天井（伝説の指輪 12・ほか 9）
+function ringBonusMaxOf(id) { return Math.max(0, ringCapOf(id) - ringBaseMaxOf(id)); }   // 保存できる合成ボーナスの最大（その指輪の天井 − 基本の上限）
+// M1：合成ボーナスとして正しい値＝0 より大きい整数で、RING_FUSION.gain（合成1回分）の倍数。通常の指輪は 3・6、伝説の指輪は 3 だけが実際に届く（天井超過は ringBonusMaxOf で丸める）
+function validRingBonusValue(v) { return isInt(v) && v > 0 && v % RING_FUSION.gain === 0; }
+function ringBonusOf(hero, id) { const b = hero && hero.ringBonus && own(hero.ringBonus, id) ? hero.ringBonus[id] : 0; return validRingBonusValue(b) ? Math.min(b, ringBonusMaxOf(id)) : 0; }
+// 指輪の上限（回数）。hero を省略すると今の勇者（state.hero）の合成ボーナスを含む。合成していなければ従来どおり（通常の指輪 3・伝説の指輪 9）
+function ringMaxOf(id, hero) { return ringBaseMaxOf(id) + ringBonusOf(hero === undefined ? state.hero : hero, id); }
+// L1（表示専用）：指輪の説明文にある「（3かい つかうと こわれる）」の回数を、合成ボーナスを含む実効上限に差し替える。ITEMS の desc 自体は変えない。指輪以外・該当の文言がないときはそのまま
+function ringDescOf(d, hero) { return d && d.type === 'ring' && typeof d.desc === 'string' ? d.desc.replace(/（\d+(かい[^）]*こわれる）)/, '（' + ringMaxOf(d.id, hero) + '$1') : (d ? d.desc : ''); }
+function crystalsOf(hero) { hero = hero || state.hero; return hero && isInt(hero.crystals) && hero.crystals > 0 ? Math.min(hero.crystals, RING_FUSION.crystalMax) : 0; }
+// 合成できるか：装備中の指輪 id がその指輪であり、クリスタルが1個以上あり、上限が天井に届いていない（これ以上合成できないときは false）
+function canFuseRing(hero, id) {
+  hero = hero || state.hero;
+  return !!hero && !!id && hero.ring === id && own(ITEMS, id) && ITEMS[id].type === 'ring' && crystalsOf(hero) >= 1 && ringMaxOf(id, hero) + RING_FUSION.gain <= ringCapOf(id);
+}
+// 合成する（クリスタル1個消費・上限 +3・残り +3）。できなければ { ok:false, reason }
+function fuseRing(hero) {
+  hero = hero || state.hero;
+  if (!hero || !hero.ring) return { ok: false, reason: 'noring' };
+  if (crystalsOf(hero) < 1) return { ok: false, reason: 'crystal' };
+  if (!canFuseRing(hero, hero.ring)) return { ok: false, reason: 'cap' };
+  const id = hero.ring, before = hero.ringUses;
+  hero.crystals = crystalsOf(hero) - 1;
+  if (!hero.ringBonus) hero.ringBonus = {};
+  hero.ringBonus[id] = ringBonusOf(hero, id) + RING_FUSION.gain;
+  hero.ringUses = Math.min(ringMaxOf(id, hero), (isInt(before) && before >= 1 ? before : ringMaxOf(id, hero) - RING_FUSION.gain) + RING_FUSION.gain);
+  return { ok: true, ringId: id, max: ringMaxOf(id, hero), usesLeft: hero.ringUses, crystals: hero.crystals };
+}
 function setRing(hero, id) {
   hero.ring = id || null;
-  hero.ringUses = id ? ringMaxOf(id) : null;
+  hero.ringUses = id ? ringMaxOf(id, hero) : null;   // 付け替え・入手では、その指輪の合成ボーナスを含む上限まで満タン（ボーナスは指輪ごとに保存され、外しても消えない）
 }
 // rev13：指輪を1回分消費する。壊れたら（残り0）手放して true を返す。残り回数が異常値でも満タンから数える
 function consumeRing(hero) {
   if (!hero.ring) return false;
-  const left = (isInt(hero.ringUses) && hero.ringUses >= 1 ? hero.ringUses : ringMaxOf(hero.ring)) - 1;   // rev20：満タン既定値は指輪ごとの上限
+  const left = (isInt(hero.ringUses) && hero.ringUses >= 1 ? hero.ringUses : ringMaxOf(hero.ring, hero)) - 1;   // rev20：満タン既定値は指輪ごとの上限
   if (left <= 0) { hero.ring = null; hero.ringUses = null; return true; }
   hero.ringUses = left;
   return false;
@@ -1575,7 +1614,8 @@ function resetState(keepHero) {
   Object.assign(state, {
     phase: 'title',          // title / worldSelect / stageSelect / battle / chest / shop / equip / stageClear / gameOver
     world,                   // rev8：いま選んでいるワールド（add / sub / mul / div）
-    finalAppeared: false,    // rev8：今回のボス撃破で「ラスボスが現れた」（4ワールド目の S12 を初めてクリアした）瞬間だけ true
+    crystalGained: 0,        // 魔人を倒して「魔人のクリスタル」を手に入れた個数（クリア画面で一度だけ知らせて 0 に戻す。セーブしない）
+    finalAppeared: false,  // rev8：今回のボス撃破で「ラスボスが現れた」（4ワールド目の S12 を初めてクリアした）瞬間だけ true
     stageIndex: null, floorIndex: 0, floorCount: 0,
     hero, enemy: null, problem: null, input: '',
     timeLeft: 0, timeLimit: 0, slowNext: false, curSlow: false, locked: false, paused: false,
@@ -1609,9 +1649,24 @@ function serializeSave() {
   });
   return { v: BALANCE.save.version, level: h.level, xp: h.xp, stones: h.stones, weapon: h.weapon, shield: h.shield,
     herbs: h.herbs, ring: h.ring || null, ringUses: h.ring ? h.ringUses : null, companion: h.companion, hp: h.hp, worlds: worlds, finalCleared: !!state.progress.finalCleared,
+    crystals: crystalsOf(h), ringBonus: normalizeRingBonus(h.ringBonus),   // 魔人のクリスタルの所持数・指輪ごとの合成ボーナス（0 の指輪は書かない）。旧セーブにはこの2項目が無い（読み込み側で 0／{} 扱い）
     tennouMig: 1 };   // rev21.1：tennouDown の移行済みマーカー（これが無いセーブは rev21.1 未満。読み込み時に一度だけ tennouDown を false へ戻す）
 }
 const isInt = v => typeof v === 'number' && Number.isInteger(v);
+// 合成ボーナス { 指輪id: 増えた上限 } の正規化：未知の指輪・整数でない・0以下の項目は捨て、天井（ringBonusMaxOf）を超える分は天井に丸める。壊れていてもセーブ全体は無効にしない（クリスタル・ボーナスは「無かったこと」にして進行を守る）
+function normalizeRingBonus(raw) {
+  const out = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  RING_IDS.forEach(id => { if (own(raw, id) && validRingBonusValue(raw[id]) && ringBonusMaxOf(id) > 0) out[id] = Math.min(raw[id], ringBonusMaxOf(id)); });   // M1：gain の倍数でない値（+1・+4 など）は発生しえないので捨てる
+  return out;
+}
+// H1：ringBonus が「壊れて捨てられた」と言えるか（equipped の指輪 id について）。undefined（旧セーブ）・正しい値・0・項目なし（{} は新セーブが「合成なし」として普通に書く）は壊れていない扱い
+//   → 壊れていない場合の ringUses 超過は従来どおり不正（改ざん）。オブジェクトでない（null・文字列・数値・配列）／その指輪の項目が正しくない値（文字列・小数・負・3 の倍数でない）のときだけ「壊れた」
+function ringBonusDamaged(raw, id) {
+  if (raw === undefined) return false;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return true;
+  return own(raw, id) && raw[id] !== 0 && !validRingBonusValue(raw[id]);
+}
 // セーブの成否（画面の警告用）。保存を試みて失敗したら failed=true、成功したら false に戻る。state には入れない（リセットで消えないように）
 const saveStatus = { failed: false };
 function saveFailed() { return saveStatus.failed; }
@@ -1628,11 +1683,18 @@ function validateSave(o) {
   if (!isInt(o.herbs) || o.herbs < 0 || o.herbs > BALANCE.herbMax) return null;
   if (o.ring !== null && (typeof o.ring !== 'string' || RING_IDS.indexOf(o.ring) < 0 || !own(ITEMS, o.ring) || ITEMS[o.ring].type !== 'ring')) return null;
   // rev13：ringUses は任意項目。指輪ありで項目なし（旧セーブ）→ 残り満タン。指輪ありで項目あり → 1〜その指輪の上限（ringMaxOf）の整数。指輪なしなら無視（null）
+  // 魔人のクリスタル・合成ボーナスは任意項目（旧セーブには無い → クリスタル0個・ボーナスなし）。壊れた値は 0／捨てる（上の normalizeRingBonus）
+  const crystals = isInt(o.crystals) && o.crystals > 0 ? Math.min(o.crystals, RING_FUSION.crystalMax) : 0;
+  const ringBonus = normalizeRingBonus(o.ringBonus);
   let ringUses = null;
   if (o.ring !== null) {
-    // rev20：上限は指輪ごと（既存の指輪 3・伝説の指輪 9）
-    if (o.ringUses === undefined || o.ringUses === null) ringUses = ringMaxOf(o.ring);
-    else if (isInt(o.ringUses) && o.ringUses >= 1 && o.ringUses <= ringMaxOf(o.ring)) ringUses = o.ringUses;
+    // rev20：上限は指輪ごと（既存の指輪 3・伝説の指輪 9）。合成ボーナスがあればその分だけ上限が高い（ボーナスは先に読んだ値で判定。state.hero は見ない）
+    const maxUses = ringBaseMaxOf(o.ring) + (own(ringBonus, o.ring) ? ringBonus[o.ring] : 0);
+    if (o.ringUses === undefined || o.ringUses === null) ringUses = maxUses;
+    else if (isInt(o.ringUses) && o.ringUses >= 1 && o.ringUses <= maxUses) ringUses = o.ringUses;
+    // H1：合成ボーナスが壊れて捨てられたせいで残り回数が復元後の上限を超えたときは、セーブ全体を無効にせず上限に丸めて救済する。
+    //   救済は「ボーナスが壊れている」かつ「回数がその指輪の天井（ringCapOf）以内の整数」のときだけ。壊れていない {} や正しい値のまま上限を超える回数、天井超え・0以下・小数は従来どおり不正（改ざん検出の線引きは不変）
+    else if (isInt(o.ringUses) && o.ringUses > maxUses && o.ringUses <= ringCapOf(o.ring) && ringBonusDamaged(o.ringBonus, o.ring)) ringUses = maxUses;
     else return null;
   }
   if (!own(COMPANIONS, o.companion)) return null;
@@ -1662,7 +1724,7 @@ function validateSave(o) {
       worlds[w] = rec;
     }
   }
-  return { level: o.level, xp: o.xp, stones: o.stones, weapon: o.weapon, shield: o.shield, herbs: o.herbs, ring: o.ring, ringUses, companion: o.companion, hp: o.hp === undefined ? null : o.hp, worlds, finalCleared, migrated };
+  return { level: o.level, xp: o.xp, stones: o.stones, weapon: o.weapon, shield: o.shield, herbs: o.herbs, ring: o.ring, ringUses, crystals, ringBonus, companion: o.companion, hp: o.hp === undefined ? null : o.hp, worlds, finalCleared, migrated };
 }
 // 1ワールド分の記録 { cleared, shopDue, shopSession, tennouDown }（または旧形式のセーブ本体）の検証。cleared が壊れていれば null（セーブ全体を無効にする）
 // tennouMig：セーブに移行済みマーカー（tennouMig: 1）があるか（rev21.1）
@@ -1739,7 +1801,7 @@ function loadGame() {
   if (!d) return { ok: false, reason: safeGet() == null ? 'none' : 'corrupt' };
   resetState(false);
   const h = createHero(d.companion);
-  Object.assign(h, { level: d.level, xp: d.xp, stones: d.stones, weapon: d.weapon, shield: d.shield, herbs: d.herbs, ring: d.ring, ringUses: d.ringUses });
+  Object.assign(h, { level: d.level, xp: d.xp, stones: d.stones, weapon: d.weapon, shield: d.shield, herbs: d.herbs, ring: d.ring, ringUses: d.ringUses, crystals: d.crystals, ringBonus: Object.assign({}, d.ringBonus) });
   // rev12 レビュー対応：旧カーブで保存された xp が新しい必要量を超えていたら、読み込み時に静かに精算してレベルへ回す（表示・演出・回復なし）。
   //   これをしないと「EXP 111 / 17」の表示や、最初の撃破での大量レベルアップ表示が起きる。Lv99（levelCap）では止まる。精算してからステータスを再計算する（下の applyCompanionStats）
   while (h.level < BALANCE.hero.levelCap && h.xp >= xpNeeded(h.level)) { h.xp -= xpNeeded(h.level); h.level += 1; }
@@ -2337,7 +2399,7 @@ function worldStatus(worldId) {
 function finalUnlocked() { return WORLD_IDS.every(w => worldStatus(w).tennou) || state.progress.finalCleared === true; }
 /* ---------- rev22：エンディング（ラスボス撃破後。一時状態でセーブには含めない） ---------- */
 const ENDING_PAGES = [
-  'だいまおうは ひかりに つつまれ、きえていった……',
+  '魔人は ひかりに つつまれ、きえていった……',
   'せかいに あさが もどってきた。そらには にじが かかり、まちの ひとびとは えがおに なった。',
   'ゆうしゃと なかまたちは、かずの まほうで せかいを すくった。たしざん・ひきざん・かけざん・わりざん―― ぜんぶ、キミが といてきた まほうだ。',
   'ぼうけんは おわり。でも かずの まほうは、これからも キミの そばに あるよ。クリア おめでとう！'
@@ -2525,7 +2587,7 @@ function daimaouStatus(enemy) {
 function daimaouCountdownText(enemy) {
   const s = daimaouStatus(enemy);
   if (!s.active || s.firedOnce) return '';   // 大技は1回だけ：発動ずみならカウントダウンは出さない
-  return 'だいまおうの 大技まで あと' + s.turnsLeft + 'ターン（1かいだけ）';
+  return '魔人の 大技まで あと' + s.turnsLeft + 'ターン（1かいだけ）';
 }
 // 大魔王戦の1ターン（問題を1つ解決するたび。撃破時は呼ばない）：
 //   ① この問題に効いていた持続系の大技を消化（毒なら calcDamageTaken(99) のダメージ）して残りを1減らす → ② ターンを進め、3の倍数で、まだ発動していなければ大技を発動（1回の戦闘で1度だけ。持続系は次の問題から5問）
@@ -2637,6 +2699,9 @@ function chestChance(hero, floors) {
 function defeatEnemy(ev) {
   const hero = state.hero, enemy = state.enemy;
   ev.defeated = true; state.stats.defeated += 1;
+  // 魔人（旧・大魔王＝finalBoss）を倒すたびに「魔人のクリスタル」が1個（所持上限 RING_FUSION.crystalMax）。クリア記録のセーブ（下の recordClear）より前に足して、同じセーブに入れる。炎・氷・風・土の魔人（旧・四天王）では出ない
+  ev.crystal = 0;
+  if (enemy.finalBoss && enemy.isBoss && !state.mimicFight && crystalsOf(hero) < RING_FUSION.crystalMax) { hero.crystals = crystalsOf(hero) + 1; ev.crystal = 1; state.crystalGained = 1; }
   if (enemy.isBoss && !enemy.midBoss && !state.mimicFight) { state.bossDefeated = true; recordClear(state.stageIndex, true); }   // クリア記録はボスを倒した時点で確定（宝箱より前）。rev19：ラストダンジョンの四天王（midBoss）はクリアにしない（次のフロアへ）
   ev.xp = enemy.xp;
   ev.stones = gainStones(enemy.stones, hero);
@@ -2835,7 +2900,12 @@ function queueGain(kind, id) {
   const hero = state.hero;
   if (kind === 'ring') {
     if (!hero.ring) { setRing(hero, id); return 'auto'; }
-    if (hero.ring === id) { setRing(hero, id); return 'same'; }   // rev13：同じ指輪をもう1つ手に入れたら、残り回数が満タンにもどる
+    if (hero.ring === id) {
+      // 魔人のクリスタル：装備中と同じ指輪を手に入れ、クリスタルが1個以上あり、上限が天井に届いていなければ、その場で選ぶ（合成する／付け替える／やめておく）。
+      //   選択は ringFuseChoice（画面は equipChoice の true＝付け替える・false＝やめておく でも動く）。クリスタルなし・天井ずみは従来どおり（自動で満タン）
+      if (canFuseRing(hero, id)) { state.queue.push({ kind, newId: id, oldId: id, fuse: true }); return 'choose'; }
+      setRing(hero, id); return 'same';   // rev13：同じ指輪をもう1つ手に入れたら、残り回数が満タンにもどる
+    }
   } else if (hero[kind] === id) return 'same';
   state.queue.push({ kind, newId: id, oldId: kind === 'ring' ? hero.ring : hero[kind] });
   return 'choose';
@@ -2849,6 +2919,11 @@ function resolveQueue() {
 function equipChoice(keepNew) {
   if (state.phase !== 'equip' || !state.pending) return { ok: false, reason: 'phase' };
   const p = state.pending, hero = state.hero;
+  if (p.fuse) {   // 合成の選択画面：true＝付け替える（従来どおり満タン）・false＝やめておく（入手を見送る）。「合成する」は ringFuseChoice('fuse')
+    const r = ringFuseChoice(keepNew ? 'swap' : 'skip');
+    if (r.ok) r.keptNew = !!keepNew;
+    return r;
+  }
   const kept = keepNew ? p.newId : p.oldId;
   if (p.kind === 'ring') { if (keepNew) setRing(hero, kept); } else hero[p.kind] = kept;   // rev13：指輪は新しい方を選んだときだけ残り回数を満タンに。「このまま」なら今の指輪の残り回数を保つ
   const done = { ok: true, kind: p.kind, keptNew: !!keepNew, kept, discarded: keepNew ? p.oldId : p.newId };
@@ -2858,6 +2933,24 @@ function equipChoice(keepNew) {
   return done;
 }
 const chestChoice = equipChoice;
+// 魔人のクリスタル：同じ指輪を手に入れたときの選択（宝箱・ミミック報酬）。action＝'fuse'（クリスタル1個で 上限+3・残り+3）／'swap'（付け替える＝満タン）／'skip'（やめておく＝いまの指輪のまま）
+// 'fuse' は、いまもクリスタルがあり天井に届いていないときだけ成功（できなければ ok:false・状態は変えない）
+function ringFuseChoice(action) {
+  if (state.phase !== 'equip' || !state.pending || !state.pending.fuse) return { ok: false, reason: 'phase' };
+  if (action !== 'fuse' && action !== 'swap' && action !== 'skip') return { ok: false, reason: 'action' };
+  const p = state.pending, hero = state.hero;
+  const done = { ok: true, kind: 'ring', fuse: true, action, keptNew: action === 'swap', fused: false, kept: p.oldId, discarded: null };
+  if (action === 'fuse') {
+    const f = fuseRing(hero);
+    if (!f.ok) return { ok: false, reason: f.reason };
+    done.fused = true; done.max = f.max; done.usesLeft = f.usesLeft; done.crystals = f.crystals;
+  } else if (action === 'swap') setRing(hero, p.newId);
+  else done.discarded = p.newId;
+  resolveQueue();
+  done.phase = state.phase;
+  autoSave();
+  return done;
+}
 
 /* =====================================================================
    宝箱
@@ -2933,12 +3026,12 @@ function enterShop() {
   const add = (kind, id) => { const d = defOf(kind, id); if ((d.shopTier || 1) <= maxTier) pool.push({ kind, id, rarity: d.rarity || 'normal' }); };
   chestPool('weapon').forEach(id => { if (id !== hero.weapon) add('weapon', id); });
   chestPool('shield').forEach(id => { if (id !== hero.shield) add('shield', id); });
-  chestPool('ring').forEach(id => { if (id !== hero.ring) add('ring', id); });   // rev20：legendGated の指輪は通常プールに入れない
+  chestPool('ring').forEach(id => { if (id !== hero.ring || canFuseRing(hero, id)) add('ring', id); });   // rev20：legendGated の指輪は通常プールに入れない。魔人のクリスタル：合成できる（クリスタルあり・天井まだ）なら、装備中と同じ指輪も並ぶ（買うと 合成／付け替え を選べる）
   // rev20：伝説の品（伝説の指輪・伝説の盾）は、セッション作成時に出現条件（伝説のつるぎを装備中 かつ 魔石 9999 以上）を満たすときだけ、装備していないものをランダム枠のプールに加える（固定枠ではない。
   //   条件を満たさなければ絶対に入れない。shopTier は付けていない＝add の (shopTier || 1) ≦ maxTier で常に通る）。いちど作ったセッションは保存・復元され、条件は再判定しない
   if (hero.weapon === 'legend_sword' && hero.stones >= 9999) {
     SHIELD_IDS.forEach(id => { if (EQUIP[id].legendGated && id !== hero.shield) add('shield', id); });
-    RING_IDS.forEach(id => { if (ITEMS[id].legendGated && id !== hero.ring) add('ring', id); });
+    RING_IDS.forEach(id => { if (ITEMS[id].legendGated && (id !== hero.ring || canFuseRing(hero, id))) add('ring', id); });
   }
   const offers = [];
   WEAPON_IDS.forEach(id => {   // rev17：常時販売の品（伝説のつるぎ）を先頭に固定で並べる（すでに装備していれば並べない）。ランダム枠の件数の外数
@@ -2954,20 +3047,27 @@ function enterShop() {
   autoSave();
 }
 // 購入：その場で自動装備（古い装備・指輪は手放す＝各1つ）。確認（比較画面）は画面側で行う
-function shopBuy(index) {
+// 魔人のクリスタル：装備中と同じ指輪を買うとき（合成できる場合だけ買える）は、mode で 'fuse'（合成する＝上限+3・残り+3・クリスタル1個）か 'swap'（付け替える＝満タン）を必ず選ぶ。
+//   選ばずに買おうとすると { ok:false, reason:'choose' }（お金は減らない）。「やめておく」は買わないこと（shopBuy を呼ばない）。合成できないときの同じ指輪は従来どおり 'owned'
+function shopBuy(index, mode) {
   const hero = state.hero, shop = state.shop;
   if (state.phase !== 'shop' || !shop) return { ok: false, reason: 'phase' };
   const o = shop.offers[index];
   if (!o) return { ok: false, reason: 'index' };
   if (o.sold) return { ok: false, reason: 'sold' };
-  if ((o.kind === 'ring' ? hero.ring : hero[o.kind]) === o.id) return { ok: false, reason: 'owned' };   // レビュー修正：すでに同じものを装備している（別ワールドで入手済み等）品は、買っても無駄なので買えない
+  const sameRing = o.kind === 'ring' && hero.ring === o.id;
+  const fusable = sameRing && canFuseRing(hero, o.id);
+  if (!fusable && (o.kind === 'ring' ? hero.ring : hero[o.kind]) === o.id) return { ok: false, reason: 'owned' };   // レビュー修正：すでに同じものを装備している（別ワールドで入手済み等）品は、買っても無駄なので買えない（合成できる指輪だけ例外）
   if (shop.boughtMain) return { ok: false, reason: 'limit' };
   if (hero.stones < o.price) return { ok: false, reason: 'stones' };
+  if (fusable && mode !== 'fuse' && mode !== 'swap') return { ok: false, reason: 'choose' };
   hero.stones -= o.price; o.sold = true; shop.boughtMain = true;
   const replaced = o.kind === 'ring' ? hero.ring : hero[o.kind];
-  if (o.kind === 'ring') setRing(hero, o.id); else hero[o.kind] = o.id;
+  let fused = false, usesLeft = null;
+  if (fusable && mode === 'fuse') { const f = fuseRing(hero); fused = f.ok; usesLeft = f.usesLeft; }   // fusable を確認ずみ＝ f.ok は常に true
+  else if (o.kind === 'ring') setRing(hero, o.id); else hero[o.kind] = o.id;
   autoSave();
-  return { ok: true, kind: o.kind, itemId: o.id, price: o.price, replaced, phase: state.phase };
+  return { ok: true, kind: o.kind, itemId: o.id, price: o.price, replaced, fused, usesLeft, phase: state.phase };
 }
 // 薬草：1回の訪問で最大3個・所持上限5個
 function shopBuyHerb() {
@@ -3365,6 +3465,57 @@ function enemySvg(e) {
   if (e.shape === 'chestOpen') return svgWrap(chestSvg(true, '#9a6a34', '#5a3a18'));
   return svgWrap(monsterBody(e) + (e.tennou ? tennouCrown(e) : ''));
 }
+
+/* =====================================================================
+   rev23：四天王・大魔王のドット絵（見た目だけの差し替え。他の敵・仲間・主人公は従来の SVG のまま）
+   画像データは属性付きの別 script ブロック（type=text/plain・data-bossimg=キー・中身は data URL）に分けて埋め込む
+   （このメインのスクリプトの外。DOM のない環境・読み込み失敗時は enemySvg にフォールバック）
+   es＝画像モードの表示枠の倍率（--es。従来の敵表示枠 60% × es）。大魔王は四天王の 1.25 倍。どちらも従来の枠（四天王 1.2・大魔王 1.4）に収まる
+   ===================================================================== */
+const BOSSIMG = {
+  fire_tennou:  { key: 'fire',    es: 0.96 },
+  water_tennou: { key: 'ice',     es: 0.96 },   // 水の四天王は氷の魔王の絵（本人決定）
+  wind_tennou:  { key: 'wind',    es: 0.96 },
+  earth_tennou: { key: 'earth',   es: 0.96 },
+  overlord:     { key: 'daimaou', es: 1.2 }     // 大魔王（id は overlord）。0.96 × 1.25 ＝ 1.2
+};
+const BOSSIMG_SRC = {};   // キー → data URL（初回に埋め込みブロックから読んでキャッシュ。無い／不正なら null）
+const bossImgFailed = {}; // キー → true（画像のデコードに失敗した）
+function bossImgData(key) {
+  if (key in BOSSIMG_SRC) return BOSSIMG_SRC[key];
+  let src = null;
+  try {
+    if (typeof document !== 'undefined' && document && typeof document.querySelector === 'function') {
+      const n = document.querySelector('script[data-bossimg="' + key + '"]');
+      const t = n && typeof n.textContent === 'string' ? n.textContent.trim() : '';
+      if (t.indexOf('data:image/') === 0) src = t;
+    }
+  } catch (err) { src = null; }
+  if (src || typeof document !== 'undefined') BOSSIMG_SRC[key] = src;   // DOM のない環境では結果を固定しない
+  return src;
+}
+// 敵（オブジェクトか id）に割り当たる画像の情報。割り当てなし・データなし・失敗済みなら null
+function bossImgFor(e) {
+  const id = typeof e === 'string' ? e : e && e.id;
+  const b = id && Object.prototype.hasOwnProperty.call(BOSSIMG, id) ? BOSSIMG[id] : null;
+  if (!b || bossImgFailed[b.key]) return null;
+  const src = bossImgData(b.key);
+  return src ? { id, key: b.key, es: b.es, src } : null;
+}
+// 検証用：どの敵種にどの画像キーが割り当たっているか／データの有無／失敗フラグ
+function bossImgStatus() {
+  return Object.keys(BOSSIMG).map(id => {
+    const b = BOSSIMG[id], src = bossImgData(b.key);
+    return { id, key: b.key, es: b.es, hasData: !!src, bytes: src ? src.length : 0, failed: !!bossImgFailed[b.key] };
+  });
+}
+// 画像があれば <img>、なければ従来の enemySvg
+function enemyArt(e) {
+  const b = bossImgFor(e);
+  return b ? '<img class="bossimg" data-bossimg="' + b.key + '" data-enemy="' + b.id + '" alt="" draggable="false" src="' + b.src + '">' : enemySvg(e);
+}
+// 画像モードの表示枠倍率（画像が使えないときは null → 従来の scale 計算）
+function bossImgEs(e) { const b = bossImgFor(e); return b ? b.es : null; }
 
 /* =====================================================================
    勇者・仲間（rev2：やさしい目つき／疲れた仲間の差し替え）
@@ -3786,13 +3937,30 @@ function initDOM() {
     ovCompare: $('ov-compare'), ovPause: $('ov-pause'), ovClear: $('ov-clear'), ovOver: $('ov-over'),
     stageGrid: $('stage-grid'), selHero: $('sel-hero'), selBg: $('sel-bg'), compGrid: $('comp-grid'), compTitle: $('comp-title'), compSub: $('comp-sub'),
     btnContinue: $('btn-continue'), continueSub: $('continue-sub'), btnNew: $('btn-new'), btnCompChange: $('btn-comp-change'),
-    cmpTitle: $('cmp-title'), cmpGrid: $('cmp-grid'), cmpRows: $('cmp-rows'), btnCmpBuy: $('btn-cmp-buy'), pauseLeft2: $('pause-left2'),
+    cmpTitle: $('cmp-title'), cmpGrid: $('cmp-grid'), cmpRows: $('cmp-rows'), btnCmpBuy: $('btn-cmp-buy'), btnCmpFuse: $('btn-cmp-fuse'), pauseLeft2: $('pause-left2'),
     traderList: $('trader-list'), saveWarn: $('save-warn'),
     ovEnding: $('ov-ending'), endingText: $('ending-text'), btnEndingNext: $('btn-ending-next'), btnEnding: $('btn-ending'),
     ovWorlds: $('ov-worlds'), worldGrid: $('world-grid'), finalBox: $('final-box'), selHeroW: $('sel-hero-w'), selBgW: $('sel-bg-w'),
     worldTag: $('world-tag'), stageTitle: $('stage-title'), clearTitle: $('clear-title')
   };
   const ui = { busy: false, enemyView: null, gearKey: '', allyKey: '', themeKey: '', lastLimit: 0, quitTimer: null, compMode: null, shopShown: false, cmpIndex: null, msgHoldUntil: 0 };
+  // rev23：ドット絵（<img class="bossimg">）の読み込み失敗 → その画像キーを失敗扱いにして従来の enemySvg に差し替える（img の error は伝播しないので capture で拾う）
+  document.addEventListener('error', ev => {
+    const img = ev.target;
+    if (!img || img.tagName !== 'IMG' || !img.classList || !img.classList.contains('bossimg')) return;
+    bossImgFailed[img.getAttribute('data-bossimg')] = true;
+    const id = img.getAttribute('data-enemy'), m = id && MONSTERS[id];
+    if (!m) return;
+    if (el.enemyIdle.contains(img)) {   // 戦闘画面：表示中の敵ならそのまま SVG に戻し、枠倍率も従来の計算に戻す
+      const e = ui.enemyView && ui.enemyView.id === id ? ui.enemyView : m;
+      el.enemyIdle.innerHTML = enemySvg(e);
+      el.enemyPos.style.setProperty('--es', (e.scale || 1) * (e.isBoss && !e.scale ? 1.1 : 1));
+    } else {   // ボスカード
+      const tmp = document.createElement('span');
+      tmp.innerHTML = enemySvg(Object.assign({ isBoss: true }, m));
+      if (tmp.firstChild && img.parentNode) img.parentNode.replaceChild(tmp.firstChild, img);
+    }
+  }, true);
   let last = performance.now();
   function resetClock() { last = performance.now(); }
   const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -3880,7 +4048,7 @@ function initDOM() {
     if (state.slowNext) chips.push('<span class="chip warn">つぎの もんだい じかん ちぢみ！</span>');
     // rev19：四天王の常時能力／大魔王の大技までのカウントダウン・効いている大技
     const en = state.phase === 'battle' ? state.enemy : null;
-    if (en && en.tennou) chips.push('<span class="chip warn">してんのう：じかん 2/3・まいもん ' + BALANCE.tennou.preStrike + 'ダメージ</span>');
+    if (en && en.tennou) chips.push('<span class="chip warn">魔人：じかん 2/3・まいもん ' + BALANCE.tennou.preStrike + 'ダメージ</span>');
     const ds = en ? daimaouStatus(en) : { active: false };
     if (ds.active) {
       if (!ds.firedOnce) chips.push('<span class="chip warn" data-daimaou="' + ds.turnsLeft + '">' + daimaouCountdownText(en) + '</span>');   // 大技は1回だけ：発動後はカウントダウンを消す
@@ -3921,7 +4089,8 @@ function initDOM() {
       `<span class="item-key">H</span><span class="row">${herbIconSvg()}<span class="nm">やくそう</span><span class="ct">×${h.herbs}</span></span><span class="sub">HP ${Math.round(ITEMS.herb.healRate * 100)}%かいふく</span></button>` +
       `<button class="item-btn${r ? '' : ' empty'}${allyRing && !tired ? ' nouse' : ''}" type="button" tabindex="-1" data-kind="ring" data-act="ring"${r && r.passive ? ' data-passive="1"' : ''}${allyRing ? ' data-ally="1"' : ''}>` +
       `<span class="item-key">R</span><span class="row">${r ? ringIconSvg(r.id) : ''}<span class="nm">${r ? r.name : 'ゆびわ なし'}</span>${r ? `<span class="ct">あと${h.ringUses}かい</span>` : ''}</span>` +
-      `<span class="sub">${ringSub}</span></button>`;
+      `<span class="sub">${ringSub}</span></button>` +
+      (crystalsOf(h) > 0 ? `<div class="crystal-chip" title="指輪を ごうせいできる"><span class="crystal-gem"></span>魔人のクリスタル <b>×${crystalsOf(h)}</b></div>` : '');   // 魔人のクリスタルの所持数（1個以上あるときだけ表示）
   }
   function renderPause() {
     el.pauseLeft.textContent = state.run.pauses;
@@ -3941,8 +4110,8 @@ function initDOM() {
   }
   function showEnemy(e, animate) {
     ui.enemyView = e;
-    el.enemyIdle.innerHTML = enemySvg(e);
-    const es = (e.scale || 1) * (e.isBoss && !e.scale ? 1.1 : 1);
+    el.enemyIdle.innerHTML = enemyArt(e);
+    const es = bossImgEs(e) || (e.scale || 1) * (e.isBoss && !e.scale ? 1.1 : 1);   // rev23：ドット絵のときは画像用の枠倍率
     el.enemyPos.style.setProperty('--es', es);
     el.enemyPos.className = 'enemy-pos' + (e.metal ? ' metal' : '') + (e.isBoss ? ' bossglow' : '');
     el.enemyBody.className = 'enemy-body';
@@ -4015,7 +4184,7 @@ function initDOM() {
     Sound.play('enter');
     if (state.mimicFight) showBanner('ミミックだ！', 'boss');
     else if (e.finalBoss) showBanner('ラスボス　' + e.name, 'boss');   // rev8
-    else if (e.tennou) showBanner('してんのう　' + e.name, 'boss');   // rev19
+    else if (e.tennou) showBanner(e.name, 'boss');   // rev19
     else if (e.isBoss) showBanner('ボス　' + e.name, 'boss');
     else if (e.metal) showBanner('はぐれスライムだ！', 'boss');
     else showBanner('フロア ' + (state.floorIndex + 1) + ' ／ ' + state.floorCount, 'floor');
@@ -4100,7 +4269,7 @@ function initDOM() {
   }
   function heroChips(h) {
     return `<span>Lv <b>${h.level}</b></span><span>ませき <b>◆${h.stones}</b></span><span>${esc(EQUIP[h.weapon].name)}</span><span>${esc(EQUIP[h.shield].name)}</span>` +
-      `<span>やくそう <b>×${h.herbs}</b></span><span>なかま <b>${COMPANIONS[h.companion].name}</b></span>`;
+      `<span>やくそう <b>×${h.herbs}</b></span>` + (crystalsOf(h) > 0 ? `<span>魔人のクリスタル <b>×${crystalsOf(h)}</b></span>` : '') + `<span>なかま <b>${COMPANIONS[h.companion].name}</b></span>`;
   }
   /* ---------- ワールド選択（rev8） ---------- */
   function buildWorlds() {
@@ -4113,7 +4282,7 @@ function initDOM() {
         `<span class="w-mark">${s.done ? '★ クリア！' : ''}</span>` +
         `<span class="w-sym">${w.sym}</span><span class="w-name">${w.name}ワールド</span>` +
         `<span class="w-bar"><i style="width:${pct}%"></i></span>` +
-        `<span class="w-info">クリア ${s.cleared}／${STAGES.length} ステージ${s.tennou ? '<br>★ してんのう げきは！' : ''}${due ? '<br>トレジャーハンターが まっているよ！' : ''}<br>${w.desc}</span></button>`;
+        `<span class="w-info">クリア ${s.cleared}／${STAGES.length} ステージ${s.tennou ? '<br>★ 魔人 げきは！' : ''}${due ? '<br>トレジャーハンターが まっているよ！' : ''}<br>${w.desc}</span></button>`;
     }).join('');
     // ラスボスの入口：4ワールドすべての四天王（隠しステージ）を倒すと現れる。それまでは「？？？」のカゲ
     const boss = MONSTERS.overlord;
@@ -4122,11 +4291,11 @@ function initDOM() {
     // rev19：ラストダンジョン（四天王の再登場4連戦 → 大魔王）
     el.finalBox.innerHTML = unlocked
       ? (justUnlocked ? '<p class="final-new">ラストダンジョンが あらわれた！</p>' : '') +
-        `<button class="fcard${prog.finalCleared ? ' beaten' : ''}" type="button" data-final="1"><span class="f-art">${enemySvg(Object.assign({ isBoss: true }, boss))}</span>` +
+        `<button class="fcard${prog.finalCleared ? ' beaten' : ''}" type="button" data-final="1"><span class="f-art">${enemyArt(Object.assign({ isBoss: true }, boss))}</span>` +
         `<span class="f-txt"><span class="f-name">${FINAL_STAGE.name}${prog.finalCleared ? '　★' + boss.name + 'を たおした！' : ''}</span>` +
-        `<span class="f-sub">${prog.finalCleared ? 'いつでも もういちど ちょうせんできるよ！' : 'してんのう 4にんと もういちど たたかい、さいごに ' + boss.name + 'が まっている！（ぜんぶで 5せん）'}</span></span></button>`
-      : `<button class="fcard locked" type="button" disabled><span class="f-art">${enemySvg(Object.assign({ isBoss: true }, boss))}</span>` +
-        `<span class="f-txt"><span class="f-name">？？？</span><span class="f-sub">4にんの してんのうを ぜんぶ たおすと…？（あと ${WORLD_IDS.filter(id => !worldStatus(id).tennou).length}にん）</span></span></button>`;
+        `<span class="f-sub">${prog.finalCleared ? 'いつでも もういちど ちょうせんできるよ！' : '4にんの 魔人と もういちど たたかい、さいごの ' + boss.name + 'が まっている！（ぜんぶで 5せん）'}</span></span></button>`
+      : `<button class="fcard locked" type="button" disabled><span class="f-art">${enemyArt(Object.assign({ isBoss: true }, boss))}</span>` +
+        `<span class="f-txt"><span class="f-name">？？？</span><span class="f-sub">4にんの 魔人を ぜんぶ たおすと…？（あと ${WORLD_IDS.filter(id => !worldStatus(id).tennou).length}にん）</span></span></button>`;
   }
   function buildStages() {
     const prog = state.progress, h = state.hero, world = currentWorld(), W = WORLDS[world], ws = worldStatus(world);
@@ -4140,7 +4309,7 @@ function initDOM() {
       const chestLine = COMPANIONS[h.companion].passive.kind === 'chest' ? `<span class="st-card-extra">たからばこ 1フロア ${chestPctText(h, st.floors)}</span>` : '';
       return `<button class="scard${cleared ? ' cleared' : ''}" type="button" data-stage="${i}">` +
         `<span class="s-num">ステージ ${i + 1}</span><span class="s-mark">${cleared ? '★クリア' : ''}</span>` +
-        `<span class="s-art">${enemySvg(Object.assign({ isBoss: true }, boss))}</span>` +
+        `<span class="s-art">${enemyArt(Object.assign({ isBoss: true }, boss))}</span>` +
         `<span class="s-name">${st.name}</span>` +
         `<span class="s-info">${st.floors}フロア　ボス：${boss.name}<br>${problemLabel(band, world)}<br>せいげん ${tl}びょう${chestLine}</span></button>`;
     }).join('');
@@ -4149,9 +4318,9 @@ function initDOM() {
       const hst = HIDDEN_STAGE_BY_WORLD[world], hboss = MONSTERS[stageBossId(HIDDEN_INDEX, world)], hband = bandFor(world, hst.band), tennouDown = ws.tennou;
       el.stageGrid.innerHTML += `<button class="scard${tennouDown ? ' cleared' : ''}" type="button" data-hidden="1">` +
         `<span class="s-num">かくれステージ</span><span class="s-mark">${tennouDown ? '★クリア' : ''}</span>` +
-        `<span class="s-art">${enemySvg(Object.assign({ isBoss: true }, hboss))}</span>` +
+        `<span class="s-art">${enemyArt(Object.assign({ isBoss: true }, hboss))}</span>` +
         `<span class="s-name">${hst.name}</span>` +
-        `<span class="s-info">${hst.floors}フロア　ボス12たいと れんせん<br>さいごは ${hboss.name}（${problemLabel(hband, world)}）<br>してんのう：じかん 2/3・まいもん ${BALANCE.tennou.preStrike}ダメージ</span></button>`;
+        `<span class="s-info">${hst.floors}フロア　ボス12たいと れんせん<br>さいごは ${hboss.name}（${problemLabel(hband, world)}）<br>魔人：じかん 2/3・まいもん ${BALANCE.tennou.preStrike}ダメージ</span></button>`;
     }
     // クリア済みなのに まだ会っていないトレジャーハンターがいれば、ここから会いに行ける
     // 買い物がまだのステージごとにボタンを出す（複数）
@@ -4172,6 +4341,22 @@ function initDOM() {
   /* ---------- 装備選択（宝箱で見つけたとき） ---------- */
   function buildEquip() {
     const p = state.pending; if (!p) return;
+    const grid = $('equip-grid');
+    grid.classList.toggle('three', !!p.fuse);
+    if (p.fuse) {   // 魔人のクリスタル：装備中と同じ指輪を手に入れた → 合成する／付け替える／やめておく
+      const h = state.hero, id = p.newId, d = defOf('ring', id), g = RING_FUSION.gain, art = ringIconSvg(id);
+      const can = canFuseRing(h, id);
+      $('equip-title').textContent = 'おなじ ' + d.name + 'を てにいれた！';
+      $('equip-sub').textContent = '魔人のクリスタルで ごうせいすると、つかえる かいすうが ふえるよ！（クリスタル ×' + crystalsOf(h) + '）';
+      const card = (act, isNew, tag, l1, l2, use) =>
+        `<button class="eq-card${isNew ? ' new' : ''}${act === 'fuse' && !can ? ' disabled' : ''}" type="button" data-fuse="${act}"><span class="e-tag">${tag}</span><span class="e-art">${art}</span><span class="e-name">${d.name}</span><span class="e-desc">${l1}<br>${l2}</span><span class="e-use">${use}</span></button>`;
+      grid.innerHTML =
+        card('fuse', true, 'ごうせい', 'じょうげん ' + ringMaxOf(id) + '→' + (ringMaxOf(id) + g) + 'かい', 'のこり あと' + h.ringUses + '→' + (h.ringUses + g) + 'かい', 'ごうせいする（クリスタル1こ つかう）') +
+        card('swap', false, 'つけかえる', 'あたらしい ゆびわに かえる', 'あと' + ringMaxOf(id) + 'かい（まんたん）', 'つけかえる') +
+        card('skip', false, 'やめておく', 'いまの ゆびわの まま', 'あと' + h.ringUses + 'かい', 'やめておく');
+      Sound.play('chest');
+      return;
+    }
     const kindName = { weapon: 'ぶき', shield: 'たて', ring: 'ゆびわ' }[p.kind];
     $('equip-title').textContent = 'あたらしい ' + kindName + 'を てにいれた！';
     $('equip-sub').textContent = 'どちらを つかう？（えらばなかった ほうは なくなるよ）';
@@ -4179,7 +4364,7 @@ function initDOM() {
       const d = defOf(p.kind, id);
       const left = p.kind === 'ring' ? `<span class="e-desc">あと${isNew ? ringMaxOf(id) : state.hero.ringUses}かい</span>` : '';   // rev13：指輪は残り回数も見せる（あたらしい指輪は満タン）
       return `<button class="eq-card${isNew ? ' new' : ''}" type="button" data-keep="${isNew ? 1 : 0}"><span class="e-tag">${isNew ? 'あたらしい' : 'いまの'}</span>` +
-        `<span class="e-art">${p.kind === 'ring' ? ringIconSvg(id) : equipIconSvg(id)}</span><span class="e-name">${d.name}</span>${p.kind === 'ring' ? '' : rarTag(d.rarity)}<span class="e-desc">${d.desc}</span>${left}<span class="e-use">${isNew ? 'これにする' : 'このまま'}</span></button>`;
+        `<span class="e-art">${p.kind === 'ring' ? ringIconSvg(id) : equipIconSvg(id)}</span><span class="e-name">${d.name}</span>${p.kind === 'ring' ? '' : rarTag(d.rarity)}<span class="e-desc">${ringDescOf(d)}</span>${left}<span class="e-use">${isNew ? 'これにする' : 'このまま'}</span></button>`;
     };
     $('equip-grid').innerHTML = card(p.oldId, false) + card(p.newId, true);
     Sound.play('chest');
@@ -4191,11 +4376,12 @@ function initDOM() {
     $('shop-stones').textContent = 'ませき ◆×' + h.stones;
     $('shop-grid').innerHTML = shop.offers.map((o, i) => {
       const d = defOf(o.kind, o.id);
-      const owned = (o.kind === 'ring' ? h.ring : h[o.kind]) === o.id;   // レビュー修正：別ワールドで入手済み等で、すでに装備している品
-      const stateTxt = o.sold ? 'かった！' : owned ? 'そうびちゅう' : shop.boughtMain ? 'もう かえない' : h.stones < o.price ? 'ませきが たりない' : '';
+      const fusable = o.kind === 'ring' && canFuseRing(h, o.id);   // 魔人のクリスタル：装備中と同じ指輪でも、合成できるなら買える
+      const owned = !fusable && (o.kind === 'ring' ? h.ring : h[o.kind]) === o.id;   // レビュー修正：別ワールドで入手済み等で、すでに装備している品
+      const stateTxt = o.sold ? 'かった！' : owned ? 'そうびちゅう' : shop.boughtMain ? 'もう かえない' : h.stones < o.price ? 'ませきが たりない' : fusable ? 'クリスタルで ごうせい できる！' : '';
       const off = o.sold || owned || shop.boughtMain || h.stones < o.price;
       return `<button class="shop-item r-${o.rarity}${off ? ' off' : ''}" type="button" data-offer="${i}"><span class="i-art">${o.kind === 'ring' ? ringIconSvg(o.id) : equipIconSvg(o.id)}</span>` +
-        `<span class="i-tag">${rarTag(o.rarity)}</span><span class="i-name">${d.name}</span><span class="i-desc">${d.desc}</span><span class="i-price">◆${o.price}</span><span class="i-state">${stateTxt}</span></button>`;
+        `<span class="i-tag">${rarTag(o.rarity)}</span><span class="i-name">${d.name}</span><span class="i-desc">${ringDescOf(d)}</span><span class="i-price">◆${o.price}</span><span class="i-state">${stateTxt}</span></button>`;
     }).join('');
     const left = Math.max(0, BALANCE.trader.herbPerVisit - shop.herbsBought), full = h.herbs >= BALANCE.herbMax, poor = h.stones < shop.herbPrice;
     const can = !full && left > 0 && !poor;
@@ -4223,7 +4409,8 @@ function initDOM() {
   function openCompare(i) {
     const shop = state.shop, h = state.hero; if (!shop) return;
     const o = shop.offers[i]; if (!o) return;
-    if (o.sold || (o.kind === 'ring' ? h.ring : h[o.kind]) === o.id || shop.boughtMain || h.stones < o.price) { Sound.play('denied'); return; }
+    const fusable = o.kind === 'ring' && canFuseRing(h, o.id);   // 魔人のクリスタル：装備中と同じ指輪を買うなら「ごうせいする／つけかえる／やめておく」
+    if (o.sold || (!fusable && (o.kind === 'ring' ? h.ring : h[o.kind]) === o.id) || shop.boughtMain || h.stones < o.price) { Sound.play('denied'); return; }
     ui.cmpIndex = i;
     const curId = o.kind === 'ring' ? h.ring : h[o.kind];
     const kindName = { weapon: 'ぶき', shield: 'たて', ring: 'ゆびわ' }[o.kind];
@@ -4232,22 +4419,34 @@ function initDOM() {
       if (!id) return `<div class="cmp-card"><span class="e-tag">いまの</span><span class="e-art"></span><span class="e-name">なし</span><span class="e-desc">（なにも もっていない）</span></div>`;
       const d = defOf(o.kind, id);
       return `<div class="cmp-card${isNew ? ' new' : ''}"><span class="e-tag">${isNew ? 'かう' : 'いまの'}</span><span class="e-art">${o.kind === 'ring' ? ringIconSvg(id) : equipIconSvg(id)}</span>` +
-        `<span class="e-name">${d.name}</span>${rarTag(d.rarity)}<span class="e-desc">${d.desc}</span>${o.kind === 'ring' ? `<span class="e-desc">あと${isNew ? ringMaxOf(id) : h.ringUses}かい</span>` : ''}</div>`;
+        `<span class="e-name">${d.name}</span>${rarTag(d.rarity)}<span class="e-desc">${ringDescOf(d)}</span>${o.kind === 'ring' ? `<span class="e-desc">あと${isNew ? ringMaxOf(id) : h.ringUses}かい</span>` : ''}</div>`;
     };
     el.cmpGrid.innerHTML = card(curId, false) + card(o.id, true);
     el.cmpRows.innerHTML = (o.kind === 'ring' ? '' : effectRows(defOf(o.kind, curId), defOf(o.kind, o.id))) +
       `<div class="cmp-note" style="color:#cfd8ff">かうと じどうで そうびして、いまの ${kindName}は てばなすよ</div>`;
-    el.btnCmpBuy.textContent = 'かう　◆' + o.price;
+    ui.cmpFusable = fusable;
+    el.btnCmpFuse.style.display = fusable ? '' : 'none';
+    if (fusable) {   // 魔人のクリスタル：同じ指輪 → ごうせいする（クリスタル1こ・じょうげん+3・のこり+3）／つけかえる（まんたん）／やめておく（かわない・お金は へらない）
+      const g = RING_FUSION.gain;
+      el.cmpRows.innerHTML = `<div class="cmp-note" style="color:#e8d4ff">おなじ ゆびわを もっているよ！ クリスタル ×${crystalsOf(h)}<br>ごうせい：じょうげん ${ringMaxOf(o.id)}→${ringMaxOf(o.id) + g}かい・のこり あと${h.ringUses}→${h.ringUses + g}かい<br>つけかえ：あと${ringMaxOf(o.id)}かい（まんたん）</div>`;
+      el.btnCmpFuse.textContent = 'ごうせいする　◆' + o.price + '（クリスタル1こ）';
+      el.btnCmpBuy.textContent = 'つけかえる　◆' + o.price;
+      $('btn-cmp-cancel').textContent = 'やめておく';
+    } else {
+      el.btnCmpBuy.textContent = 'かう　◆' + o.price;
+      $('btn-cmp-cancel').textContent = 'かわない';
+    }
     el.btnCmpBuy.classList.remove('off');
     showOv(el.ovCompare, true); Sound.play('tap');
   }
-  function closeCompare() { ui.cmpIndex = null; showOv(el.ovCompare, false); }
-  function confirmBuy() {
+  function closeCompare() { ui.cmpIndex = null; ui.cmpFusable = false; showOv(el.ovCompare, false); }
+  function confirmBuy(mode) {   // mode：'fuse'（ごうせいする）／'swap'（つけかえる）。同じ指輪でないときは無視される
     const i = ui.cmpIndex; if (i == null) return;
-    const r = shopBuy(i);
-    if (!r.ok) { Sound.play('denied'); playAnim(el.btnCmpBuy, 'deny', 320); return; }
+    const r = shopBuy(i, mode);
+    if (!r.ok) { Sound.play('denied'); playAnim(mode === 'fuse' ? el.btnCmpFuse : el.btnCmpBuy, 'deny', 320); return; }
     closeCompare(); Sound.play('coin'); renderHero(); buildShop();
-    showBanner(defOf(r.kind, r.itemId).name + ' を そうびした！', 'item');
+    if (r.fused) showBanner('ごうせい！ ' + defOf(r.kind, r.itemId).name + 'の じょうげんが ' + ringMaxOf(r.itemId) + 'かいに！（あと' + r.usesLeft + 'かい）', 'item');
+    else showBanner(defOf(r.kind, r.itemId).name + ' を そうびした！', 'item');
   }
 
   /* ---------- クリア・ゲームオーバー ---------- */
@@ -4255,7 +4454,7 @@ function initDOM() {
   function buildClear() {
     const r = calcResult(), st = stageAt(state.stageIndex), isFinal = isFinalStage(), isHidden = isHiddenStage();
     const star = r.accuracy >= 90 ? 3 : r.accuracy >= 70 ? 2 : 1;
-    el.clearTitle.textContent = isFinal ? 'ラスボス げきは！' : isHidden ? 'してんのう げきは！' : 'ステージクリア！';
+    el.clearTitle.textContent = isFinal ? 'ラスボス げきは！' : isHidden ? '魔人 げきは！' : 'ステージクリア！';
     $('clear-sub').innerHTML = (state.enemy ? state.enemy.name : 'ボス') + 'を たおした！<br>' + (isFinal
       ? 'おめでとう！ きみは すべての ワールドを すくった ゆうしゃだ！<br>たしざん・ひきざん・かけざん・わりざん ぜんぶ マスター！<br>（これからも すきな ワールドで あそべるよ）'
       : isHidden
@@ -4266,7 +4465,8 @@ function initDOM() {
       statBox('たおした てき', r.defeated + '<small>たい</small>') + statBox('レベル', 'Lv ' + r.level);
     const allDone = !isFinal && !isHidden && state.progress.cleared.length >= STAGES.length;
     if (allDone) $('clear-sub').innerHTML += '<br>' + WORLDS[currentWorld()].name + 'ワールド ぜんぶ クリア！ おめでとう！';
-    if (state.finalAppeared) { $('clear-sub').innerHTML += '<br><b style="color:#ffe27a">4にんの してんのうを ぜんぶ たおした！ ワールドせんたくに ラストダンジョンが あらわれた！</b>'; state.finalAppeared = false; ui.finalJustUnlocked = true; }   // 演出は出現直後の1回だけ：ここで消費し、ワールド選択のバナー表示へつなぐ
+    if (state.crystalGained > 0) { $('clear-sub').innerHTML += '<br><b style="color:#e8d4ff">魔人の クリスタルを てにいれた！（いま ×' + crystalsOf(state.hero) + '）<br>おなじ ゆびわを てにいれたとき ごうせいできるよ</b>'; state.crystalGained = 0; }   // 一度だけ知らせる
+    if (state.finalAppeared) { $('clear-sub').innerHTML += '<br><b style="color:#ffe27a">4にんの 魔人を ぜんぶ たおした！ ワールドせんたくに ラストダンジョンが あらわれた！</b>'; state.finalAppeared = false; ui.finalJustUnlocked = true; }   // 演出は出現直後の1回だけ：ここで消費し、ワールド選択のバナー表示へつなぐ
     $('btn-clear-next').textContent = isFinal ? 'エンディングを みる' : isHidden ? 'ワールドせんたくへ' : BALANCE.trader.afterClearChance >= 1 ? 'トレジャーハンターに あう' : 'ステージせんたくへ';
     const cf = $('confetti'); cf.innerHTML = '';
     const cols = ['#ffc83a', '#ff5a3a', '#5fd6ff', '#8dff86', '#d39bff'];
@@ -4389,7 +4589,7 @@ function initDOM() {
       setBar(el.heroFill, el.heroNum, ev.heroDown ? 0 : state.hero.hp, state.hero.maxHp); await wait(650);
     }
     if (d && d.fired) {
-      showBanner('だいまおうの 大技！ ' + d.name, 'special'); Sound.play('special'); playAnim(el.enemyPos, 'attack', 900);
+      showBanner('魔人の 大技！ ' + d.name, 'special'); Sound.play('special'); playAnim(el.enemyPos, 'attack', 900);
       await wait(700);
       if (d.kind === 'percent') {
         if (d.blocked) { Sound.play('buff'); floatText(el.heroFx, d.knightGuard ? 'ガード！ のこり' + d.guardsLeft + 'かい' : 'ガード！', 'guard'); fx(el.heroFx, 'aura def', '', 1000); }
@@ -4651,6 +4851,14 @@ function initDOM() {
   });
   // 装備選択・店
   $('equip-grid').addEventListener('click', e => {
+    const f = e.target.closest('[data-fuse]');   // 魔人のクリスタル：合成する／付け替える／やめておく
+    if (f) {
+      const r = ringFuseChoice(f.dataset.fuse);
+      if (!r.ok) { Sound.play('denied'); playAnim(f, 'deny', 320); return; }
+      Sound.play(r.fused ? 'revive' : r.keptNew ? 'buff' : 'tap');
+      if (r.fused) showBanner('ごうせい！ ' + defOf('ring', r.kept).name + 'の じょうげんが ' + r.max + 'かいに！（あと' + r.usesLeft + 'かい）', 'item');
+      renderHero(); syncPhase(); return;
+    }
     const b = e.target.closest('[data-keep]'); if (!b) return;
     const r = equipChoice(b.dataset.keep === '1');
     if (r.ok) { Sound.play(r.keptNew ? 'buff' : 'tap'); renderHero(); syncPhase(); }
@@ -4664,7 +4872,8 @@ function initDOM() {
     const r = shopBuyHerb();
     if (r.ok) { Sound.play('coin'); renderHero(); buildShop(); } else Sound.play('denied');
   });
-  el.btnCmpBuy.addEventListener('click', confirmBuy);
+  el.btnCmpBuy.addEventListener('click', () => confirmBuy(ui.cmpFusable ? 'swap' : undefined));
+  el.btnCmpFuse.addEventListener('click', () => confirmBuy('fuse'));
   $('btn-cmp-cancel').addEventListener('click', () => { Sound.play('tap'); closeCompare(); });
   $('btn-shop-leave').addEventListener('click', () => { const r = shopLeave(); if (r.ok) { ui.shopShown = false; Sound.play('tap'); syncPhase(); } });
   $('btn-clear-next').addEventListener('click', () => { Sound.play('tap'); const r = afterClear(); if (r.ok) { ui.shopShown = false; syncPhase(); } });
@@ -4747,9 +4956,11 @@ const __api = {
   // rev19：四天王・ラストダンジョン・大魔王・パーフェクトヒール
   TENNOU_IDS, TENNOU_BY_WORLD, stageBossId, enemyTimeMult, daimaouTimeMult, noCounterEnemy, bossDamageGate, daimaouStatus, daimaouCountdownText, DAIMAOU_KIND, DAIMAOU_NAME,
   applyCompanionStats, endPerfectHeal, perfectHealMult, enemySvg,
-  ringMaxOf,   // rev20：指輪ごとの使用回数の上限（伝説の指輪 9・ほか 3）
+  ringMaxOf,   // rev20：指輪ごとの使用回数の上限（伝説の指輪 9・ほか 3）。魔人のクリスタル合成のボーナスを含む（ringMaxOf(id, hero)・hero 省略＝今の勇者）
+  RING_FUSION, ringBaseMaxOf, ringCapOf, ringBonusOf, crystalsOf, canFuseRing, fuseRing, ringFuseChoice, normalizeRingBonus, ringDescOf, validRingBonusValue,   // 魔人のクリスタルと指輪の合成（テスト用に公開）
   HIDDEN_INDEX, isHiddenStage, startHiddenStage,   // rev21：ワールドごとの隠しステージ（四天王）
   ENDING_PAGES, startEnding, endingNext,   // rev22：エンディング
+  BOSSIMG, bossImgFor, bossImgStatus, bossImgEs, enemyArt,   // rev23：四天王・大魔王のドット絵（敵 id → 画像キー・枠倍率。画像データが無い環境では bossImgFor は null）
   Sound
 };
 if (typeof window !== 'undefined') window.__sq1 = __api;
