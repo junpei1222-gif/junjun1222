@@ -35,7 +35,7 @@ button{font-family:inherit;cursor:pointer}
 .main{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
 
 /* ---------- HUD ---------- */
-.hud{display:flex;align-items:flex-start;gap:10px}
+.hud{display:flex;align-items:flex-start;gap:10px;position:relative;z-index:13}   /* rev24：ドット絵のボスが枠の上へはみ出したとき、名前・体力バーが絵の下敷きにならないよう敵（z-index:12）より前面に置く */
 .hp{flex:1;min-width:0}
 .unit-label{display:flex;align-items:center;gap:8px;font-weight:900;font-size:clamp(11px,2.4vmin,19px);letter-spacing:.04em;
   margin:0 0 2px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -89,6 +89,9 @@ button{font-family:inherit;cursor:pointer}
 .enemy-pos.chestmode{pointer-events:auto}   /* 宝箱モードだけ敵（宝箱）スプライトのクリックで開けられる */
 .shadow{position:absolute;left:12%;right:12%;bottom:-2%;height:9%;border-radius:50%;background:rgba(10,8,30,.4)}
 .hero-pos svg,.enemy-body svg{width:100%;height:100%;display:block;overflow:visible}
+.stage.bossimg-on{overflow:visible}   /* rev24：大きくしたボスの絵が枠の上へはみ出しても切り取らない（ドット絵のボスが出ているあいだだけ。showEnemy で付け外し）。ページ自体は html,body{overflow:hidden} なので横スクロールは出ない */
+.stage.bossimg-on .bg{border-radius:inherit;overflow:hidden}   /* 背景だけは従来どおり角丸の内側に収める */
+.stage.bossimg-on .enemy-pos{max-width:92%}   /* rev24：幅が狭い画面で絵が左へ飛び出し過ぎないよう上限（絵は object-fit:contain で収まる） */
 .enemy-body img.bossimg{width:100%;height:100%;display:block;object-fit:contain;object-position:50% 100%;-webkit-user-drag:none;user-select:none}   /* rev23：四天王・大魔王のドット絵（枠は従来の敵表示枠。足元をそろえる） */
 .enemy-body,.hero-idle,.enemy-idle{position:absolute;inset:0}
 .hero-idle,.enemy-idle{transform-origin:50% 100%;animation:idle 2.4s ease-in-out infinite}
@@ -528,7 +531,11 @@ button{font-family:inherit;cursor:pointer}
 .scard:hover,.scard:focus-visible{box-shadow:0 0 0 2px #4a5163,0 0 0 4px var(--gold),0 5px 0 #05060f}
 .scard:active{transform:translateY(4px)}
 .scard .s-num{font-weight:900;font-size:clamp(10px,2vmin,14px);color:#ffd77a;letter-spacing:.06em}
-.scard .s-art{height:clamp(46px,10vmin,84px);display:flex;justify-content:center}
+.scard .s-art{--artH:clamp(46px,10vmin,84px);height:var(--artH);display:flex;justify-content:center}
+/* rev24：ボスカードの絵も戦闘画面と同じ倍率の考え方で拡大（戦闘画面の es 比：四天王 1.7/0.96≒1.77・大魔王 2.15/1.2≒1.79）。
+   transform ではなく枠の高さ自体を伸ばすので、ステージ番号・名前・隣のカードの文字には重ならない（幅は max-width:100% でカード内に収まる。:has 非対応の古いブラウザでは従来サイズのまま） */
+.scard .s-art:has(img.bossimg){height:calc(var(--artH) * 1.77)}
+.scard .s-art:has(img.bossimg[data-bossimg="daimaou"]){height:calc(var(--artH) * 1.79)}
 .scard .s-art svg{height:100%;aspect-ratio:1}
 .scard .s-art img.bossimg,.fcard .f-art img.bossimg{height:100%;width:auto;max-width:100%;object-fit:contain;display:block;-webkit-user-drag:none;user-select:none}   /* rev23：ボスカードのドット絵 */
 .scard .s-name{font-weight:900;font-size:clamp(11px,2.5vmin,17px);font-style:italic;color:#fff;text-shadow:0 2px 0 #000;line-height:1.2}
@@ -600,7 +607,7 @@ button{font-family:inherit;cursor:pointer}
 }
 @media (max-height:480px) and (min-aspect-ratio:1/1){
   .scard .s-info,.pcard .c-sp,.shop-item .i-desc{display:none}
-  .scard .s-art{height:clamp(34px,12vh,56px)}
+  .scard .s-art{--artH:clamp(34px,12vh,56px)}
   .pcard .c-art{height:clamp(36px,13vh,60px)}
   .items{gap:3px}
 }
@@ -782,7 +789,8 @@ button{font-family:inherit;cursor:pointer}
 .fcard{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;margin-top:8px;border:none;border-radius:12px;padding:clamp(8px,1.6vmin,14px);
   font-weight:900;color:#fff;background:linear-gradient(#6a2aa8,#1a0a3a);box-shadow:0 0 0 2px #c9a0ff,0 0 16px rgba(190,120,255,.8),0 6px 0 #05060f;animation:btnBob 1.4s ease-in-out infinite}
 .fcard:active{transform:translateY(4px);animation:none}
-.fcard .f-art{height:clamp(44px,10vmin,76px);display:flex}
+.fcard .f-art{--artH:clamp(44px,10vmin,76px);height:var(--artH);display:flex;flex:none}
+.fcard .f-art:has(img.bossimg){height:calc(var(--artH) * 1.79)}   /* rev24：ラストダンジョンのカード（大魔王）も戦闘画面と同じ倍率（2.15/1.2≒1.79）。枠の高さ自体を伸ばして文字と重ならない */
 .fcard .f-art svg{height:100%;aspect-ratio:1}
 .fcard .f-txt{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px}
 .fcard .f-name{font-size:clamp(14px,3.4vmin,24px);font-style:italic;color:#ffe27a;text-shadow:0 2px 0 #000}
@@ -3479,14 +3487,15 @@ function enemySvg(e) {
    rev23：四天王・大魔王のドット絵（見た目だけの差し替え。他の敵・仲間・主人公は従来の SVG のまま）
    画像データは属性付きの別 script ブロック（type=text/plain・data-bossimg=キー・中身は data URL）に分けて埋め込む
    （このメインのスクリプトの外。DOM のない環境・読み込み失敗時は enemySvg にフォールバック）
-   es＝画像モードの表示枠の倍率（--es。従来の敵表示枠 60% × es）。大魔王は四天王の 1.25 倍。どちらも従来の枠（四天王 1.2・大魔王 1.4）に収まる
+   es＝画像モードの表示枠の倍率（--es。従来の敵表示枠 60% × es）。rev24：本人指示で拡大（四天王 0.96→1.7・大魔王 1.2→2.15。大魔王は四天王の約 1.26 倍）。
+   従来の枠（四天王 1.2・大魔王 1.4）を超えて枠の上へはみ出してよい（ドット絵のボス表示中だけ .stage を overflow:visible にする）
    ===================================================================== */
 const BOSSIMG = {
-  fire_tennou:  { key: 'fire',    es: 0.96 },
-  water_tennou: { key: 'ice',     es: 0.96 },   // 水の四天王は氷の魔王の絵（本人決定）
-  wind_tennou:  { key: 'wind',    es: 0.96 },
-  earth_tennou: { key: 'earth',   es: 0.96 },
-  overlord:     { key: 'daimaou', es: 1.2 }     // 大魔王（id は overlord）。0.96 × 1.25 ＝ 1.2
+  fire_tennou:  { key: 'fire',    es: 1.7 },
+  water_tennou: { key: 'ice',     es: 1.7 },   // 水の四天王は氷の魔王の絵（本人決定）
+  wind_tennou:  { key: 'wind',    es: 1.7 },
+  earth_tennou: { key: 'earth',   es: 1.7 },
+  overlord:     { key: 'daimaou', es: 2.15 }    // 大魔王（id は overlord）。1.7 × 約1.26 ＝ 2.15
 };
 const BOSSIMG_SRC = {};   // キー → data URL（初回に埋め込みブロックから読んでキャッシュ。無い／不正なら null）
 const bossImgFailed = {}; // キー → true（画像のデコードに失敗した）
@@ -3964,6 +3973,7 @@ function initDOM() {
       const e = ui.enemyView && ui.enemyView.id === id ? ui.enemyView : m;
       el.enemyIdle.innerHTML = enemySvg(e);
       el.enemyPos.style.setProperty('--es', (e.scale || 1) * (e.isBoss && !e.scale ? 1.1 : 1));
+      el.stage.classList.remove('bossimg-on');   // rev24：SVG に戻ったので overflow の例外も解除
     } else {   // ボスカード
       const tmp = document.createElement('span');
       tmp.innerHTML = enemySvg(Object.assign({ isBoss: true }, m));
@@ -4125,6 +4135,7 @@ function initDOM() {
     el.enemyPos.className = 'enemy-pos' + (e.metal ? ' metal' : '') + (e.isBoss ? ' bossglow' : '');
     el.enemyBody.className = 'enemy-body';
     el.stage.classList.toggle('bossfloor', !!e.isBoss);
+    el.stage.classList.toggle('bossimg-on', !!bossImgFor(e));   // rev24：ドット絵のボスのときだけ枠からのはみ出しを許す
     if (animate) playAnim(el.enemyBody, 'enter', 800);
     renderEnemyBar();
     calcSteps();
@@ -4138,6 +4149,7 @@ function initDOM() {
     el.enemyName.innerHTML = 'たからばこ';
     setGauge(el.enemyFill, el.enemyNum, 0, 1, '');
     el.stage.classList.remove('bossfloor');
+    el.stage.classList.remove('bossimg-on');
   }
   function renderQuestion() {
     const p = state.problem;
