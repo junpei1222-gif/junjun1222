@@ -1086,7 +1086,7 @@ const BALANCE = {
   finalMix: { bandFrom: 7, bandTo: 10 },
   // rev19：四天王（rev21：各ワールドの隠しステージのボス＋ラストダンジョンのフロア0〜3）。HPは MONSTERS の flatHp（1000）。戦闘中は常時：制限時間 ×timeMult（2/3）・毎問の開始時に先制 preStrike（20。軽減なし）・通常の反撃なし
   tennou: { preStrike: 20, timeMult: 2 / 3 },
-  // rev19：大魔王（MONSTERS.overlord。HPは flatHp 9999）。通常の反撃・従来の敵スペシャルなし。問題 every（3）問ごとに大技（同行中の仲間で内容が決まる）。
+  // rev19：大魔王（MONSTERS.overlord。HPは flatHp 9999）。通常の反撃・従来の敵スペシャルなし。問題 every（3）問目に大技（同行中の仲間で内容が決まる）。大技は1回の戦闘で1度だけ（2026-12-12 仕様変更：発動済みフラグ firedOnce で2回目以降は出ない。算数クエスト2と同じ）。
   //   percentPct：割合ダメージ（現在HPの99%・切り捨て）／ poison：毒の基礎ダメージ（calcDamageTaken を通す）／ duration：持続系の問題数（発動の次の問題から。ニンジャの大技は持続なし）／ threshold：バードの大技中、1回の与ダメージがこれ未満なら0
   //   制限時間：大技の発動ターン（周期の3問目）と、初回発動後のすべての問題で ×timeMult（1/2）。ニンジャ同行時は ×ninjaTimeMult（1/4）。毎問この倍率だけで累積しない
   //   先制：大技の初回発動のあとの問題から、毎問の開始時に preStrike（50。軽減なし）。発動ターンの問題にはまだない
@@ -2029,7 +2029,7 @@ function enemyTimeMult(e, hero) {
   if (e.dm) m *= daimaouTimeMult(e, hero);
   return m;
 }
-// rev19：大魔王戦のいまの問題の時間倍率。いまの問題は (turns+1) 問目。大技の発動ターン（3の倍数問目）か初回発動後なら ×1/2（ニンジャ同行時 ×1/4）、それ以外は 1。
+// rev19：大魔王戦のいまの問題の時間倍率。いまの問題は (turns+1) 問目。大技の発動ターン（3問目。大技は1回だけ）か発動後なら ×1/2（ニンジャ同行時 ×1/4）、それ以外は 1。
 //   状態（turns・firedOnce・同行の仲間）から毎回同じ値を出すだけ（冪等。再計算しても二重に掛からない）
 function daimaouTimeMult(e, hero) {
   const dm = e && e.dm, D = BALANCE.daimaou;
@@ -2503,7 +2503,8 @@ function noCounterEnemy(e) { return !!(e && (e.tennou || e.finalBoss)); }
 // 大魔王の大技の内容（同行中の仲間で決まる）
 const DAIMAOU_KIND = { knight: 'percent', priest: 'percent', hunter: 'poison', mage: 'invincible', bard: 'threshold', ninja: 'timecut' };
 const DAIMAOU_NAME = { percent: 'いのちけずり', poison: 'もうどくの きり', invincible: 'まほうバリア', threshold: 'てっかべ', timecut: 'ときけずり' };
-// 大技の説明（発動時の一言。rev15 の方針で wrap なし → 1行に収まる長さにする）
+// 大技の説明（発動時の一言）。大技は1回だけなので、表示時に DAIMAOU_ONCE_NOTE を添える（長くなるので wrap あり）
+const DAIMAOU_ONCE_NOTE = '（大技は 1かいだけ）';
 const DAIMAOU_DESC = { percent: 'HPの 99%の ダメージ！', poison: 'どく！ 5もん ダメージ', invincible: '5もん ダメージが きかない', threshold: '5もん 400みまんは きかない', timecut: 'じかんが ずっと 1/4に！' };
 // 大魔王への与ダメージの判定（メイジの大技＝無効／バードの大技＝400未満は無効）。無効なら理由（'invincible' / 'threshold'）、通るなら null
 function bossDamageGate(dmg, enemy) {
@@ -2517,16 +2518,17 @@ function bossDamageGate(dmg, enemy) {
 function daimaouStatus(enemy) {
   const e = enemy || state.enemy, dm = e && e.dm, D = BALANCE.daimaou;
   if (!dm) return { active: false };
-  return { active: true, turns: dm.turns, turnsLeft: D.every - (dm.turns % D.every), firedOnce: dm.firedOnce, fires: dm.fires,
+  return { active: true, turns: dm.turns, turnsLeft: dm.firedOnce ? 0 : D.every - (dm.turns % D.every), firedOnce: dm.firedOnce, fires: dm.fires,
     kind: dm.left > 0 ? dm.kind : null, left: dm.left > 0 ? dm.left : 0, timeMult: daimaouTimeMult(e) };
 }
-// 大技までのカウントダウンの文言（戦闘画面に常時表示）。大魔王戦でなければ ''
+// 大技までのカウントダウンの文言（戦闘画面に表示）。大魔王戦でない・大技が発動ずみなら ''
 function daimaouCountdownText(enemy) {
   const s = daimaouStatus(enemy);
-  return s.active ? 'だいまおうの 大技まで あと' + s.turnsLeft + 'ターン' : '';
+  if (!s.active || s.firedOnce) return '';   // 大技は1回だけ：発動ずみならカウントダウンは出さない
+  return 'だいまおうの 大技まで あと' + s.turnsLeft + 'ターン（1かいだけ）';
 }
 // 大魔王戦の1ターン（問題を1つ解決するたび。撃破時は呼ばない）：
-//   ① この問題に効いていた持続系の大技を消化（毒なら calcDamageTaken(99) のダメージ）して残りを1減らす → ② ターンを進め、3の倍数なら大技を発動（持続系は次の問題から5問。再発動は上書き）
+//   ① この問題に効いていた持続系の大技を消化（毒なら calcDamageTaken(99) のダメージ）して残りを1減らす → ② ターンを進め、3の倍数で、まだ発動していなければ大技を発動（1回の戦闘で1度だけ。持続系は次の問題から5問）
 function daimaouTurn(ev) {
   const hero = state.hero, enemy = state.enemy, dm = enemy.dm, D = BALANCE.daimaou;
   const out = { fired: false, kind: null, name: null, damage: 0, blocked: false, knightGuard: false, poisonDamage: 0, poisonLeft: 0, turnsLeft: 0, revived: false, heroDown: false };
@@ -2543,9 +2545,9 @@ function daimaouTurn(ev) {
     out.poisonLeft = dm.kind === 'poison' ? dm.left : 0;
     if (dm.left <= 0) { out.expired = dm.kind; dm.left = 0; }
   }
-  if (state.phase !== 'battle') { out.turnsLeft = D.every - (dm.turns % D.every); return out; }   // 毒で倒れた（ゲームオーバー）→ 大技は出さない
+  if (state.phase !== 'battle') { out.turnsLeft = dm.firedOnce ? 0 : D.every - (dm.turns % D.every); return out; }   // 毒で倒れた（ゲームオーバー）→ 大技は出さない
   dm.turns += 1;
-  if (dm.turns % D.every === 0) {
+  if (!dm.firedOnce && dm.turns % D.every === 0) {   // 2026-12-12：大技は1回の戦闘で1度だけ（発動済みなら、カウントが来ても出さない）
     const kind = DAIMAOU_KIND[hero.companion] || 'percent';
     dm.firedOnce = true; dm.fires += 1; dm.kind = kind; dm.left = 0;
     out.fired = true; out.kind = kind; out.name = DAIMAOU_NAME[kind];
@@ -2561,7 +2563,7 @@ function daimaouTurn(ev) {
       }
     } else if (kind !== 'timecut') dm.left = D.duration;   // 毒・無効・閾値：次の問題から5問。ニンジャ（timecut）は持続なし（時間倍率は daimaouTimeMult に一本化）
   }
-  out.turnsLeft = D.every - (dm.turns % D.every);
+  out.turnsLeft = dm.firedOnce ? 0 : D.every - (dm.turns % D.every);   // 発動ずみならカウントダウンはない（0）
   return out;
 }
 
@@ -3881,7 +3883,7 @@ function initDOM() {
     if (en && en.tennou) chips.push('<span class="chip warn">してんのう：じかん 2/3・まいもん ' + BALANCE.tennou.preStrike + 'ダメージ</span>');
     const ds = en ? daimaouStatus(en) : { active: false };
     if (ds.active) {
-      chips.push('<span class="chip warn" data-daimaou="' + ds.turnsLeft + '">' + daimaouCountdownText(en) + '</span>');
+      if (!ds.firedOnce) chips.push('<span class="chip warn" data-daimaou="' + ds.turnsLeft + '">' + daimaouCountdownText(en) + '</span>');   // 大技は1回だけ：発動後はカウントダウンを消す
       if (ds.kind) chips.push('<span class="chip warn">' + DAIMAOU_NAME[ds.kind] + '　あと' + ds.left + 'もん</span>');
       const tm = ds.timeMult < 1 ? 'じかん 1/' + Math.round(1 / ds.timeMult) : '';
       if (ds.firedOnce) chips.push('<span class="chip warn">まいもん ' + BALANCE.daimaou.preStrike + 'ダメージ・' + tm + '</span>');
@@ -4393,7 +4395,7 @@ function initDOM() {
         if (d.blocked) { Sound.play('buff'); floatText(el.heroFx, d.knightGuard ? 'ガード！ のこり' + d.guardsLeft + 'かい' : 'ガード！', 'guard'); fx(el.heroFx, 'aura def', '', 1000); }
         else { Sound.play('hit'); flashRed(); playAnim(el.heroPos, 'hurt', 650); floatText(el.heroFx, '-' + d.damage, 'hero pierce'); }
       }
-      showMsg(DAIMAOU_DESC[d.kind] || '', 'ng');
+      showMsg((DAIMAOU_DESC[d.kind] || '') + DAIMAOU_ONCE_NOTE, 'ng', true);   // 「1回だけ」を添える（折り返し表示）
       setBar(el.heroFill, el.heroNum, ev.heroDown ? 0 : state.hero.hp, state.hero.maxHp); renderBuffs();
       await wait(800);
     }
