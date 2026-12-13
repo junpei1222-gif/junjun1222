@@ -94,6 +94,23 @@ button{font-family:inherit;cursor:pointer}
 .stage.bossimg-on .enemy-pos{max-width:92%}   /* rev24：幅が狭い画面で絵が左へ飛び出し過ぎないよう上限（絵は object-fit:contain で収まる） */
 .enemy-body img.bossimg{width:100%;height:100%;display:block;object-fit:contain;object-position:50% 100%;-webkit-user-drag:none;user-select:none}   /* rev23：四天王・大魔王のドット絵（枠は従来の敵表示枠。足元をそろえる） */
 .enemy-body,.hero-idle,.enemy-idle{position:absolute;inset:0}
+/* 大魔王のバリア（2026-12-13 本人指示）：敵（SVG・ドット絵どちらでも）の前に盾を1枚ずつ並べて重ねる。手前（ヒーロー側＝左）の1枚から割れ、残り枚数がそのまま盾の数。--i＝手前から 0..4 */
+.barrier{position:absolute;inset:0;z-index:3;pointer-events:none}
+.barrier[hidden]{display:none}
+.bshield{position:absolute;bottom:3%;left:calc(-6% + var(--i,0) * 5.5%);width:9%;height:calc(82% - var(--i,0) * 3%);box-sizing:border-box;
+  border-radius:80% 0 0 80% / 50% 0 0 50%;border-left:3px solid #b8f6ff;
+  background:linear-gradient(90deg,rgba(110,225,255,.55),rgba(110,225,255,.14) 70%,rgba(110,225,255,0));
+  box-shadow:-3px 0 9px rgba(70,200,255,.9),inset 3px 0 7px rgba(255,255,255,.4);
+  animation:bsPulse 1.5s ease-in-out infinite alternate;animation-delay:calc(var(--i,0) * -.28s)}
+.bshield.deploy{animation:bsDeploy .5s cubic-bezier(.3,1.4,.5,1) both;animation-delay:calc(var(--i,0) * .11s)}
+.bshield.broken{animation:bsBreak .55s ease-out both}
+@keyframes bsPulse{from{filter:brightness(.9)}to{filter:brightness(1.35)}}
+@keyframes bsDeploy{0%{opacity:0;transform:translateX(70%) scale(.4,1.2)}100%{opacity:1;transform:none}}
+@keyframes bsBreak{0%{opacity:1;transform:none;filter:brightness(2.6)}40%{opacity:1;transform:translateX(-30%) scale(1.15,1.05);filter:brightness(3)}100%{opacity:0;transform:translateX(-90%) scale(1.5,.9)}}
+.bcount{position:absolute;left:-16%;bottom:6%;display:flex;align-items:center;gap:2px;padding:1px 7px 1px 4px;background:rgba(8,16,40,.85);border:2px solid #7fe9ff;border-radius:12px;
+  color:#d6fbff;font-weight:900;font-size:clamp(11px,2.8vmin,20px);line-height:1.2;box-shadow:0 0 8px rgba(70,200,255,.8)}
+.bcount[hidden]{display:none}
+.bcount svg{width:1.1em;height:1.2em;fill:rgba(110,225,255,.7);stroke:#d6fbff;stroke-width:1.4}
 .hero-idle,.enemy-idle{transform-origin:50% 100%;animation:idle 2.4s ease-in-out infinite}
 .hero-idle{animation-delay:-.8s;animation-duration:2.1s}
 @keyframes idle{
@@ -754,6 +771,10 @@ button{font-family:inherit;cursor:pointer}
 #ov-confirm{z-index:36}
 #ov-pause{z-index:40;background:rgba(6,8,22,.94)}
 .pause b{color:#ffe27a;font-size:1.3em}
+.ability-box{margin:.5em auto .2em;max-width:min(92vw,560px);box-sizing:border-box;background:rgba(8,10,28,.82);border:2px solid #ff5a6a;border-radius:8px;padding:6px 12px;text-align:left}
+.ability-box[hidden]{display:none}
+.pause .ability-box .ab-title{display:block;color:#ffd0d6;font-size:clamp(12px,2.6vmin,18px);margin-bottom:2px}
+.ability-box .ab-line{display:block;font-weight:800;font-size:clamp(11px,2.4vmin,17px);line-height:1.5;color:#ffe27a}
 
 /* ---------- セーブ失敗の警告（どの画面でも前面に出る） ---------- */
 .save-warn{position:fixed;left:50%;top:6px;transform:translateX(-50%);z-index:60;width:max-content;max-width:min(94vw,640px);box-sizing:border-box;
@@ -901,6 +922,7 @@ button{font-family:inherit;cursor:pointer}
       <div class="enemy-pos" id="enemy-pos">
         <div class="shadow"></div>
         <div class="enemy-body" id="enemy-body"><div class="enemy-idle" id="enemy-idle"></div></div>
+        <div class="barrier" id="enemy-barrier" hidden></div>
         <div class="fx" id="enemy-fx"></div>
       </div>
       <div class="flash" id="flash"></div>
@@ -1014,6 +1036,7 @@ button{font-family:inherit;cursor:pointer}
     <div class="card"><div class="card-in">
       <h2 class="result-title">⏸ いちじ ていし</h2>
       <p class="sub">のこりの ていしは あと <b id="pause-left2">0</b> かい（1ステージに 3かいまで）</p>
+      <div class="ability-box" id="pause-ability" hidden></div>
       <div class="sub-row"><button class="big-btn" id="btn-resume" type="button">さいかい</button></div>
     </div></div>
   </div>
@@ -1106,7 +1129,8 @@ const BALANCE = {
   //   percentPct：割合ダメージ（現在HPの99%・切り捨て）／ poison：毒の基礎ダメージ（calcDamageTaken を通す）／ duration：持続系の問題数（発動の次の問題から。ニンジャの大技は持続なし）／ threshold：バードの大技中、1回の与ダメージがこれ未満なら0
   //   制限時間：大技の発動ターン（周期の3問目）と、初回発動後のすべての問題で ×timeMult（1/2）。ニンジャ同行時は ×ninjaTimeMult（1/4）。毎問この倍率だけで累積しない
   //   先制：大技の初回発動のあとの問題から、毎問の開始時に preStrike（50。軽減なし）。発動ターンの問題にはまだない
-  daimaou: { every: 3, percentPct: 99, poison: 99, duration: 5, threshold: 400, preStrike: 50, timeMult: 1 / 2, ninjaTimeMult: 1 / 4 },
+  //   バリア（2026-12-13 本人指示）：主人公がメイジのときだけ、大魔王が戦闘の最初に barrier 枚のバリアを張る。攻撃（1ヒット）ごとに1枚割れ、全部割れるまで本体へのダメージは0
+  daimaou: { every: 3, percentPct: 99, poison: 99, duration: 5, threshold: 400, preStrike: 50, timeMult: 1 / 2, ninjaTimeMult: 1 / 4, barrier: 5 },
   sub: { zeroRate: 0.03 },                // rev8：引き算で「答えが0」（a = b）になる問題を許す確率（低確率）。それ以外の a = b は引き直す
   enemySpecialEvery: 3,                   // 敵のスペシャルは敵の攻撃◯回ごと
   slowFactor: 0.75,                       // 「じかんをちぢめる」系の敵スペシャルを受けた次の1問の制限時間倍率
@@ -2232,6 +2256,8 @@ function createEnemy(id, orderIdx, isBoss, stageIdx) {
   };
   // rev19：大魔王の大技の状態（敵オブジェクト側に持つ）。turns＝解決した問題数／firedOnce＝大技が一度でも発動した／kind・left＝持続系の大技の種類と残り問題数（ニンジャの大技は持続なし）
   if (m.finalBoss) e.dm = { turns: 0, firedOnce: false, kind: null, left: 0, fires: 0 };
+  // 2026-12-13：大魔王のバリア。主人公がメイジのときだけ、戦闘の最初（敵の生成時＝プレイヤーの最初の行動より前）に張る。戦闘中だけの状態（敵オブジェクトに持つ。セーブには入れない）
+  if (m.finalBoss && daimaouBarrierApplies(state.hero)) e.barrier = { max: BALANCE.daimaou.barrier, left: BALANCE.daimaou.barrier };
   return e;
 }
 function spawnFloorEnemy(i) {
@@ -2506,7 +2532,7 @@ function newEvent(kind) {
     heroHpBefore: hero.hp, heroHpAfter: hero.hp, enemyHpBefore: enemy.hp, enemyHpAfter: enemy.hp,
     damage: 0, extraDamage: 0, lightning: false, multiplier: 1, drained: 0, buffed: false,
     enemyAttack: null, fled: false, defeated: false, heroDown: false, revived: false,
-    noCounter: false, nullified: null, daimaou: null, preStrike: null,   // rev19：反撃なし（四天王・大魔王）／大魔王の大技で与ダメージ無効／大魔王のターン記録／次の問題の先制攻撃
+    noCounter: false, nullified: null, barrier: null, daimaou: null, preStrike: null,   // barrier：この解決でバリアが1枚割れたとき { broke, left, max }   // rev19：反撃なし（四天王・大魔王）／大魔王の大技で与ダメージ無効／大魔王のターン記録／次の問題の先制攻撃
     xp: 0, stones: 0, levelUps: [], companionRecovered: false, chest: false, expired: [], phaseAfter: null
   };
 }
@@ -2527,7 +2553,8 @@ function resolveQuestion(kind) {
     ev.speedMult = calcSpeedMult(state.timeLeft, state.timeLimit);   // rev5：画面表示用に速さ倍率だけを記録（ダメージ計算は calcHeroDamage 内で同じ値を掛けている）
     let total = applyEnemyReduction(base + extra, enemy);
     ev.damage = applyEnemyReduction(base, enemy); ev.extraDamage = total - ev.damage;
-    { const gate = bossDamageGate(total, enemy);   // rev19：大魔王の大技（メイジ：ダメージ無効／バード：400未満は無効）。1回の与ダメージ合計（通常＋いなずま）で判定
+    if (barrierAbsorb(enemy, ev, total)) { total = 0; ev.damage = 0; ev.extraDamage = 0; }   // 大魔王のバリア：1回の正解（通常＋いなずまで1ヒット）で1枚割れ、本体へのダメージは0（バリアが残っていれば、下の大技の無効判定より先に受け止める）
+    else { const gate = bossDamageGate(total, enemy);   // rev19：大魔王の大技（メイジ：ダメージ無効／バード：400未満は無効）。1回の与ダメージ合計（通常＋いなずま）で判定
       if (gate) { total = 0; ev.damage = 0; ev.extraDamage = 0; ev.nullified = gate; } }
     if (ev.extraDamage <= 0) ev.lightning = false;   // rev10：はぐれスライムは1回の正解＝合計1なので、いなずまの追加ダメージ（0）の演出は出さない
     const dealt = Math.min(enemy.hp, total);
@@ -2587,6 +2614,24 @@ function bossDamageGate(dmg, enemy) {
   if (dm.kind === 'threshold' && dmg < BALANCE.daimaou.threshold) return 'threshold';
   return null;
 }
+// 大魔王のバリア（2026-12-13 本人指示）。主人公（同行の職業）がメイジのときだけ、大魔王戦の最初に BALANCE.daimaou.barrier 枚（5）張られる。
+//   敵オブジェクトの barrier = { max, left }（戦闘中だけの状態。セーブには入れない）。張るのは createEnemy（＝プレイヤーの最初の行動より前）。メイジ以外・大魔王以外には barrier が付かない。
+function daimaouBarrierApplies(hero) { return !!(hero && hero.companion === 'mage'); }
+// 本体へのダメージ（1ヒット）をバリアが受け止める。残っていれば 1枚割って true（ダメージの大小は問わない。1ダメージでも1枚）。呼び出し側は与ダメージを 0 にする。
+//   ヒット＝通常の正解（通常＋いなずまの追加で1ヒット）・メイジのビッグバンの発動・伝説の指輪の発動のそれぞれ1回。dmg が 0 以下（そもそも当たらない）なら割らない。
+//   ev.barrier に { broke: true, left, max } を残す（画面の演出用）
+function barrierAbsorb(enemy, ev, dmg) {
+  const b = enemy && enemy.barrier;
+  if (!b || !(b.left > 0) || !(dmg > 0)) return false;
+  b.left -= 1;
+  if (ev) ev.barrier = { broke: true, left: b.left, max: b.max };
+  return true;
+}
+// バリアの状態（テスト・画面用）。バリアのない敵は { active: false, left: 0, max: 0 }。active＝1枚以上残っている
+function barrierStatus(enemy) {
+  const b = (enemy || state.enemy || {}).barrier;
+  return b ? { active: b.left > 0, left: b.left, max: b.max } : { active: false, left: 0, max: 0 };
+}
 // 大魔王の状態（テスト・画面用）。大魔王戦でなければ active: false
 function daimaouStatus(enemy) {
   const e = enemy || state.enemy, dm = e && e.dm, D = BALANCE.daimaou;
@@ -2599,6 +2644,41 @@ function daimaouCountdownText(enemy) {
   const s = daimaouStatus(enemy);
   if (!s.active || s.firedOnce) return '';   // 大技は1回だけ：発動ずみならカウントダウンは出さない
   return '大魔王の 大技まで あと' + s.turnsLeft + 'ターン（1かいだけ）';
+}
+// 魔人・大魔王の特殊能力の説明（本人指示 2026-12-13：戦闘中は出さず、一時停止の画面でだけ見せる）。文章は従来の戦闘画面のものをそのまま使う。
+//   魔人：常時能力（旧・戦闘画面のチップ）／大魔王：同行の仲間に応じた大技の説明（DAIMAOU_DESC）と、大技のあとの先制・時間短縮（旧・戦闘画面のチップ）。
+//   能力のない敵（通常の敵・中ボスなど）は空配列。戦闘画面（battleChipHtmls）には出さず、一時停止の欄（pauseAbilityHtml）だけが使う。
+function enemyAbilityLines(enemy, hero) {
+  const e = enemy || state.enemy, h = hero || state.hero, out = [];
+  if (!e || typeof e !== 'object') return out;
+  if (e.tennou) out.push('魔人：じかん 2/3・まいもん ' + BALANCE.tennou.preStrike + 'ダメージ');
+  if (e.dm) {
+    const kind = DAIMAOU_KIND[h && h.companion] || 'percent', D = BALANCE.daimaou;
+    out.push('大魔王の 大技　' + DAIMAOU_NAME[kind] + '：' + DAIMAOU_DESC[kind] + DAIMAOU_ONCE_NOTE);
+    out.push('大技の あと：まいもん ' + D.preStrike + 'ダメージ・じかん 1/' + Math.round(1 / (kind === 'timecut' ? D.ninjaTimeMult : D.timeMult)));
+  }
+  return out;
+}
+// 一時停止の画面の「とくしゅ のうりょく」欄（HTML）。能力のない敵のときは ''（欄ごと出さない）
+function pauseAbilityHtml(enemy, hero) {
+  const lines = enemyAbilityLines(enemy, hero);
+  if (!lines.length) return '';
+  const e = enemy || state.enemy;
+  return '<b class="ab-title">' + e.name + 'の とくしゅ のうりょく</b>' + lines.map(t => '<span class="ab-line">' + t + '</span>').join('');
+}
+// 戦闘画面のバフ・状態チップ（HTML の配列）。特殊能力の説明文は含めない：大技の予告（カウントダウン）・効いている大技の残りだけ出す
+function battleChipHtmls() {
+  const h = state.hero, chips = [];
+  h.buffs.forEach(b => chips.push(b.scope === 'enemy' ? `<span class="chip sp">${b.name}（この てきの あいだ）</span>` : `<span class="chip ringc">${b.name}　あと${b.remaining}もん</span>`));
+  if (state.run.guards > 0) chips.push(`<span class="chip guard">ガード　あと${state.run.guards}かい</span>`);
+  if (state.slowNext) chips.push('<span class="chip warn">つぎの もんだい じかん ちぢみ！</span>');
+  const en = state.phase === 'battle' ? state.enemy : null;
+  const ds = en ? daimaouStatus(en) : { active: false };
+  if (ds.active) {
+    if (!ds.firedOnce) chips.push('<span class="chip warn" data-daimaou="' + ds.turnsLeft + '">' + daimaouCountdownText(en) + '</span>');   // 大技は1回だけ：発動後はカウントダウンを消す
+    if (ds.kind) chips.push('<span class="chip warn">' + DAIMAOU_NAME[ds.kind] + '　あと' + ds.left + 'もん</span>');
+  }
+  return chips;
 }
 // 大魔王戦の1ターン（問題を1つ解決するたび。撃破時は呼ばない）：
 //   ① この問題に効いていた持続系の大技を消化（毒なら calcDamageTaken(99) のダメージ）して残りを1減らす → ② ターンを進め、3の倍数で、まだ発動していなければ大技を発動（1回の戦闘で1度だけ。持続系は次の問題から5問）
@@ -2794,7 +2874,8 @@ function castSpecial() {
     case 'nuke': {
       // rev5：min(現在HP, max(floor(現在HP×rate), flat))。HPの小さい敵は flat(100) で倒しきり、大きい敵には80%。rev10：はぐれスライムには割合・flat を無視して 1
       ev.damage = enemy.metal ? 1 : Math.max(1, Math.min(enemy.hp, Math.max(Math.floor(enemy.hp * sp.rate), sp.flat)));
-      { const gate = bossDamageGate(ev.damage, enemy); if (gate) { ev.damage = 0; ev.nullified = gate; } }   // rev19：大魔王の大技（無効／400未満無効）はビッグバンにも効く
+      if (barrierAbsorb(enemy, ev, ev.damage)) ev.damage = 0;   // 大魔王のバリア：ビッグバンも1ヒットとして1枚割る（本体へは0）
+      else { const gate = bossDamageGate(ev.damage, enemy); if (gate) { ev.damage = 0; ev.nullified = gate; } }   // rev19：大魔王の大技（無効／400未満無効）はビッグバンにも効く
       enemy.hp = Math.max(0, enemy.hp - ev.damage); ev.enemyHpAfter = enemy.hp;
       if (enemy.hp <= 0) { defeatEnemy(ev); continueAfterDefeat(ev); }
       break;
@@ -2845,7 +2926,8 @@ function useLegendRing(hero, enemy, ev) {
   // メイジ：ビッグバン（castSpecial の nuke と同じ式・同じ gate）
   const sp = C.mage.sp;
   ev.damage = enemy.metal ? 1 : Math.max(1, Math.min(enemy.hp, Math.max(Math.floor(enemy.hp * sp.rate), sp.flat)));
-  { const gate = bossDamageGate(ev.damage, enemy); if (gate) { ev.damage = 0; ev.nullified = gate; } }   // rev19：大魔王の大技（無効／400未満無効）はビッグバンにも効く
+  if (barrierAbsorb(enemy, ev, ev.damage)) ev.damage = 0;   // 大魔王のバリア：伝説の指輪のビッグバンも1ヒットとして1枚割る
+  else { const gate = bossDamageGate(ev.damage, enemy); if (gate) { ev.damage = 0; ev.nullified = gate; } }   // rev19：大魔王の大技（無効／400未満無効）はビッグバンにも効く
   enemy.hp = Math.max(0, enemy.hp - ev.damage); ev.enemyHpAfter = enemy.hp;
   if (enemy.hp <= 0) { defeatEnemy(ev); continueAfterDefeat(ev); }
 }
@@ -3941,7 +4023,7 @@ function initDOM() {
   const el = {
     stage: $('stage'), bg: $('stage-bg'), heroPos: $('hero-pos'), heroIdle: $('hero-idle'), heroFx: $('hero-fx'),
     allyPos: $('ally-pos'), allyIdle: $('ally-idle'), allyFx: $('ally-fx'), allyName: $('ally-name'),
-    enemyPos: $('enemy-pos'), enemyBody: $('enemy-body'), enemyIdle: $('enemy-idle'), enemyFx: $('enemy-fx'),
+    enemyPos: $('enemy-pos'), enemyBody: $('enemy-body'), enemyIdle: $('enemy-idle'), enemyFx: $('enemy-fx'), enemyBarrier: $('enemy-barrier'),
     flash: $('flash'), msg: $('msg'), banner: $('banner'), buffs: $('buffs'), lvup: $('lvup'), chestBtn: $('chest-btn'), chestSkip: $('chest-skip-btn'),
     heroLv: $('hero-lv'), heroBar: $('hero-hp-bar'), heroFill: $('hero-hp-fill'), heroNum: $('hero-hp-num'), compChip: $('comp-chip'),
     tileStones: $('tile-stones'), tileAtk: $('tile-atk'), tileDef: $('tile-def'), stStones: $('st-stones'), stAtk: $('st-atk'), stDef: $('st-def'),
@@ -3955,7 +4037,7 @@ function initDOM() {
     ovCompare: $('ov-compare'), ovPause: $('ov-pause'), ovClear: $('ov-clear'), ovOver: $('ov-over'),
     stageGrid: $('stage-grid'), selHero: $('sel-hero'), selBg: $('sel-bg'), compGrid: $('comp-grid'), compTitle: $('comp-title'), compSub: $('comp-sub'),
     btnContinue: $('btn-continue'), continueSub: $('continue-sub'), btnNew: $('btn-new'), btnCompChange: $('btn-comp-change'),
-    cmpTitle: $('cmp-title'), cmpGrid: $('cmp-grid'), cmpRows: $('cmp-rows'), btnCmpBuy: $('btn-cmp-buy'), btnCmpFuse: $('btn-cmp-fuse'), pauseLeft2: $('pause-left2'),
+    cmpTitle: $('cmp-title'), cmpGrid: $('cmp-grid'), cmpRows: $('cmp-rows'), btnCmpBuy: $('btn-cmp-buy'), btnCmpFuse: $('btn-cmp-fuse'), pauseLeft2: $('pause-left2'), pauseAbility: $('pause-ability'),
     traderList: $('trader-list'), saveWarn: $('save-warn'),
     ovEnding: $('ov-ending'), endingText: $('ending-text'), btnEndingNext: $('btn-ending-next'), btnEnding: $('btn-ending'),
     ovWorlds: $('ov-worlds'), worldGrid: $('world-grid'), finalBox: $('final-box'), selHeroW: $('sel-hero-w'), selBgW: $('sel-bg-w'),
@@ -4061,21 +4143,9 @@ function initDOM() {
     el.allyPos.classList.toggle('tired', tired);
   }
   function renderBuffs() {
-    const h = state.hero, chips = [];
-    h.buffs.forEach(b => chips.push(b.scope === 'enemy' ? `<span class="chip sp">${b.name}（この てきの あいだ）</span>` : `<span class="chip ringc">${b.name}　あと${b.remaining}もん</span>`));
-    if (state.run.guards > 0) chips.push(`<span class="chip guard">ガード　あと${state.run.guards}かい</span>`);
-    if (state.slowNext) chips.push('<span class="chip warn">つぎの もんだい じかん ちぢみ！</span>');
-    // rev19：四天王の常時能力／大魔王の大技までのカウントダウン・効いている大技
-    const en = state.phase === 'battle' ? state.enemy : null;
-    if (en && en.tennou) chips.push('<span class="chip warn">魔人：じかん 2/3・まいもん ' + BALANCE.tennou.preStrike + 'ダメージ</span>');
-    const ds = en ? daimaouStatus(en) : { active: false };
-    if (ds.active) {
-      if (!ds.firedOnce) chips.push('<span class="chip warn" data-daimaou="' + ds.turnsLeft + '">' + daimaouCountdownText(en) + '</span>');   // 大技は1回だけ：発動後はカウントダウンを消す
-      if (ds.kind) chips.push('<span class="chip warn">' + DAIMAOU_NAME[ds.kind] + '　あと' + ds.left + 'もん</span>');
-      const tm = ds.timeMult < 1 ? 'じかん 1/' + Math.round(1 / ds.timeMult) : '';
-      if (ds.firedOnce) chips.push('<span class="chip warn">まいもん ' + BALANCE.daimaou.preStrike + 'ダメージ・' + tm + '</span>');
-      else if (tm) chips.push('<span class="chip warn">' + tm + '</span>');   // 発動ターン：時間倍率だけ先に効く（先制はまだ）
-    }
+    // 本人指示 2026-12-13：魔人・大魔王の特殊能力の説明（常時能力・大技のあとの先制／時間短縮）は戦闘画面に出さない → 一時停止の画面だけ（pauseAbilityHtml）。
+    //   大技の予告（カウントダウン）・効いている大技の残りは合図なので残す（battleChipHtmls）
+    const h = state.hero, chips = battleChipHtmls();
     el.buffs.innerHTML = chips.join('');
     el.heroPos.classList.toggle('buff-atk', h.buffs.some(b => b.kind === 'mult' || b.kind === 'power'));
     el.heroPos.classList.toggle('buff-def', h.buffs.some(b => b.kind === 'guard') || state.run.guards > 0);
@@ -4111,6 +4181,10 @@ function initDOM() {
       `<span class="sub">${ringSub}</span></button>` +
       (crystalsOf(h) > 0 ? `<div class="crystal-chip" title="指輪を ごうせいできる"><span class="crystal-gem"></span>クリスタル <b>×${crystalsOf(h)}</b></div>` : '');   // クリスタルの所持数（1個以上あるときだけ表示）
   }
+  function renderPauseAbility() {   // 一時停止の画面の「とくしゅ のうりょく」欄：魔人・大魔王のときだけ出す（能力のない敵では欄ごと隠す）
+    const html = state.enemy ? pauseAbilityHtml(state.enemy, state.hero) : '';
+    el.pauseAbility.innerHTML = html; el.pauseAbility.hidden = !html;
+  }
   function renderPause() {
     el.pauseLeft.textContent = state.run.pauses;
     el.pauseBtn.disabled = !(state.phase === 'battle' && state.run.pauses > 0 && !!state.problem) && !state.paused;
@@ -4123,12 +4197,50 @@ function initDOM() {
   }
   function renderEnemyBar() {
     const e = ui.enemyView;
-    if (!e) { setGauge(el.enemyFill, el.enemyNum, 0, 1, ''); el.enemyName.innerHTML = '&nbsp;'; return; }
+    if (!e) { setGauge(el.enemyFill, el.enemyNum, 0, 1, ''); el.enemyName.innerHTML = '&nbsp;'; renderBarrier(); return; }
     setEnemyBar(e, e.hp);
     el.enemyName.innerHTML = enemyLabel(e);
+    renderBarrier();
+  }
+  // 大魔王のバリア（メイジのときだけ）：盾を手前から数えて max 枚ぶん並べ、残り枚数ぶんだけ見せる。割れた盾は消え（枠の位置は動かさない）、数字のバッジが残り枚数。文章の説明は出さない。
+  //   ui.barrierKey＝いま盾を作ってある敵（敵が替わったら作り直し）。ui.barrierDeploy＝作り直すときに「展開」の演出を付ける（showEnemy が animate のとき）
+  function renderBarrier() {
+    const e = ui.enemyView, b = e && e.barrier, box = el.enemyBarrier;
+    if (!b || state.phase === 'chest') { box.hidden = true; box.innerHTML = ''; ui.barrierKey = null; return; }
+    if (ui.barrierKey !== e) {
+      ui.barrierKey = e;
+      let h = '';
+      for (let j = 0; j < b.max; j++) h += '<i class="bshield' + (ui.barrierDeploy ? ' deploy' : '') + '" data-j="' + j + '" style="--i:' + j + '"></i>';
+      h += '<span class="bcount"><svg viewBox="0 0 16 18"><path d="M8 1 L15 4 V9 C15 13 12 16 8 17.5 C4 16 1 13 1 9 V4 Z"/></svg><b></b></span>';
+      box.innerHTML = h;
+      if (ui.barrierDeploy) setTimeout(() => { box.querySelectorAll('.deploy').forEach(x => x.classList.remove('deploy')); }, 1100);   // 展開の演出が終わったら、ゆらぎのアニメーションに戻す
+    }
+    const gone = b.max - b.left;   // 手前から gone 枚が割れている
+    box.querySelectorAll('.bshield').forEach(s => { if (+s.getAttribute('data-j') < gone && !s.classList.contains('broken')) s.remove(); });
+    const cnt = box.querySelector('.bcount');
+    if (cnt) { cnt.querySelector('b').textContent = b.left; cnt.hidden = b.left <= 0; }
+    box.hidden = b.left <= 0 && !box.querySelector('.broken');
+  }
+  // バリアが1枚割れた演出（ev.barrier がある攻撃のとき）。いちばん手前の残りの盾を割れるアニメーションにして、バッジの数字を減らす
+  function breakBarrier(view) {
+    const b = view && view.barrier, box = el.enemyBarrier;
+    if (!b) return;
+    const s = box.querySelector('.bshield[data-j="' + (b.max - b.left - 1) + '"]');
+    if (s) {
+      s.classList.remove('deploy');
+      s.classList.add('broken');
+      setTimeout(() => {
+        // 次の攻撃で残数だけ先に減っていることがあるので、演出を終えた盾だけを消す。
+        s.remove();
+        if (!box.querySelector('.bshield')) box.hidden = true;
+      }, 600);
+    }
+    renderBarrier();
+    Sound.play('denied');
   }
   function showEnemy(e, animate) {
     ui.enemyView = e;
+    ui.barrierKey = null; ui.barrierDeploy = !!animate;   // この敵の盾を作り直す（renderEnemyBar → renderBarrier）
     el.enemyIdle.innerHTML = enemyArt(e);
     const es = bossImgEs(e) || (e.scale || 1) * (e.isBoss && !e.scale ? 1.1 : 1);   // rev23：ドット絵のときは画像用の枠倍率
     el.enemyPos.style.setProperty('--es', es);
@@ -4143,6 +4255,7 @@ function initDOM() {
   function showChestInSlot(open) {
     ui.enemyView = null;
     el.enemyIdle.innerHTML = enemySvg({ shape: open ? 'chestOpen' : 'chest' });
+    el.enemyBarrier.hidden = true; el.enemyBarrier.innerHTML = ''; ui.barrierKey = null;   // 宝箱のあいだはバリアなし
     el.enemyPos.style.setProperty('--es', 0.8);
     el.enemyPos.className = 'enemy-pos' + (open ? '' : ' chestmode');
     el.enemyBody.className = 'enemy-body';
@@ -4177,6 +4290,7 @@ function initDOM() {
     const ph = state.phase;
     Object.keys(OVERLAYS).forEach(k => showOv(el[OVERLAYS[k]], k === ph));
     if (ph !== 'shop') showOv(el.ovCompare, false);
+    if (state.paused && ph === 'battle') renderPauseAbility();
     showOv(el.ovPause, !!state.paused && ph === 'battle');
     if (ph === 'chest') disarmQuit();   // rev15 レビュー対応：戦闘→宝箱フェーズへ移る際に中断の確認状態（armed）を解除（宝箱をまたいで残さない）
     root.classList.toggle('chest-phase', ph === 'chest');
@@ -4210,6 +4324,10 @@ function initDOM() {
     else if (e.metal) showBanner('はぐれスライムだ！', 'boss');
     else showBanner('フロア ' + (state.floorIndex + 1) + ' ／ ' + state.floorCount, 'floor');
     await wait(750);
+    if (e.barrier && e.barrier.left > 0 && state.enemy === e) {   // 大魔王が先に大技：バリアを張る（メイジのときだけ。盾は showEnemy が展開の演出つきで描く）
+      showBanner('大魔王の 大技！ バリア ×' + e.barrier.max, 'special'); Sound.play('special'); playAnim(el.enemyPos, 'attack', 900);
+      await wait(900);
+    }
     if (state.enemy === e) showPreStrike();   // rev19：最初の問題の先制攻撃（四天王）を登場のあとに見せる
     if (state.enemy === e && state.phase === 'battle') { state.locked = false; resetClock(); }
     renderTimer();
@@ -4548,7 +4666,8 @@ function initDOM() {
       fx(el.enemyFx, 'slash' + (ev.damage >= 20 ? ' big' : ''), slashHtml, 700);
       el.enemyBody.classList.add('hit'); playAnim(el.enemyBody, 'hit-anim', 560);
       // rev5：ダメージ数字の大きさ・色は速さ倍率の段階で決める（rush：金色・特大／fast：大きめ／それ未満：従来サイズ。バフ中は従来どおり橙ふち）
-      floatText(el.enemyFx, '-' + ev.damage, (ev.buffed ? 'buffed ' : '') + speedClass(ev.speedMult));
+      if (ev.barrier) { breakBarrier(view); floatText(el.enemyFx, 'バリア！', 'guard'); }   // 大魔王のバリアが受け止めた：1枚割れて、本体へのダメージは0
+      else floatText(el.enemyFx, '-' + ev.damage, (ev.buffed ? 'buffed ' : '') + speedClass(ev.speedMult));
       if (ev.lightning) { floatText(el.enemyFx, '-' + ev.extraDamage, 'light'); showBanner('いなずま！ ついか +' + ev.extraDamage, 'hsp'); }
       if (ev.drained > 0) { floatText(el.heroFx, '+' + ev.drained, 'heal'); renderHp(); }
       setEnemyBar(view, ev.enemyHpAfter);
@@ -4671,7 +4790,8 @@ function initDOM() {
       await wait(450);
       fx(el.enemyFx, 'burst', '', 700); Sound.play('magic');
       el.enemyBody.classList.add('hit'); playAnim(el.enemyBody, 'hit-anim', 560);
-      floatText(el.enemyFx, '-' + r.damage, 'big magic');
+      if (r.barrier) { breakBarrier(view); floatText(el.enemyFx, 'バリア！', 'guard'); }   // 大魔王のバリアが受け止めた（1枚割れる・本体へは0）
+      else floatText(el.enemyFx, '-' + r.damage, 'big magic');
       setEnemyBar(view, r.enemyHpAfter);
       await wait(650); el.enemyBody.classList.remove('hit');
       if (r.defeated) await playDefeat(r);
@@ -4705,7 +4825,8 @@ function initDOM() {
       await wait(450);
       fx(el.enemyFx, 'burst', '', 700); Sound.play('magic');
       el.enemyBody.classList.add('hit'); playAnim(el.enemyBody, 'hit-anim', 560);
-      floatText(el.enemyFx, '-' + r.damage, 'big magic');
+      if (r.barrier) { breakBarrier(view); floatText(el.enemyFx, 'バリア！', 'guard'); }   // 大魔王のバリアが受け止めた（1枚割れる・本体へは0）
+      else floatText(el.enemyFx, '-' + r.damage, 'big magic');
       setEnemyBar(view, r.enemyHpAfter);
       await wait(650); el.enemyBody.classList.remove('hit');
       if (r.defeated) await playDefeat(r);
@@ -4729,7 +4850,7 @@ function initDOM() {
     if (ui.busy || state.locked || state.phase !== 'battle' || !state.problem || state.paused) return;
     const r = pauseGame();
     if (!r.ok) { Sound.play('denied'); return; }
-    el.pauseLeft2.textContent = r.left; showOv(el.ovPause, true); renderPause(); Sound.play('tap');
+    el.pauseLeft2.textContent = r.left; renderPauseAbility(); showOv(el.ovPause, true); renderPause(); Sound.play('tap');
   }
   function doResume() {
     if (!state.paused) return;
@@ -4977,6 +5098,8 @@ const __api = {
   heroSvg, companionSvg, bgSvg, selectBgSvg, equipIconSvg, ringIconSvg,
   // rev19：四天王・ラストダンジョン・大魔王・パーフェクトヒール
   TENNOU_IDS, TENNOU_BY_WORLD, stageBossId, enemyTimeMult, daimaouTimeMult, noCounterEnemy, bossDamageGate, daimaouStatus, daimaouCountdownText, DAIMAOU_KIND, DAIMAOU_NAME,
+  daimaouBarrierApplies, barrierAbsorb, barrierStatus,   // 大魔王のバリア（メイジのときだけ5枚。1ヒットで1枚割れる）
+  enemyAbilityLines, pauseAbilityHtml, battleChipHtmls,   // 魔人・大魔王の特殊能力の説明（一時停止の画面だけ）／戦闘画面のチップ（説明なし）
   applyCompanionStats, endPerfectHeal, perfectHealMult, enemySvg,
   ringMaxOf,   // rev20：指輪ごとの使用回数の上限（伝説の指輪 9・ほか 3）。クリスタル合成のボーナスを含む（ringMaxOf(id, hero)・hero 省略＝今の勇者）
   CRYSTAL_DROP, crystalDropRate, RING_FUSION, ringBaseMaxOf, ringCapOf, ringBonusOf, crystalsOf, canFuseRing, fuseRing, ringFuseChoice, normalizeRingBonus, ringDescOf, validRingBonusValue,   // クリスタルと指輪の合成（テスト用に公開）
