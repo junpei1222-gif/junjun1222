@@ -94,14 +94,17 @@ button{font-family:inherit;cursor:pointer}
 .stage.bossimg-on .enemy-pos{max-width:92%}   /* rev24：幅が狭い画面で絵が左へ飛び出し過ぎないよう上限（絵は object-fit:contain で収まる） */
 .enemy-body img.bossimg{width:100%;height:100%;display:block;object-fit:contain;object-position:50% 100%;-webkit-user-drag:none;user-select:none}   /* rev23：四天王・大魔王のドット絵（枠は従来の敵表示枠。足元をそろえる） */
 .enemy-body,.hero-idle,.enemy-idle{position:absolute;inset:0}
-/* 大魔王のバリア（2026-12-13 本人指示）：敵（SVG・ドット絵どちらでも）の前に盾を1枚ずつ並べて重ねる。手前（ヒーロー側＝左）の1枚から割れ、残り枚数がそのまま盾の数。--i＝手前から 0..4 */
+/* 大魔王のシールド（2026-12-13 本人指示）：敵（SVG・ドット絵どちらでも）の前に盾を1枚ずつ並べて重ねる。手前（ヒーロー側＝左）の1枚から割れ、残り枚数がそのまま盾の数。--i＝手前から 0..9（0〜4＝従来色の水色・5〜9＝紫）。10枚が1枚ずつ見えるよう間隔 4.4% */
 .barrier{position:absolute;inset:0;z-index:3;pointer-events:none}
 .barrier[hidden]{display:none}
-.bshield{position:absolute;bottom:3%;left:calc(-6% + var(--i,0) * 5.5%);width:9%;height:calc(82% - var(--i,0) * 3%);box-sizing:border-box;
+.bshield{position:absolute;bottom:3%;left:calc(-6% + var(--i,0) * 4.4%);width:8%;height:calc(82% - var(--i,0) * 2.2%);box-sizing:border-box;
   border-radius:80% 0 0 80% / 50% 0 0 50%;border-left:3px solid #b8f6ff;
   background:linear-gradient(90deg,rgba(110,225,255,.55),rgba(110,225,255,.14) 70%,rgba(110,225,255,0));
   box-shadow:-3px 0 9px rgba(70,200,255,.9),inset 3px 0 7px rgba(255,255,255,.4);
   animation:bsPulse 1.5s ease-in-out infinite alternate;animation-delay:calc(var(--i,0) * -.28s)}
+.bshield.purple{border-left-color:#e4c4ff;
+  background:linear-gradient(90deg,rgba(176,110,255,.55),rgba(176,110,255,.14) 70%,rgba(176,110,255,0));
+  box-shadow:-3px 0 9px rgba(170,90,255,.9),inset 3px 0 7px rgba(255,255,255,.4)}   /* 紫のシールド（奥の5枚。従来色が割れ終わってから割れる） */
 .bshield.deploy{animation:bsDeploy .5s cubic-bezier(.3,1.4,.5,1) both;animation-delay:calc(var(--i,0) * .11s)}
 .bshield.broken{animation:bsBreak .55s ease-out both}
 @keyframes bsPulse{from{filter:brightness(.9)}to{filter:brightness(1.35)}}
@@ -1123,14 +1126,15 @@ const BALANCE = {
   finalBoss: { attack: 180 },
   // rev8：ラスボス戦の問題は4演算の混合。各ワールドの帯 bandFrom〜bandTo（0始まり。7〜10 = S8〜S11）から等確率で選ぶ（まず演算を等確率、次にその帯）
   finalMix: { bandFrom: 7, bandTo: 10 },
-  // rev19：四天王（rev21：各ワールドの隠しステージのボス＋ラストダンジョンのフロア0〜3）。HPは MONSTERS の flatHp（1000）。戦闘中は常時：制限時間 ×timeMult（2/3）・毎問の開始時に先制 preStrike（20。軽減なし）・通常の反撃なし
-  tennou: { preStrike: 20, timeMult: 2 / 3 },
+  // rev19：四天王（rev21：各ワールドの隠しステージのボス＋ラストダンジョンのフロア0〜3）。HPは MONSTERS の flatHp（1000）。戦闘中は常時：制限時間 ×timeMult（2/3）・毎問の開始時に先制 preStrike（50。2026-12-13 本人指示で 20→50・軽減可能：calcDamageTaken を通す＝盾のカット・防御・ガード系が効く）・通常の反撃なし
+  tennou: { preStrike: 50, timeMult: 2 / 3 },
   // rev19：大魔王（MONSTERS.overlord。HPは flatHp 9999）。通常の反撃・従来の敵スペシャルなし。問題 every（3）問目に大技（同行中の仲間で内容が決まる）。大技は1回の戦闘で1度だけ（2026-12-12 仕様変更：発動済みフラグ firedOnce で2回目以降は出ない。算数クエスト2と同じ）。
   //   percentPct：割合ダメージ（現在HPの99%・切り捨て）／ poison：毒の基礎ダメージ（calcDamageTaken を通す）／ duration：持続系の問題数（発動の次の問題から。ニンジャの大技は持続なし）／ threshold：バードの大技中、1回の与ダメージがこれ未満なら0
   //   制限時間：大技の発動ターン（周期の3問目）と、初回発動後のすべての問題で ×timeMult（1/2）。ニンジャ同行時は ×ninjaTimeMult（1/4）。毎問この倍率だけで累積しない
-  //   先制：大技の初回発動のあとの問題から、毎問の開始時に preStrike（50。軽減なし）。発動ターンの問題にはまだない
-  //   バリア（2026-12-13 本人指示）：主人公がメイジのときだけ、大魔王が戦闘の最初に barrier 枚のバリアを張る。攻撃（1ヒット）ごとに1枚割れ、全部割れるまで本体へのダメージは0
-  daimaou: { every: 3, percentPct: 99, poison: 99, duration: 5, threshold: 400, preStrike: 50, timeMult: 1 / 2, ninjaTimeMult: 1 / 4, barrier: 5 },
+  //   先制：大技の初回発動のあとの問題から、毎問の開始時に preStrike（100。2026-12-13 本人指示で 50→100・軽減可能＝calcDamageTaken を通す。大技の割合ダメージ・毒の基礎値は従来どおり）。発動ターンの問題にはまだない
+  //   メイジ同行（主人公の職業が魔法使い）のときだけ（2026-12-13 本人指示・15:50 確定）：大技は無し。代わりに戦闘の最初に barrier 枚（10）のシールドを張る（内訳：従来色 barrier−barrierPurple＝5 枚＋紫 barrierPurple＝5 枚）。
+  //     攻撃（1ヒット）ごとに1枚割れ（手前＝従来色から先に・そのあと紫）、全部割れるまで本体へのダメージは0。大技が無いのでゲートがなく、先制（100）と時間倍率（×1/2）は1問目から毎問
+  daimaou: { every: 3, percentPct: 99, poison: 99, duration: 5, threshold: 400, preStrike: 100, timeMult: 1 / 2, ninjaTimeMult: 1 / 4, barrier: 10, barrierPurple: 5, priestPreSkip: 2 },   // 2026-12-13（本人指示）priestPreSkip：プリースト同行のとき、大技の発動直後の問題から数えて この問数は先制攻撃なし（時間 ×1/2 は通常どおり）
   sub: { zeroRate: 0.03 },                // rev8：引き算で「答えが0」（a = b）になる問題を許す確率（低確率）。それ以外の a = b は引き直す
   enemySpecialEvery: 3,                   // 敵のスペシャルは敵の攻撃◯回ごと
   slowFactor: 0.75,                       // 「じかんをちぢめる」系の敵スペシャルを受けた次の1問の制限時間倍率
@@ -1521,9 +1525,14 @@ function createHero(companionId) {
 // rev20：指輪ごとの使用回数の上限。ITEMS[id].maxUses（伝説の指輪＝9）があればそれ、なければ BALANCE.ringMaxUses（3）。未知の id でも 3
 // クリスタル合成：指輪ごとの「基本の上限」＋合成ボーナスが実際の上限。BALANCE には入れない（BALANCE を丸ごと比較する既存 probe を壊さないため）
 const RING_FUSION = { gain: 3, capNormal: 9, capLegend: 12, crystalMax: 99 };   // gain＝1回の合成で増える上限（残りも同じだけ増える）／cap＝合成で届く上限の天井／crystalMax＝所持数の上限（セーブ検証と同じ）
-// クリスタルの入手確率（本人決定 2026-12-12）：倒すたびに判定（隠しステージ・ラストダンジョンの再戦でも同じ）。大魔王（ラスボス・finalBoss）＝50%／炎・氷・風・土の魔人（tennou）＝それぞれ 5%。外れたら何も起きない。BALANCE には入れない（RING_FUSION と同じ理由）
-const CRYSTAL_DROP = { overlord: 0.5, tennou: 0.05 };
-function crystalDropRate(enemy) { return enemy && enemy.isBoss ? (enemy.finalBoss ? CRYSTAL_DROP.overlord : enemy.tennou ? CRYSTAL_DROP.tennou : 0) : 0; }   // 大魔王・炎氷風土の魔人以外は 0（通常ステージのボス・隠しステージ途中のボスでは出ない）
+// クリスタルの入手確率：倒すたびに判定（隠しステージ・ラストダンジョンの再戦でも同じ）。外れたら何も起きない。BALANCE には入れない（RING_FUSION と同じ理由）
+// 2026-12-13 本人指示で変更：大魔王は主人公が魔法使い以外なら 100%（overlord）、魔法使いなら 25%（overlordMage）。魔人は 5% のまま
+const CRYSTAL_DROP = { overlord: 1, overlordMage: 0.25, tennou: 0.05 };
+function crystalDropRate(enemy, hero) {
+  if (!(enemy && enemy.isBoss)) return 0;
+  if (enemy.finalBoss) { hero = hero || state.hero; return hero && hero.companion === 'mage' ? CRYSTAL_DROP.overlordMage : CRYSTAL_DROP.overlord; }
+  return enemy.tennou ? CRYSTAL_DROP.tennou : 0;
+}   // 大魔王・炎氷風土の魔人以外は 0（通常ステージのボス・隠しステージ途中のボスでは出ない）
 function ringBaseMaxOf(id) { return (own(ITEMS, id) && ITEMS[id].maxUses) || BALANCE.ringMaxUses; }   // 合成ボーナスを含まない基本の上限（rev20 までの ringMaxOf と同じ）
 function ringCapOf(id) { return own(ITEMS, id) && ITEMS[id].kind === 'legend' ? RING_FUSION.capLegend : RING_FUSION.capNormal; }   // 合成で届く上限の天井（伝説の指輪 12・ほか 9）
 function ringBonusMaxOf(id) { return Math.max(0, ringCapOf(id) - ringBaseMaxOf(id)); }   // 保存できる合成ボーナスの最大（その指輪の天井 − 基本の上限）
@@ -2132,7 +2141,8 @@ function daimaouTimeMult(e, hero) {
   const dm = e && e.dm, D = BALANCE.daimaou;
   if (!dm) return 1;
   const fireTurn = (dm.turns + 1) % D.every === 0;
-  if (!dm.firedOnce && !fireTurn) return 1;
+  // 2026-12-13：メイジ同行は大技が無いので、ゲートなしで1問目から毎問（先制と同じ）。それ以外は従来どおり（発動ターンと初回発動後）
+  if (!dm.firedOnce && !fireTurn && !daimaouNoBigMove(hero || state.hero)) return 1;
   const h = hero || state.hero;
   return DAIMAOU_KIND[h && h.companion] === 'timecut' ? D.ninjaTimeMult : D.timeMult;
 }
@@ -2255,9 +2265,10 @@ function createEnemy(id, orderIdx, isBoss, stageIdx) {
     special: Object.assign({}, m.special), attackCount: 0, orderIdx
   };
   // rev19：大魔王の大技の状態（敵オブジェクト側に持つ）。turns＝解決した問題数／firedOnce＝大技が一度でも発動した／kind・left＝持続系の大技の種類と残り問題数（ニンジャの大技は持続なし）
-  if (m.finalBoss) e.dm = { turns: 0, firedOnce: false, kind: null, left: 0, fires: 0 };
+  if (m.finalBoss) e.dm = { turns: 0, firedOnce: false, kind: null, left: 0, fires: 0, preSkip: 0 };   // preSkip：先制攻撃をあと何問お休みするか（プリースト同行で大技が発動したときだけ priestPreSkip が入る）
   // 2026-12-13：大魔王のバリア。主人公がメイジのときだけ、戦闘の最初（敵の生成時＝プレイヤーの最初の行動より前）に張る。戦闘中だけの状態（敵オブジェクトに持つ。セーブには入れない）
-  if (m.finalBoss && daimaouBarrierApplies(state.hero)) e.barrier = { max: BALANCE.daimaou.barrier, left: BALANCE.daimaou.barrier };
+  //   2026-12-13（本人指示）：10枚（従来色 5＋紫 5）。max＝全枚数・purple＝紫の枚数。割れる順は手前（添字 0）から：従来色 5 枚 → 紫 5 枚（data-j が小さいほど手前）
+  if (m.finalBoss && daimaouBarrierApplies(state.hero)) e.barrier = { max: BALANCE.daimaou.barrier, left: BALANCE.daimaou.barrier, purple: BALANCE.daimaou.barrierPurple };
   return e;
 }
 function spawnFloorEnemy(i) {
@@ -2337,15 +2348,25 @@ function startQuestion() {
   state.input = '';
   state.curSlow = state.slowNext;            // 今の問題が「じかんちぢみ」を受けているか（途中で制限時間を再計算するときに使う）
   // rev19：大魔王の大技が一度でも発動したあとの問題は先制攻撃あり（時間倍率は getTimeLimit → enemyTimeMult が状態から出す）
-  const dmActive = !!(enemy && enemy.dm && enemy.dm.firedOnce);
+  //   2026-12-13：メイジ同行は大技が無い（ゲートなし）ので、1問目（初手）から毎問先制あり
+  const dmActive = !!(enemy && enemy.dm && (enemy.dm.firedOnce || daimaouNoBigMove(hero)));
   const limit = getTimeLimit(enemy, hero, state.curSlow);
   state.slowNext = false;
   state.timeLimit = limit; state.timeLeft = limit;
-  // rev19：先制攻撃（四天王：毎問／大魔王：大技の初回発動後の毎問）。固定ダメージ・軽減なし（盾・防御・ガード系は効かない）。HP0 の処理（復活の指輪・ゲームオーバー）は damageHero のまま
+  // rev19：先制攻撃（四天王：毎問／大魔王：大技の初回発動後の毎問。メイジ同行なら1問目から毎問）。
+  //   2026-12-13（本人指示）：軽減可能。基礎ダメージ（魔人 50・大魔王 100）を通常の被ダメージ計算 calcDamageTaken（盾の%カット → 防御の固定引き → 最低1。まもりの指輪・ナイトのガードなら 0）に通す。
+  //   ナイトのガード（state.run.guards）は通常の反撃（enemyAttacks）と同じく、0 になったとき1回消費する。ps.base＝軽減前の基礎ダメージ・ps.damage＝実際に受けたダメージ（0 なら blocked）。
+  //   HP0 の処理（復活の指輪・ゲームオーバー）は damageHero のまま
   state.preStrike = null;
-  if (enemy && (enemy.tennou || dmActive)) {
-    const dmg = enemy.tennou ? BALANCE.tennou.preStrike : BALANCE.daimaou.preStrike;
-    const ps = { enemyId: enemy.id, damage: dmg, heroHpBefore: hero.hp, heroHpAfter: hero.hp, heroDown: false, revived: false, shown: false };
+  //   2026-12-13（本人指示）：プリースト同行のとき、大技の発動直後の問題から priestPreSkip（2）問は先制なし（dm.preSkip を1問ごとに減らす）。3問目から通常どおり。ナイトほかは変更なし
+  const preSkipped = !!(dmActive && !enemy.tennou && enemy.dm.preSkip > 0);
+  if (preSkipped) enemy.dm.preSkip -= 1;
+  if (enemy && (enemy.tennou || dmActive) && !preSkipped) {
+    const base = enemy.tennou ? BALANCE.tennou.preStrike : BALANCE.daimaou.preStrike;
+    const viaBuff = hasBuff('guard', hero), viaKnight = !viaBuff && state.run.guards > 0;
+    const dmg = calcDamageTaken(base, hero, {});
+    if (viaKnight && dmg === 0) state.run.guards -= 1;
+    const ps = { enemyId: enemy.id, base, damage: dmg, blocked: dmg === 0, knightGuard: viaKnight && dmg === 0, guardsLeft: state.run.guards, heroHpBefore: hero.hp, heroHpAfter: hero.hp, heroDown: false, revived: false, shown: false };
     state.preStrike = ps;
     damageHero(dmg, ps);   // 倒れた（ゲームオーバー）ときは phase = 'gameOver'・problem = null になる
   }
@@ -2614,9 +2635,11 @@ function bossDamageGate(dmg, enemy) {
   if (dm.kind === 'threshold' && dmg < BALANCE.daimaou.threshold) return 'threshold';
   return null;
 }
-// 大魔王のバリア（2026-12-13 本人指示）。主人公（同行の職業）がメイジのときだけ、大魔王戦の最初に BALANCE.daimaou.barrier 枚（5）張られる。
-//   敵オブジェクトの barrier = { max, left }（戦闘中だけの状態。セーブには入れない）。張るのは createEnemy（＝プレイヤーの最初の行動より前）。メイジ以外・大魔王以外には barrier が付かない。
+// 大魔王のシールド（2026-12-13 本人指示）。主人公（同行の職業）がメイジのときだけ、大魔王戦の最初に BALANCE.daimaou.barrier 枚（10＝従来色 5＋紫 5）張られる。
+//   敵オブジェクトの barrier = { max, left, purple }（戦闘中だけの状態。セーブには入れない）。張るのは createEnemy（＝プレイヤーの最初の行動より前）。メイジ以外・大魔王以外には barrier が付かない。
+//   メイジ同行のときは大技（3問目の発動）が無い：daimaouTurn は発動せず、先制・時間倍率はゲートなしで1問目から（daimaouNoBigMove）
 function daimaouBarrierApplies(hero) { return !!(hero && hero.companion === 'mage'); }
+function daimaouNoBigMove(hero) { return daimaouBarrierApplies(hero); }
 // 本体へのダメージ（1ヒット）をバリアが受け止める。残っていれば 1枚割って true（ダメージの大小は問わない。1ダメージでも1枚）。呼び出し側は与ダメージを 0 にする。
 //   ヒット＝通常の正解（通常＋いなずまの追加で1ヒット）・メイジのビッグバンの発動・伝説の指輪の発動のそれぞれ1回。dmg が 0 以下（そもそも当たらない）なら割らない。
 //   ev.barrier に { broke: true, left, max } を残す（画面の演出用）
@@ -2630,19 +2653,23 @@ function barrierAbsorb(enemy, ev, dmg) {
 // バリアの状態（テスト・画面用）。バリアのない敵は { active: false, left: 0, max: 0 }。active＝1枚以上残っている
 function barrierStatus(enemy) {
   const b = (enemy || state.enemy || {}).barrier;
-  return b ? { active: b.left > 0, left: b.left, max: b.max } : { active: false, left: 0, max: 0 };
+  // purple＝紫の盾の総枚数・purpleLeft＝残っている紫の盾（割れる順は従来色が先なので、left が purple 以下になってから減る）・normalLeft＝残っている従来色の盾
+  if (!b) return { active: false, left: 0, max: 0, purple: 0, purpleLeft: 0, normalLeft: 0 };
+  const pu = b.purple || 0, normalMax = b.max - pu, gone = b.max - b.left;
+  return { active: b.left > 0, left: b.left, max: b.max, purple: pu, purpleLeft: Math.min(pu, b.left), normalLeft: Math.max(0, normalMax - gone) };
 }
 // 大魔王の状態（テスト・画面用）。大魔王戦でなければ active: false
 function daimaouStatus(enemy) {
   const e = enemy || state.enemy, dm = e && e.dm, D = BALANCE.daimaou;
   if (!dm) return { active: false };
-  return { active: true, turns: dm.turns, turnsLeft: dm.firedOnce ? 0 : D.every - (dm.turns % D.every), firedOnce: dm.firedOnce, fires: dm.fires,
+  const noBig = daimaouNoBigMove(state.hero);   // 2026-12-13：メイジ同行は大技なし（turnsLeft は 0＝大技が来ない。noBigMove: true）
+  return { active: true, turns: dm.turns, turnsLeft: dm.firedOnce || noBig ? 0 : D.every - (dm.turns % D.every), firedOnce: dm.firedOnce, fires: dm.fires, noBigMove: noBig,
     kind: dm.left > 0 ? dm.kind : null, left: dm.left > 0 ? dm.left : 0, timeMult: daimaouTimeMult(e) };
 }
-// 大技までのカウントダウンの文言（戦闘画面に表示）。大魔王戦でない・大技が発動ずみなら ''
+// 大技までのカウントダウンの文言（戦闘画面に表示）。大魔王戦でない・大技が発動ずみ・メイジ同行（大技なし）なら ''
 function daimaouCountdownText(enemy) {
   const s = daimaouStatus(enemy);
-  if (!s.active || s.firedOnce) return '';   // 大技は1回だけ：発動ずみならカウントダウンは出さない
+  if (!s.active || s.firedOnce || s.noBigMove) return '';   // 大技は1回だけ：発動ずみならカウントダウンは出さない
   return '大魔王の 大技まで あと' + s.turnsLeft + 'ターン（1かいだけ）';
 }
 // 魔人・大魔王の特殊能力の説明（本人指示 2026-12-13：戦闘中は出さず、一時停止の画面でだけ見せる）。文章は従来の戦闘画面のものをそのまま使う。
@@ -2654,8 +2681,17 @@ function enemyAbilityLines(enemy, hero) {
   if (e.tennou) out.push('魔人：じかん 2/3・まいもん ' + BALANCE.tennou.preStrike + 'ダメージ');
   if (e.dm) {
     const kind = DAIMAOU_KIND[h && h.companion] || 'percent', D = BALANCE.daimaou;
+    if (daimaouNoBigMove(h)) {   // 2026-12-13：メイジ同行は大技なし。シールド10枚と、1問目から毎問の先制・時間短縮
+      out.push('大魔王の シールド：' + D.barrier + 'まい（ふつう ' + (D.barrier - D.barrierPurple) + 'まい ＋ むらさき ' + D.barrierPurple + 'まい）・こうげき 1かいで 1まい われる');
+      out.push('はじめから：まいもん ' + D.preStrike + 'ダメージ・じかん 1/' + Math.round(1 / D.timeMult));
+      return out;
+    }
     out.push('大魔王の 大技　' + DAIMAOU_NAME[kind] + '：' + DAIMAOU_DESC[kind] + DAIMAOU_ONCE_NOTE);
-    out.push('大技の あと：まいもん ' + D.preStrike + 'ダメージ・じかん 1/' + Math.round(1 / (kind === 'timecut' ? D.ninjaTimeMult : D.timeMult)));
+    if (h && h.companion === 'priest') {
+      out.push('大技の あと：じかん 1/' + Math.round(1 / D.timeMult) + '・' + D.priestPreSkip + 'もんは 先制なし。' + (D.priestPreSkip + 1) + 'もんめから まいもん ' + D.preStrike + 'ダメージ');
+    } else {
+      out.push('大技の あと：まいもん ' + D.preStrike + 'ダメージ・じかん 1/' + Math.round(1 / (kind === 'timecut' ? D.ninjaTimeMult : D.timeMult)));
+    }
   }
   return out;
 }
@@ -2673,9 +2709,11 @@ function battleChipHtmls() {
   if (state.run.guards > 0) chips.push(`<span class="chip guard">ガード　あと${state.run.guards}かい</span>`);
   if (state.slowNext) chips.push('<span class="chip warn">つぎの もんだい じかん ちぢみ！</span>');
   const en = state.phase === 'battle' ? state.enemy : null;
+  const ps = en ? state.preStrike : null;   // 2026-12-13：先制攻撃を受けた問題には、その問題のあいだ「先制攻撃！」の表示を毎問出す（ダメージ数 or ガード）
+  if (ps && ps.enemyId === en.id) chips.push('<span class="chip warn" data-prestrike="' + ps.damage + '">先制攻撃！ ' + (ps.blocked ? 'ガード！' : '-' + ps.damage) + '</span>');
   const ds = en ? daimaouStatus(en) : { active: false };
   if (ds.active) {
-    if (!ds.firedOnce) chips.push('<span class="chip warn" data-daimaou="' + ds.turnsLeft + '">' + daimaouCountdownText(en) + '</span>');   // 大技は1回だけ：発動後はカウントダウンを消す
+    if (!ds.firedOnce && !ds.noBigMove) chips.push('<span class="chip warn" data-daimaou="' + ds.turnsLeft + '">' + daimaouCountdownText(en) + '</span>');   // 大技は1回だけ：発動後はカウントダウンを消す
     if (ds.kind) chips.push('<span class="chip warn">' + DAIMAOU_NAME[ds.kind] + '　あと' + ds.left + 'もん</span>');
   }
   return chips;
@@ -2698,11 +2736,12 @@ function daimaouTurn(ev) {
     out.poisonLeft = dm.kind === 'poison' ? dm.left : 0;
     if (dm.left <= 0) { out.expired = dm.kind; dm.left = 0; }
   }
-  if (state.phase !== 'battle') { out.turnsLeft = dm.firedOnce ? 0 : D.every - (dm.turns % D.every); return out; }   // 毒で倒れた（ゲームオーバー）→ 大技は出さない
+  if (state.phase !== 'battle') { out.turnsLeft = dm.firedOnce || daimaouNoBigMove(hero) ? 0 : D.every - (dm.turns % D.every); return out; }   // 毒で倒れた（ゲームオーバー）→ 大技は出さない
   dm.turns += 1;
-  if (!dm.firedOnce && dm.turns % D.every === 0) {   // 2026-12-12：大技は1回の戦闘で1度だけ（発動済みなら、カウントが来ても出さない）
+  if (!dm.firedOnce && dm.turns % D.every === 0 && !daimaouNoBigMove(hero)) {   // 2026-12-12：大技は1回の戦闘で1度だけ（発動済みなら、カウントが来ても出さない）。2026-12-13：メイジ同行は大技なし（代わりにシールド10枚）
     const kind = DAIMAOU_KIND[hero.companion] || 'percent';
     dm.firedOnce = true; dm.fires += 1; dm.kind = kind; dm.left = 0;
+    if (hero.companion === 'priest') dm.preSkip = D.priestPreSkip;   // 2026-12-13：プリーストは大技の直後の2問、先制攻撃を受けない
     out.fired = true; out.kind = kind; out.name = DAIMAOU_NAME[kind];
     if (kind === 'percent') {
       // 現在HPの99%（切り捨て）。盾・防御では軽減しない。まもりの指輪（消費なし）→ ナイトのガード（1回消費）の順で無効化できる
@@ -2716,7 +2755,7 @@ function daimaouTurn(ev) {
       }
     } else if (kind !== 'timecut') dm.left = D.duration;   // 毒・無効・閾値：次の問題から5問。ニンジャ（timecut）は持続なし（時間倍率は daimaouTimeMult に一本化）
   }
-  out.turnsLeft = dm.firedOnce ? 0 : D.every - (dm.turns % D.every);   // 発動ずみならカウントダウンはない（0）
+  out.turnsLeft = dm.firedOnce || daimaouNoBigMove(hero) ? 0 : D.every - (dm.turns % D.every);   // 発動ずみ・メイジ同行（大技なし）ならカウントダウンはない（0）
   return out;
 }
 
@@ -2790,11 +2829,11 @@ function chestChance(hero, floors) {
 function defeatEnemy(ev) {
   const hero = state.hero, enemy = state.enemy;
   ev.defeated = true; state.stats.defeated += 1;
-  // 大魔王（finalBoss）を倒すと CRYSTAL_DROP.overlord（50%）、炎・氷・風・土の魔人（旧・四天王＝tennou）を倒すと CRYSTAL_DROP.tennou（5%）の確率で「クリスタル」が1個（所持上限 RING_FUSION.crystalMax）。倒すたびに判定・外れたら何も起きない。
+  // 大魔王（finalBoss）を倒すと CRYSTAL_DROP.overlord（100%。主人公が魔法使いのときは overlordMage＝25%）、炎・氷・風・土の魔人（旧・四天王＝tennou）を倒すと CRYSTAL_DROP.tennou（5%）の確率で「クリスタル」が1個（所持上限 RING_FUSION.crystalMax）。倒すたびに判定・外れたら何も起きない。
   //   クリア記録のセーブ（下の recordClear）より前に足して、同じセーブに入れる（クリアにならない戦闘も、このあとの autoSave で保存される）。所持上限に達していれば判定しない
   //   表示：クリアになる撃破（大魔王・隠しステージの最後の魔人）は state.crystalGained → クリア画面で一度だけ知らせる。クリア画面が出ない撃破（ラストダンジョンの途中の魔人＝midBoss）は ev.crystalMid → 画面側がバナーで知らせる（crystalGained は立てない＝別のクリアで古い知らせが出ないように）
   ev.crystal = 0;
-  const dropRate = state.mimicFight ? 0 : crystalDropRate(enemy);
+  const dropRate = state.mimicFight ? 0 : crystalDropRate(enemy, hero);
   if (dropRate > 0 && crystalsOf(hero) < RING_FUSION.crystalMax && chance(dropRate)) {
     hero.crystals = crystalsOf(hero) + 1; ev.crystal = 1;
     if (enemy.midBoss) ev.crystalMid = true; else state.crystalGained = 1;
@@ -4204,16 +4243,21 @@ function initDOM() {
   }
   // 大魔王のバリア（メイジのときだけ）：盾を手前から数えて max 枚ぶん並べ、残り枚数ぶんだけ見せる。割れた盾は消え（枠の位置は動かさない）、数字のバッジが残り枚数。文章の説明は出さない。
   //   ui.barrierKey＝いま盾を作ってある敵（敵が替わったら作り直し）。ui.barrierDeploy＝作り直すときに「展開」の演出を付ける（showEnemy が animate のとき）
+  // 盾ごとに展開の開始がずれるため、各盾の展開が終わった時点でゆらぎに戻す。
+  el.enemyBarrier.addEventListener('animationend', ev => {
+    if (ev.animationName === 'bsDeploy') ev.target.classList.remove('deploy');
+  });
   function renderBarrier() {
     const e = ui.enemyView, b = e && e.barrier, box = el.enemyBarrier;
     if (!b || state.phase === 'chest') { box.hidden = true; box.innerHTML = ''; ui.barrierKey = null; return; }
     if (ui.barrierKey !== e) {
       ui.barrierKey = e;
       let h = '';
-      for (let j = 0; j < b.max; j++) h += '<i class="bshield' + (ui.barrierDeploy ? ' deploy' : '') + '" data-j="' + j + '" style="--i:' + j + '"></i>';
+      // 2026-12-13：10枚。手前（j が小さい）から従来色 5 枚、その奥に紫 5 枚（j ≥ max − purple が紫）。1枚ずつ見えるよう間隔を詰めて並べる（CSS .bshield）
+      const pu = b.purple || 0;
+      for (let j = 0; j < b.max; j++) h += '<i class="bshield' + (j >= b.max - pu ? ' purple' : '') + (ui.barrierDeploy ? ' deploy' : '') + '" data-j="' + j + '" style="--i:' + j + '"></i>';
       h += '<span class="bcount"><svg viewBox="0 0 16 18"><path d="M8 1 L15 4 V9 C15 13 12 16 8 17.5 C4 16 1 13 1 9 V4 Z"/></svg><b></b></span>';
       box.innerHTML = h;
-      if (ui.barrierDeploy) setTimeout(() => { box.querySelectorAll('.deploy').forEach(x => x.classList.remove('deploy')); }, 1100);   // 展開の演出が終わったら、ゆらぎのアニメーションに戻す
     }
     const gone = b.max - b.left;   // 手前から gone 枚が割れている
     box.querySelectorAll('.bshield').forEach(s => { if (+s.getAttribute('data-j') < gone && !s.classList.contains('broken')) s.remove(); });
@@ -4324,9 +4368,9 @@ function initDOM() {
     else if (e.metal) showBanner('はぐれスライムだ！', 'boss');
     else showBanner('フロア ' + (state.floorIndex + 1) + ' ／ ' + state.floorCount, 'floor');
     await wait(750);
-    if (e.barrier && e.barrier.left > 0 && state.enemy === e) {   // 大魔王が先に大技：バリアを張る（メイジのときだけ。盾は showEnemy が展開の演出つきで描く）
-      showBanner('大魔王の 大技！ バリア ×' + e.barrier.max, 'special'); Sound.play('special'); playAnim(el.enemyPos, 'attack', 900);
-      await wait(900);
+    if (e.barrier && e.barrier.left > 0 && state.enemy === e) {   // 大魔王が先にシールドを張る（メイジのときだけ。大技ではない＝メイジ戦に大技はない。盾は showEnemy が展開の演出つきで描く）
+      showBanner('大魔王の シールド ×' + e.barrier.max + '！', 'special'); Sound.play('special'); playAnim(el.enemyPos, 'attack', 900);
+      await wait(1300);
     }
     if (state.enemy === e) showPreStrike();   // rev19：最初の問題の先制攻撃（四天王）を登場のあとに見せる
     if (state.enemy === e && state.phase === 'battle') { state.locked = false; resetClock(); }
@@ -4337,8 +4381,14 @@ function initDOM() {
     const ps = state.preStrike;
     if (!ps || ps.shown || state.phase !== 'battle') return;
     ps.shown = true;
-    Sound.play('hit'); flashRed(); playAnim(el.heroPos, 'hurt', 650);
-    floatText(el.heroFx, '-' + ps.damage, 'hero pierce');
+    // 2026-12-13：毎問、「先制攻撃！」のバナーとダメージ（軽減後）を出す。ガード系で0なら「ガード！」
+    showBanner('先制攻撃！', 'boss');
+    if (ps.blocked) {
+      Sound.play('buff'); floatText(el.heroFx, ps.knightGuard ? 'ガード！ のこり' + ps.guardsLeft + 'かい' : 'ガード！', 'guard'); fx(el.heroFx, 'aura def', '', 1000);
+    } else {
+      Sound.play('hit'); flashRed(); playAnim(el.heroPos, 'hurt', 650);
+      floatText(el.heroFx, '先制攻撃！ -' + ps.damage, 'hero');
+    }
     if (ps.revived) { Sound.play('revive'); showBanner('ふっかつの ゆびわ！', 'item'); ui.gearKey = ''; renderGear(); renderItems(); }
     renderHp(); renderBuffs();
   }
@@ -4745,7 +4795,7 @@ function initDOM() {
       ui.gearKey = ''; renderGear(); renderItems(); await wait(1000);
     }
     if (ev.heroDown && (d || ev.preStrike)) {
-      if (ev.preStrike && ev.preStrike.heroDown) { floatText(el.heroFx, '-' + ev.preStrike.damage, 'hero pierce'); flashRed(); }
+      if (ev.preStrike && ev.preStrike.heroDown) { floatText(el.heroFx, '先制攻撃！ -' + ev.preStrike.damage, 'hero'); flashRed(); }
       setBar(el.heroFill, el.heroNum, 0, state.hero.maxHp);
       el.heroPos.classList.add('down'); el.allyPos.classList.add('down'); await wait(1000); el.allyPos.classList.remove('down');
     }
@@ -5098,7 +5148,7 @@ const __api = {
   heroSvg, companionSvg, bgSvg, selectBgSvg, equipIconSvg, ringIconSvg,
   // rev19：四天王・ラストダンジョン・大魔王・パーフェクトヒール
   TENNOU_IDS, TENNOU_BY_WORLD, stageBossId, enemyTimeMult, daimaouTimeMult, noCounterEnemy, bossDamageGate, daimaouStatus, daimaouCountdownText, DAIMAOU_KIND, DAIMAOU_NAME,
-  daimaouBarrierApplies, barrierAbsorb, barrierStatus,   // 大魔王のバリア（メイジのときだけ5枚。1ヒットで1枚割れる）
+  daimaouBarrierApplies, daimaouNoBigMove, barrierAbsorb, barrierStatus,   // 大魔王のシールド（メイジのときだけ10枚＝従来色5＋紫5。1ヒットで1枚割れる。メイジ戦に大技はない）
   enemyAbilityLines, pauseAbilityHtml, battleChipHtmls,   // 魔人・大魔王の特殊能力の説明（一時停止の画面だけ）／戦闘画面のチップ（説明なし）
   applyCompanionStats, endPerfectHeal, perfectHealMult, enemySvg,
   ringMaxOf,   // rev20：指輪ごとの使用回数の上限（伝説の指輪 9・ほか 3）。クリスタル合成のボーナスを含む（ringMaxOf(id, hero)・hero 省略＝今の勇者）
