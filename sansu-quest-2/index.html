@@ -3422,6 +3422,594 @@ function calcResult() {
 /* =====================================================================
    サウンド（WebAudio シンセ・ミュート切替あり）
    ===================================================================== */
+/* === CHIP ENGINE v1.0 BEGIN === */
+// 48 tick/拍。音源やタイマーを持たない譜面処理は Node でも検証できる。
+const Chip = (() => {
+  const BAR = 192, BEAT = 48;
+  const timbres = {
+    pulse12: {level:1.15}, pulse25: {}, pulse50: {}, bass: {},
+    wt_bell:   {wave:'8dfeb9889a988acefda7421013532457', decay:.2},
+    wt_organ:  {wave:'8bdeedbbbdeffdc96321134443200135'},
+    wt_brass:  {wave:'8effdcbaa987899aab98123445566777'},
+    wt_string: {wave:'8abcdcdeffedcba98654323455432101'},
+    pad: {attack:.16}, arp: {arp:[0,4,7]}, lead: {}
+  };
+  function expand(s, macros, depth = 0) {
+    if (depth > 10) throw Error('macro recursion');
+    s = s.replace(/\$([A-Za-z0-9_]+)/g, (_, name) => {
+      if (typeof macros[name] !== 'string') throw Error('macro ' + name);
+      return ' ' + expand(macros[name], macros, depth+1) + ' ';
+    });
+    while (/\[[^\[\]]*\]/.test(s)) {
+      s = s.replace(/\[([^\[\]]*)\](\d*)/g, (_, body, n) => {
+        const times = Number(n || 2);
+        if (times < 1 || times > 64 || body.length * times > 100000) throw Error('repeat');
+        const [main, tail=''] = body.split('|');
+        return (main + ' ' + tail + ' ').repeat(times-1) + main + ' ';
+      });
+    }
+    return s;
+  }
+  function parse(name, score, macro, insts) {
+    const drum = name === 'NOI' || name === 'DMC';
+    const s = expand(score, macro);
+    let i=0, tick=0, loop=0, o=4, len=8, q=7, v=11, k=0, pan=null;
+    let inst=name==='TRI' ? 'bass' : 'pulse25', join='';
+    const events=[], changes=[];
+    function number(fallback) {
+      const m = /^[+-]?\d+/.exec(s.slice(i));
+      if (!m) {
+        if (fallback === undefined) throw Error('number at '+i);
+        return fallback;
+      }
+      i+=m[0].length;
+      return +m[0];
+    }
+    function pitch(c) {
+      if (!/[a-g]/.test(c || '')) throw Error('pitch at '+i);
+      const alt = s[i]==='-' ? -1 : s[i]==='+' || s[i]==='#' ? 1 : 0;
+      if (alt) i++;
+      const midi=12*(o+1)+({c:0,d:2,e:4,f:5,g:7,a:9,b:11})[c]+alt+k;
+      if (!(midi>=28 && midi<=100)) throw Error('MIDI '+midi);
+      return midi;
+    }
+    while (i<s.length) {
+      const c=s[i++];
+      if (/\s/.test(c)) continue;
+      if (c==='L') { loop=tick; continue; }
+      if (c==='@') {
+        const m=/^[a-zA-Z0-9_]+/.exec(s.slice(i));
+        if (!m || !Object.prototype.hasOwnProperty.call(insts,m[0])) throw Error('instrument at '+i);
+        inst=m[0]; i+=inst.length; continue;
+      }
+      if (c==='l') { len=number(); continue; }
+      if (c==='v') { v=number(); continue; }
+      if (c==='q') { q=number(); continue; }
+      if (c==='p') { pan=number(); continue; }
+      if (!drum && c==='o') { o=number(); continue; }
+      if (!drum && c==='k') { k=number(); continue; }
+      if (!drum && c==='t') { changes.push({tick,bpm:number()}); continue; }
+      if (c==='>' || c==='<') { o+=c==='>' ? 1 : -1; continue; }
+      if (c==='&' || c==='^') { join=c; continue; }
+      const rest=c==='r';
+      if (drum && !/[kshotcr]/.test(c)) throw Error('drum '+c);
+      let midi=drum || rest ? null : pitch(c), from=null;
+      if (midi!==null && s[i]==='_') { i++; from=midi; midi=pitch(s[i++]); }
+      let ticks=BAR/number(len);
+      if (s[i]==='.') { ticks*=1.5; i++; }
+      if (!Number.isInteger(ticks) || ticks<=0 || v<0 || v>15 || q<1 || q>8 || Math.abs(pan)>1) throw Error('length/value at '+i);
+      if (join) {
+        const last=events[events.length-1];
+        if (!last || rest || drum || last.tick+last.ticks!==tick || (join==='&' && last.midi!==midi)) throw Error('tie');
+        if (join==='^') last.slurs.push([last.ticks,midi]);
+        last.ticks+=ticks; join='';
+      } else if (!rest) events.push({name,tick,ticks,midi,from,inst,v,q,pan,drum:drum?c:null,slurs:[]});
+      tick+=ticks;
+    }
+    if (join || !tick || loop>=tick) throw Error('empty loop / incomplete tie');
+    return {tick,loop,events,changes};
+  }
+  function compile(song, insts=timbres) {
+    // 編曲用の関数も最初の再生まで呼ばない。
+    const ch=typeof song.ch==='function' ? song.ch() : song.ch;
+    const lanes=Object.keys(ch);
+    if (!lanes.length || lanes.length>8) throw Error('channels');
+    const frames=new Map(), tempo=new Map([[0,song.bpm]]);
+    const frame=t=>{ if (!frames.has(t)) frames.set(t,{tick:t,notes:[]}); return frames.get(t); };
+    let end,loop,voices=0;
+    for (const name of lanes) {
+      const part=parse(name,ch[name],song.macro || {},insts);
+      if (end!==undefined && (end!==part.tick || loop!==part.loop)) throw Error(name+' length '+part.loop+'/'+part.tick+' vs '+loop+'/'+end);
+      end=part.tick; loop=part.loop;
+      voices+=part.events.some(e=>e.inst==='pad') ? 2 : 1;
+      for (const e of part.events) frame(e.tick).notes.push(e);
+      for (const t of part.changes) tempo.set(t.tick,t.bpm);
+    }
+    if (voices>8) throw Error('voices '+voices);
+    for (let t=0;t<end;t+=BEAT) frame(t);
+    frame(loop);
+    for (const t of tempo.keys()) frame(t);
+    const list=Array.from(frames.values()).sort((a,b)=>a.tick-b.tick);
+    let bpm=song.bpm;
+    for (const f of list) {
+      if (tempo.has(f.tick)) bpm=tempo.get(f.tick);
+      if (!Number.isFinite(bpm) || bpm<24 || bpm>400) throw Error('tempo');
+      f.bpm=bpm;
+    }
+    return {list,end,loop,loopIndex:list.indexOf(frame(loop)),voices,lanes};
+  }
+  function validate(songs) {
+    const errors=[], tracks={};
+    for (const [id,song] of Object.entries(songs)) {
+      try {
+        const {loop,end,voices}=compile(song);
+        tracks[id]={intro:loop, loop:song.once ? 0 : end-loop, ticks:end, voices};
+      } catch(e) { errors.push(id+' '+e.message); }
+    }
+    return {ok:!errors.length,errors,tracks};
+  }
+
+  // 波形は AudioContext ごとに一度だけ生成。ゲームの乱数系列は消費しない。
+  function bank(ctx, insts) {
+    const waves={}, drums={}, TAU=Math.PI*2;
+    function periodic(name, harmonics, coefficient) {
+      const re=new Float32Array(harmonics+1), im=new Float32Array(harmonics+1);
+      for (let n=1;n<=harmonics;n++) [re[n],im[n]]=coefficient(n);
+      waves[name]=ctx.createPeriodicWave(re,im);
+    }
+    for (const [id,duty] of [['pulse12',.125],['pulse25',.25],['pulse50',.5]])
+      periodic(id,64,n=>[0,2*Math.sin(Math.PI*duty*n)/(Math.PI*n)]);
+    function table(name,data) {
+      // 32 段を各 1/32 周期保持する。ベースでは段差由来の高調波も残す。
+      periodic(name,name==='bass' ? 96 : 16,n=>{
+        let a=0,b=0;
+        data.forEach((x,i)=>{ a+=x*Math.cos(TAU*n*i/32); b+=x*Math.sin(TAU*n*i/32); });
+        const x=Math.PI*n/32, scale=Math.sin(x)/x/16;
+        return [a*scale,b*scale];
+      });
+    }
+    table('bass',Array.from({length:32},(_,i)=>Math.min(i,31-i)-7.5));
+    for (const [id,spec] of Object.entries(insts)) if (spec.wave)
+      table(id,Array.from(spec.wave,c=>parseInt(c,16)-7.5));
+    waves.lead=waves.pulse25; waves.arp=waves.pulse12; waves.pad=waves.wt_string;
+    const rate=16000;
+    for (const id of ['h','o']) {
+      const buf=drums[id]=ctx.createBuffer(1,id==='h'?93:32767,rate);
+      const a=buf.getChannelData(0);
+      let x=1;
+      for (let i=0;i<a.length;i++) {
+        a[i]=(x&1)?1:-1;
+        x=(x>>1) | (((x^(x>>(id==='h'?6:1)))&1)<<14);
+      }
+    }
+    const noise=drums.o.getChannelData(0);
+    for (const [id,sec,hz,sweep,mix] of [['k',.24,52,145,.025],['s',.19,170,80,.74],['t',.26,92,110,.08],['c',.65,360,100,.96]]) {
+      const a=(drums[id]=ctx.createBuffer(1,rate*sec,rate)).getChannelData(0);
+      let phase=0;
+      for (let i=0;i<a.length;i++) {
+        const t=i/rate;
+        phase+=TAU*(hz+sweep*Math.exp(-t*32))/rate;
+        const sample=(1-mix)*Math.sin(phase)+mix*noise[i];
+        a[i]=Math.round(63*sample*Math.exp(-5*t/sec))/63;
+      }
+    }
+    return {waves,drums};
+  }
+  function ramp(param, target, now, sec) {
+    const start=param.value;
+    param.cancelScheduledValues(now);
+    param.setValueAtTime(start,now);
+    param.linearRampToValueAtTime(target,now+sec);
+  }
+
+  function player(ctx, dest, songs, insts, offline=false) {
+    const {waves,drums}=bank(ctx,insts), cache=new Map();
+    const bus=ctx.createGain();
+    if (ctx.createDynamicsCompressor) {
+      const limit=ctx.createDynamicsCompressor();
+      limit.threshold.value=-12; limit.ratio.value=4; limit.knee.value=4;
+      bus.connect(limit); limit.connect(dest);
+    } else bus.connect(dest);
+    const volume=Math.pow(10,-2.5/20);
+    bus.gain.value=volume;
+    let muted=false, duck=1, suspended=false, current=null, timer=null, queued=null;
+    let scale=1, runs=0;
+    const gain=()=>ramp(bus.gain,muted?0:volume*duck,ctx.currentTime,.02);
+
+    // ディレイの戻りも曲フェード・ミュートを必ず通る。
+    function mixer(song,opt,score,start) {
+      const nodes=[], strips={};
+      function node(n,out) { nodes.push(n); if (out) n.connect(out); return n; }
+      const out=node(ctx.createGain(),bus);
+      out.gain.setValueAtTime(0,start);
+      out.gain.linearRampToValueAtTime(song.gain || 1,start+.025);
+      const delay=node(ctx.createDelay(2),out);
+      const echo=song.echo || {};
+      const beats=echo.time==='8' ? .5 : .75;
+      delay.delayTime.value=beats*60/song.bpm;
+      const low=node(ctx.createBiquadFilter());
+      low.type='lowpass'; low.frequency.value=3200;
+      const fb=node(ctx.createGain(),delay);
+      fb.gain.value=Math.min(.6,Math.max(0,echo.fb == null ? .31 : echo.fb));
+      delay.connect(low); low.connect(fb);
+      for (const name of score.lanes) {
+        const w=name[0]==='W', p1=name==='P1', p2=name==='P2';
+        const input=node(ctx.createGain());
+        input.gain.value=p2 ? .62 : w ? .48 : name==='NOI' ? .24 : name==='DMC' ? .75 : 1;
+        const pan=ctx.createStereoPanner ? node(ctx.createStereoPanner()) : null;
+        if (pan) {
+          pan.pan.value=p2 ? -.25 : w ? .25 : 0;
+          input.connect(pan);
+        }
+        const send=node(ctx.createGain(),delay);
+        send.gain.value=p1 ? (opt.send || .3) : p2 ? .2 : w ? .25 : .035;
+        const line=pan || input;
+        line.connect(out); line.connect(send);
+        strips[name]={input,pan};
+      }
+      return {nodes,out,strips,delay,beats};
+    }
+
+    const hz=m=>440*Math.pow(2,(m-69)/12);
+    function note(track,e,t,unit) {
+      const {opt,mix}=track, strip=mix.strips[e.name];
+      const id=(opt.inst && opt.inst[e.name]) || e.inst;
+      const spec=insts[id], pad=id==='pad', d=e.drum;
+      const dur=e.ticks*unit*e.q/8;
+      const hat=d==='h'||d==='o';
+      const end=t+Math.min(dur,d==='h' ? .045 : d==='o' ? .16 : d ? drums[d].duration : dur);
+      if (strip.pan && e.pan!==null) strip.pan.pan.setValueAtTime(e.pan,t);
+      if (pad && !strip.low) {
+        strip.low=ctx.createBiquadFilter(); strip.low.frequency.value=1600;
+        strip.low.connect(strip.input); mix.nodes.push(strip.low);
+      }
+      for (const cents of pad?[-6,6]:[0]) {
+        const src=d ? ctx.createBufferSource() : ctx.createOscillator();
+        const env=ctx.createGain(), level=env.gain;
+        if (d) {
+          src.buffer=drums[d]; src.loop=hat;
+          src.playbackRate.value=hat?(d==='h'?1.75:1.25):1;
+        } else {
+          src.setPeriodicWave(waves[id]);
+          const f=src.frequency, key=opt.k || 0, target=hz(e.midi+key);
+          f.setValueAtTime(e.from===null?target:hz(e.from+key),t);
+          if (e.from!==null) f.exponentialRampToValueAtTime(target,t+Math.min(.14,dur*.6));
+          for (const [dt,midi] of e.slurs) f.setValueAtTime(hz(midi+key),t+unit*dt);
+          if (spec.arp) for (let j=1;j<Math.min(48,60*dur);j++)
+            f.setValueAtTime(hz(e.midi+key+spec.arp[j%spec.arp.length]),t+j/60);
+          src.detune.value=cents;
+          if (e.name==='P1' && dur>.24) {
+            const span=dur-.16;
+            const vibrato=Float32Array.from({length:48},(_,j)=>cents+8*Math.sin(2*Math.PI*5.3*j*span/47));
+            src.detune.setValueCurveAtTime(vibrato,t+.16,span);
+          }
+        }
+        const peak=.067*(e.v/15)*(spec.level || 1)*(pad ? .55 : 1);
+        const a=Math.min((end-t)*.24,d ? .002 : spec.attack || .009);
+        level.setValueAtTime(0,t);
+        level.linearRampToValueAtTime(peak,t+a);
+        level.linearRampToValueAtTime(peak*(hat ? .08 : spec.decay || .65),end-Math.min((end-t)*.22,pad ? .12 : .026));
+        level.linearRampToValueAtTime(0,end);
+        src.connect(env); env.connect(pad?strip.low:strip.input);
+        src.startAt=t; src.stopAt=end; track.live.add(src);
+        src.onended=()=>{ src.disconnect(); env.disconnect(); track.live.delete(src); };
+        src.start(t); src.stop(end);
+      }
+    }
+    function retire(track, fade) {
+      const now=ctx.currentTime;
+      ramp(track.mix.out.gain,0,now,fade);
+      for (const src of track.live) {
+        // stop を後ろに延ばさず、フェードが終わったら予約済みの音も解放。
+        if (src.stopAt>now+fade) src.stop(now+fade);
+      }
+      const dispose=()=>track.mix.nodes.forEach(n=>n.disconnect());
+      if (!fade) dispose(); else setTimeout(dispose,fade*1000+35);
+    }
+    function clearTimer() { if (timer!==null) clearInterval(timer); timer=null; }
+    function stop(fade=.06) {
+      clearTimer(); queued=null;
+      if (current) retire(current,fade);
+      current=null;
+    }
+    function begin(id,opt,start) {
+      const song=songs[id];
+      if (!cache.has(id)) cache.set(id,compile(song,insts));
+      const score=cache.get(id);
+      const mix=mixer(song,opt,score,start);
+      if (current) retire(current,opt.fade == null ? .06 : opt.fade);
+      current={id,opt,score,mix,live:new Set(),pos:0,next:start,loops:0,bar:0,scale,once:song.once || opt.once};
+      runs++; queued=null;
+    }
+    function update(until=ctx.currentTime+.25) {
+      if (!current || suspended) return;
+      const now=ctx.currentTime;
+      if (current.next<now-.1) current.next=now+.015;
+      while (current && current.next<until) {
+        const tr=current, {score}=tr, t=tr.next;
+        if (tr.pos===score.list.length) {
+          if (tr.once) {
+            if (offline || t>now) return;
+            if (tr.opt.then) begin(tr.opt.then,{},now+.01); else stop(.1);
+            return;
+          }
+          tr.pos=score.loopIndex; tr.loops++;
+        }
+        const frame=score.list[tr.pos++];
+        if (queued && frame.tick%(queued.opt.at==='bar'?BAR:BEAT)===0) {
+          // 予約済みの旧曲は境界まで鳴らす。
+          const wait=Math.max(0,t-now);
+          begin(queued.id,{...queued.opt,fade:wait+.025},t); continue;
+        }
+        tr.bar=Math.floor(frame.tick/BAR)+1;
+        if (frame.tick%BAR===0) tr.scale=scale;
+        const unit=60/(frame.bpm*tr.scale*BEAT);
+        if (frame.tick%BEAT===0) tr.mix.delay.delayTime.setValueAtTime(tr.mix.beats*BEAT*unit,t);
+        for (const e of frame.notes) note(tr,e,t,unit);
+        const next=score.list[tr.pos];
+        tr.next+=((next?next.tick:score.end)-frame.tick)*unit;
+      }
+    }
+    function startTimer() {
+      if (!offline && timer===null && current && !suspended) timer=setInterval(()=>update(),25);
+    }
+    function play(id,opt={}) {
+      if (!Object.prototype.hasOwnProperty.call(songs,id)) return false;
+      if (current && (opt.at==='beat'||opt.at==='bar')) { queued={id,opt}; return true; }
+      begin(id,opt,ctx.currentTime+.015);
+      update(); startTimer(); return true;
+    }
+    return {play,stop,update,
+      jingle:(id,opt={})=>play(id,{...opt,once:true}),
+      setTempoScale(x) { if (Number.isFinite(x)) scale=Math.max(.5,Math.min(2,x)); },
+      duck(ratio) { if (ratio!==duck) { duck=ratio; gain(); } },
+      setMuted(b) { muted=!!b; gain(); },
+      suspend() { suspended=true; clearTimer(); },
+      resume() { suspended=false; update(); startTimer(); },
+      state() {
+        const tr=current, opt=tr?tr.opt:{}, now=ctx.currentTime;
+        return {song:tr?tr.id:null,playing:!!tr && !suspended && ctx.state==='running',
+          bar:tr?tr.bar:0,loops:tr?tr.loops:0,tempoScale:tr?tr.scale:scale,
+          voices:tr?Array.from(tr.live).filter(s=>s.startAt<=now && s.stopAt>now).length:0,
+          k:opt.k || 0,inst:opt.inst || {},duck,muted,runs};
+      }
+    };
+  }
+
+  let main=null, library={}, instruments=timbres;
+  const api={validate,
+    init(ctx,dest,{songs,insts}) {
+      if (main) main.stop(0);
+      library=songs; instruments={...timbres,...insts};
+      main=player(ctx,dest,songs,instruments);
+    },
+    state:()=>main?main.state():{song:null,playing:false,bar:0,loops:0,tempoScale:1,voices:0,runs:0},
+    async renderOffline(id,sec,opt={}) {
+      if (typeof OfflineAudioContext==='undefined' || !library[id]) return null;
+      const rate=44100, ctx=new OfflineAudioContext(2,Math.ceil(sec*rate),rate);
+      const dest=ctx.createGain(); dest.gain.value=.3; dest.connect(ctx.destination);
+      const offline=player(ctx,dest,library,instruments,true);
+      offline.play(id,opt); offline.update(sec);
+      const audio=await ctx.startRendering();
+      let peak=0,sum=0;
+      for (let c=0;c<audio.numberOfChannels;c++) for (const x of audio.getChannelData(c)) {
+        peak=Math.max(peak,Math.abs(x)); sum+=x*x;
+      }
+      return {peak,rms:Math.sqrt(sum/(audio.length*audio.numberOfChannels)),clip:peak>=1};
+    }
+  };
+  for (const key of ['play','jingle','stop','update','setMuted','setTempoScale','duck','suspend','resume'])
+    api[key]=(...args)=>main && main[key](...args);
+  return api;
+})();
+/* === CHIP ENGINE v1.0 END === */
+
+
+// 1行が1つの楽節。コード1個につき主旋律1小節（空白区切り、o4 l4）。
+// ベース・対旋律・ドラムは曲のリズムとコードから初回に MML へ展開する。
+const SONGS = (() => {
+  const names='c c+ d e- e f f+ g a- a b- b'.split(' ');
+  const pitch=n=>'o'+(Math.floor(n/12)-1)+names[n%12];
+  function chord(sym) {
+    const root={C:36,D:38,E:40,F:41,G:43,A:45,B:47}[sym[0]]-(sym[1]==='b'?1:0);
+    const third=sym.endsWith('m')?3:4;
+    return [root,root+third,root+7,root+12,root+12+third];
+  }
+  // 伴奏の 0〜4 は根音・3度・5度・8度・10度。末尾の数字は音長。
+  const styles={
+    march:['0:4 2 3 0:4 2:4','r 1 2 3 4:4 2:4','h4 h8h8 h4 h4','k4 s4 k4 s8t8'],
+    walk: ['0:4 r:4 2:4 1:4','0 1 2 3 r:4 1:4','r4 h4 r4 h4','k2 t4 r4'],
+    skip: ['0 3 r 2 0:4 2 1','r 2 1 2 3 2 1 2','h4 h8h8 h4 h8o8','k4 s4 k8k8 s4'],
+    run:  ['0 0 2 3 r 2 0 1','0 2 3 4 3 2 1 2','h8h8 h4 h8h8 h4','k4 s8k8 r8k8 s4'],
+    dance:['0:4. 2 3:4 2 1','2 1 r 2 3 4 3 2','h4. h8 h4 o8h8','k4 r8t8 k4 s4'],
+    drive:['0 3 0 2 0 3 2 1','r 1 2 3 r 4 2 3','h8h8 h8h8 h4 h8o8','k8k8 s4 r8k8 s4'],
+    fight:['0 0 3 0 2 0 3 2','r:4 3 2 r:4 4 3','h8h8 h4 h8h8 o4','k4 s8k8 k8k8 s4'],
+    dark: ['0:4 0 3 2:4 0 2','r 2 1 0 1 2 r 1','h4 o4 h4 h8h8','k4 k8t8 s4 k4'],
+    last: ['0 3 0 3 2 0 3 2','0 1 2 3 4 3 2 1','h8h8 h8o8 h8h8 h4','k8k8 s4 k8k8 s8t8'],
+    swing:['0:4 1:4 2:4 1:4','r:6 1:12 2:4 r:6 3:12 2:4','h6h12 h4 h6h12 h4','k4 t4 k4 s4'],
+    slow: ['0:2 2:2','0 1 2 3 4:4 3:4','r2 h4 r4','k2 r2']
+  };
+  function arrange(s) {
+    const {style,form,parts,lead}=s, [bass,answer,hats,drums]=styles[style];
+    const ch={P1:'@'+lead+' v12 q7 l4 ', P2:'@pulse12 v8 q5 l8 ', TRI:'@bass v12 q7 l8 ', NOI:'v6 q6 ', DMC:'v10 q8 '};
+    if (s.extra) Object.assign(ch,s.extra);
+    let bar=0;
+    for (const section of form) {
+      if (section==='L') { bar=0; for (const name in ch) ch[name]+=' L '; continue; }
+      const [harmony,tune]=parts[section];
+      const symbols=harmony.split(' '), melody=tune.split(' ');
+      if (symbols.length!==melody.length) throw Error(section+' bars '+symbols.length+'/'+melody.length);
+      symbols.forEach((sym,i)=>{
+        const tones=chord(sym);
+        const line=(pattern,up)=>pattern.split(' ').map(token=>{
+          const [n,len='8']=token.split(':');
+          return (n==='r'?'r':pitch(tones[n]+(up?12:0)))+len;
+        }).join(' ');
+        const fill=bar%8===7, change=bar%4===3, soft=style==='slow'||style==='walk';
+        // 曲末の折り返し、4小節の応答、終止の余白。
+        ch.P1+=' o4'+melody[i];
+        ch.P2+=' '+line(fill?'4:4 3:4 2:4 r:4':change?'3:4 2 1 0:4 2:4':answer,true);
+        ch.TRI+=' '+line(fill?'0:4 2:4 3:4 2:4':bass,false);
+        ch.NOI+=' '+(fill&&!soft?'h4 h4 h8h8 o4':hats);
+        ch.DMC+=' '+(fill&&!soft?'k4 s4 t8t8 s4':bar===0&&!soft&&section==='I'?'c4 r4 k4 s4':drums);
+        if (ch.W1) ch.W1+=' '+line('1:1',true);
+        if (ch.W2) ch.W2+=' '+line(change?'3:2 2:2':'r:2 2:4 1:4',true);
+        if (ch.W3) ch.W3+=' '+line('0:4 r:4 2:4 r:4',true);
+        bar++;
+      });
+    }
+    return ch;
+  }
+  function song(bpm,style,lead,form,parts,extra,gain=1) {
+    return {bpm,gain,echo:{time:style==='swing'?'8':'8.',fb:style==='slow' ? .39 : .29},
+      ch:()=>arrange({style,lead,form,parts,extra})};
+  }
+  const pad={W1:'@pad v8 q8 '};
+  // 算数クエスト1のクリア音（ドドド・ミレソ・ド）を行進曲に展開。
+  const theme=['C F G C Am Dm F G','c8c8ce8d8g >c2<a8g8f8a8 b2a8g8b4 >c2.<g4 a4>ce2 >f4.e8d2 >c4<afa g2.r4'];
+  const reply=['Am Em F C Dm Am Dm G','e4a8b8>c4e4 >d2<b4g4 a4.g8f4a4 g2e2 f8g8a8f8ed c2e4a4 d4f8a8g4f4 d2.r4'];
+  const home=['C G Am Em F C G C','eg8a8>c2 b4.>d8<g2 a4b8>c8e2 >d2<b4g4 f4a8g8f4e4 g2e4c4 d4g8a8b4g4 >c2.r4'];
+  const songs={
+    title:song(112,'march','wt_brass','ILABA',{
+      I:['C Am F G','c8c8ce8d8g >c2<ge fa8b8>c4<a4 g2d4d8g8'],A:theme,B:reply
+    },pad),
+    map:song(100,'walk','pulse50','LAB',{
+      A:['F C Dm Am Bb F Gm C','a4.g8fa g2e4c4 d4fa2 e2.r4 f4d8f8b-4a4 a2g4f4 d8e8f4g4b-4 g2.r4'],
+      B:['Dm Am Bb F Gm Dm C F','f4a8>c8d2 >c2<a4g4 b-2a4g4 a2f2 g4d8e8fg a4.g8f4d4 e4g8f8e4c4 f2.r4']
+    }),
+    field1:song(132,'skip','pulse50','ILABC',{
+      I:['G D','g4r8d8g4b4 a2d4e8f+8'],
+      A:['G D Em C G Am C D','g4b8a8gd f+2a4d4 e8f+8g4b4a4 g2e4c4 d4g8a8b4g4 a4.>c8<ae g4e8d8c4e4 d2.r4'],
+      B:['Em Bm C G Am Em C D','b4g8a8b2 >d4.<b8f+2 g4a8b8>c4e4 >d2<b4g4 a8b8>c4e4c4 b2g4e4 c4e8g8a4g4 f+2a4r4'],
+      C:['G C D Bm Em Am D G','g4d8g8b2 >c4e8d8c4<g4 a4.f+8d4a4 b2f+4d4 e4g8a8b4g4 >c2<a4e4 f+8g8a4d4f+4 g2.r4']
+    }),
+    field2:song(136,'run','pulse25','ILABC',{
+      I:['Am E','<a4>e4a2 b2g+4e4'],
+      A:['Am G F E Am Dm F E','a4.e8c4e4 g4b8a8gd f4a8g8f4d4 e2.r4 e8f8a4>c4<b4 a2f4d4 c4f8a8g4f4 e2g+4b4'],
+      B:['C G Am Em F C Dm G','>c2<g4e4 d4g8a8b4g4 a4>c8d8e2 b2g4e4 f4.g8a4>c4 g2e4c4 d4f8e8d4a4 g2.r4'],
+      C:['C Em F G Am Dm E Am','e4g8a8>c2 b4.g8e2 f4a8g8f4a4 b2d4g4 a4>c8<b8a4e4 f4d8e8f4a4 g+2b4e4 a2.r4']
+    }),
+    field3:song(140,'dance','pulse25','ILABC',{
+      I:['Dm G','d_a2f4d4 g2b4a4'],
+      A:['Dm G Dm C F G Am Dm','d4.f8a4c4 <b4>d8e8g2 f4e8d8a4f4 e2.g4 a4>c8<a8f4e4 g2b4g4 a4e8f8g4e4 d2.r4'],
+      B:['G Am F C Dm G C Am','b2g4d4 e4a8b8>c4e4 >c2<a4f4 g2e4c4 d4.f8a4f4 g8a8b4>d4<b4 >c2<ge a2e4r4'],
+      C:['Dm C G Dm F Em G Dm','a4f8e8d2 e4g8a8>c4<g4 b4.a8g4e4 f2d4a4 >c4<a8g8f4c4 e4g8b8a4g4 d4g8a8b4g4 a_d2.r4']
+    }),
+    field4:song(144,'drive','pulse25','ILABAC',{
+      I:['Em B','e4e8f+8g4b4 f+2d+4<b4'],
+      A:['Em C Am B Em D C B','e8f+8g4b4e4 >c2<g4e4 a4b8>c8<a4e4 f+2d+4<b4 e4g8a8b2 a4.f+8d4f+4 g4e8g8>c4<g4 f+2.r4'],
+      B:['G D Em Bm C Am D B','g4b8>c8d2 a4d8f+8a4>d4 >e2d4<b4 f+2.b4 >c4<g8a8>c4e4 >d2c4<a4 f+4a8b8>d4<a4 b2d+4r4'],
+      C:['Am Em C B Em Am B Em','a4.e8c4a4 g2b4g4 e4g8b8>c4e4 >d+2<b4f+4 e_g4b8a8g4e4 a2>c4<a4 b4f+8g8f+4d+4 e2.r4']
+    }),
+    boss:song(152,'fight','pulse25','ILABAC',{
+      I:['Cm G','c_g2e-4c4 d2<b4>d4'],
+      A:['Cm Ab Fm G','c8d8e-4g4r4 a-4g8f8e-2 f4c8f8a-4r4 g2d4<b4'],
+      B:['Cm Bb Ab G Cm Fm Ab G','g4>c8<b-8g4e-4 f2d4b-4 a-4.e-8c4e-4 d2.r4 e-4g8a-8>c4<g4 f4.a-8>c4<f4 e-2c4a-4 g2<b4>d4'],
+      C:['Fm Cm Ab Bb Fm Cm G G','f4a-8g8f4c4 e-4g8>c8<g2 a-2e-4c4 d4f8a-8b-2 >c4<a-8g8f4a-4 g2e-4c4 <b4>d8f8g4d4 g2.r4']
+    },{W1:'@wt_brass v9 q5 '},.91),
+    tennou:song(156,'dark','wt_organ','ILABAC',{
+      I:['Fm Gb Fm C','f2b2 b2g-2 f4c4f4<b4 c2e2'],
+      A:['Fm Gb Fm C Db Bbm Gb C','f2<b4>c4 g-4.b-8a-4g-4 f4a-8g8f4c4 e2.r4 a-4f8a-8>d-2 >c2<b-4f4 g-4d-8f8g-4b-4 g2e4c4'],
+      B:['Bbm Fm Db C Bbm Ab Gb C','b-4f8g-8b-4>d-4 >c2<a-4f4 d-4.f8a-4f4 e2g4c4 f4b-8a-8g-4f4 e-2a-4>c4 b-2g-4d-4 e2.r4'],
+      C:['Fm Ab Bbm C Db Bbm C Fm','c_f4a-8g8f4c4 e-4a-8b-8>c2 b-2f4d-4 e4g8a-8g4e4 f4a-8>c8d-2 b-2d-4f4 g4e8f8g4e4 f2.r4']
+    },{W1:'@wt_organ v9 q8 ',W2:'@wt_string v8 q7 '},.88),
+    daimaou:song(160,'last','wt_brass','ILABAC',{
+      I:['Bbm Gb Ebm F','f_b-2b-4f4 g-2d-2 e-4g-4b-4g-4 f2a4>c4'],
+      A:['Bbm Gb Ebm F Bbm Ab Gb F','b-4f8g-8b-4>d-4 g-2d-4f4 e-4g-8f8e-4b-4 a2f4c4 f4b-8>c8d-4f4 >e-2c4<a-4 b-4g-8f8d-4g-4 f2.r4'],
+      B:['Db Ab Bbm Fm Gb Db Ebm F','f4a-8b-8>d-2 >c2<a-4e-4 f4b-8a-8f4d-4 c2f4a-4 b-4>d-8c8<b-4g-4 f2d-4a-4 g-4e-8f8g-4b-4 a2>c4r4'],
+      C:['Gb Ebm Bbm F Gb Ebm F Bbm','g-4.d-8g-4b-4 >e-2<b-4g-4 f4b-8>c8d-4f4 >c2<a4f4 g-4b-8a-8g-4d-4 e-2g-4b-4 a4f8g-8a4>c4 b-_f2.r4']
+    },{W1:'@wt_organ v8 q8 ',W2:'@wt_string v9 q7 ',W3:'@pulse50 v7 q5 '},.82),
+    shop:song(108,'swing','wt_bell','LAB',{
+      A:['Bb F Gm Dm Eb Bb C F','d6f12b-4a6g12f4 c4f4a2 g6a12b-4d4g4 f2.r4 g6f12e-4g4b-4 f4d4<b-2 c6d12e4g4>c4 a2f4r4'],
+      B:['Eb Bb F Bb Eb Cm F Bb','g6b-12>e-4d4c4 b-2f4d4 c6f12a4>c4<a4 b-2.r4 e-6f12g4b-4g4 e-4g4>c2 a6b-12>c4<f4a4 b-2.r4']
+    }),
+    // 最初の効果音に伴奏を付け、後半で旋律を引き継ぐ。
+    victory:{bpm:140,once:true,gain:.95,ch:{
+      P1:'@wt_brass v12 o4 l4 r1 r2 g8a8b4 >c4e8d8c4<g4 >c1',
+      P2:'@pulse25 v9 o4 l4 e2g2 g2 e8f8g4 a4>c8<b8a4e4 g1',
+      TRI:'@bass o3 l4 cgeg c2eg fafg c1', NOI:'[h4 h4 h4 o4]3 o4 r2.',
+      DMC:'c2 r2 k4 r4 s4 t8t8 k4 s4 k4 s4 c1'
+    }},
+    gameover:{bpm:80,once:true,gain:.84,ch:{
+      P1:'@wt_bell o4 r2 e4d4 c2', P2:'@wt_string o3 g2c2e2',TRI:'@bass o3 c2<g2>c2'
+    }},
+    ending:song(96,'slow','wt_string','LABCDAE',{
+      A:theme,B:reply,C:home,
+      D:['Am F C G Em Am F G','a2>c4e4 >f2e4c4 g4>c8d8e2 >d2.r4 b4g8a8b4>d4 >c2<a4e4 f4a8g8f4c4 d2g2'],
+      E:['F G Em Am Dm G C C','a2f4c4 d4g8a8b2 >e2d4<b4 >c2<a4g4 f4d8e8f4a4 g2b4g4 >c1 c2.r4']
+    },{...pad,W2:'@wt_bell v7 q6 '},.94)
+  };
+  return songs;
+})();
+
+
+// ゲームと音源の境界。画面だけ先に進んでも、最初の操作時に現在の曲を選べる。
+const Music = (() => {
+  const colors={
+    frac: {k:0, inst:{P1:'pulse50'}},
+    dec: {k:-2, inst:{P1:'pulse25'}},
+    round: {k:3, inst:{P1:'wt_brass'}},
+    word: {k:-3, inst:{P1:'pulse12'}, send:.42}
+  };
+  const fixed={title:'title',worldSelect:'map',stageSelect:'map',shop:'shop',
+    stageClear:'victory',gameOver:'gameover',ending:'ending'};
+  let context=null, selected=null, unavailable=null;
+  function scene(s) {
+    const e=s.enemy || {}, ph=s.phase;
+    const quiet=ph==='chest' || ph==='equip';
+    let id=fixed[ph];
+    if (ph==='battle' || quiet) {
+      if (ph==='equip' && s.resume==='shop') id='shop';
+      else if (e.finalBoss) id='daimaou';
+      else if (e.tennou) id='tennou';
+      else if (e.isBoss || s.bossDefeated) id='boss';
+      else id='field'+(1+Math.min(3,Math.floor((s.stageIndex || 0)/3)));
+    }
+    const colored=id==='map' || id==='boss' || /^field/.test(id);
+    const color=colored ? colors[s.world] || colors.frac : {};
+    return {id, ...color, duck:s.paused ? .35 : quiet ? .6 : 1};
+  }
+  function select(next,force=false) {
+    const change=force || !selected || selected.id!==next.id || selected.k!==next.k;
+    selected=next;
+    if (!context) return;
+    Chip.duck(next.duck);
+    if (!change) return; // 敵の交代、宝箱、装備、ポーズ、ページ送りでは頭に戻さない
+    if (!next.id) Chip.stop();
+    else if (SONGS[next.id].once) Chip.jingle(next.id);
+    else Chip.play(next.id,next);
+  }
+  function attach(ctx) {
+    if (context===ctx || unavailable===ctx) return;
+    try {
+      Chip.init(ctx,Sound.master,{songs:SONGS});
+      context=ctx;
+      Chip.setMuted(Sound.muted);
+      select(scene(state),true);
+    } catch (err) {
+      // 一部の Web Audio API が使えない環境でも、ゲームと既存の効果音は続行。
+      context=null; unavailable=ctx;
+      Chip.stop(0);
+      if (typeof console!=='undefined') console.warn('BGM',err);
+    }
+  }
+  function audioState() {
+    const target=selected || scene(state);
+    const status=Chip.state();
+    return {...status,ctx:Sound.ctx ? Sound.ctx.state : null,muted:Sound.muted,
+      song:context ? status.song : target.id, selected:target.id,
+      k:target.k || 0,inst:target.inst || {},duck:target.duck};
+  }
+  function playSong(id) {
+    if (!Object.prototype.hasOwnProperty.call(SONGS,id)) return false;
+    Sound.init();
+    if (!context) return false;
+    select({id,duck:1},true);
+    return true;
+  }
+  return {attach,scene,sync:()=>select(scene(state)),audioState,playSong};
+})();
+const MUTE_KEY='sq2_mute_v1';
 const Sound = {
   ctx: null, master: null, muted: false,
   init() {
@@ -3432,11 +4020,12 @@ const Sound = {
       try {
         this.ctx = new AC();
         this.master = this.ctx.createGain();
-        this.master.gain.value = 0.3;
+        this.master.gain.value = this.muted ? 0 : 0.3;
         this.master.connect(this.ctx.destination);
       } catch (e) { this.ctx = null; return; }
     }
-    if (this.ctx.state === 'suspended') { try { const p = this.ctx.resume(); if (p && typeof p.catch === 'function') p.catch(() => {}); } catch (e) {} }
+    if (this.ctx.state !== 'running' && !document.hidden) { try { const p = this.ctx.resume(); if (p && typeof p.catch === 'function') p.catch(() => {}); } catch (e) {} }
+    Music.attach(this.ctx);   // BGM：同じ AudioContext を使う（最初のタップで作られたら、待っていた場面の曲を鳴らし始める）
   },
   tone(freq, t0, dur, type, vol, slideTo) {
     const c = this.ctx; if (!c) return;
@@ -3491,7 +4080,20 @@ const Sound = {
       case 'gameover': [392, 330, 262, 196].forEach((f, i) => this.tone(f, i * 0.28, 0.4, 'triangle', 0.18)); break;
     }
   },
-  setMuted(m) { this.muted = !!m; }
+  restoreMute() {
+    try { const store = getStore(); if (store) this.muted = store.getItem(MUTE_KEY) === '1'; } catch (e) {}
+  },
+  setMuted(m) {
+    this.muted = !!m;
+    Chip.setMuted(this.muted);
+    if (this.master) {
+      const gain = this.master.gain, now = this.ctx.currentTime;
+      gain.cancelScheduledValues(now);
+      gain.setValueAtTime(gain.value, now);
+      gain.linearRampToValueAtTime(this.muted ? 0 : 0.3, now + .02);
+    }
+    try { const store = getStore(); if (store) store.setItem(MUTE_KEY, this.muted ? '1' : '0'); } catch (e) {}
+  }
 };
 /* =====================================================================
    SVG 部品
@@ -4503,6 +5105,7 @@ function initDOM() {
   /* ---------- 画面（フェーズ）の同期 ---------- */
   const OVERLAYS = { title: 'ovTitle', worldSelect: 'ovWorlds', stageSelect: 'ovStages', equip: 'ovEquip', shop: 'ovShop', stageClear: 'ovClear', gameOver: 'ovOver', ending: 'ovEnding' };
   function syncPhase() {
+    Music.sync();
     const ph = state.phase;
     Object.keys(OVERLAYS).forEach(k => showOv(el[OVERLAYS[k]], k === ph));
     if (ph !== 'shop') showOv(el.ovCompare, false);
@@ -5020,11 +5623,12 @@ function initDOM() {
     if (ui.busy || state.locked || state.phase !== 'battle' || !state.problem || state.paused) return;
     const r = pauseGame();
     if (!r.ok) { Sound.play('denied'); return; }
+    Music.sync();
     el.pauseLeft2.textContent = r.left; showOv(el.ovPause, true); renderPause(); Sound.play('tap');
   }
   function doResume() {
     if (!state.paused) return;
-    resumeGame(); showOv(el.ovPause, false); resetClock(); renderPause(); Sound.play('tap');
+    resumeGame(); Music.sync(); showOv(el.ovPause, false); resetClock(); renderPause(); Sound.play('tap');
   }
 
   /* ---------- 宝箱 ---------- */
@@ -5186,7 +5790,19 @@ function initDOM() {
   $('btn-shop-leave').addEventListener('click', () => { const r = shopLeave(); if (r.ok) { ui.shopShown = false; Sound.play('tap'); syncPhase(); } });
   $('btn-clear-next').addEventListener('click', () => { Sound.play('tap'); const r = afterClear(); if (r.ok) { ui.shopShown = false; syncPhase(); } });
   $('btn-over-select').addEventListener('click', () => { Sound.play('tap'); if (isFinalStage()) toWorldSelect(); else toStageSelect(); syncPhase(); });   // rev8：ラスボスで倒れたときはワールド選択へ
-  document.addEventListener('pointerdown', () => Sound.init(), { once: false, passive: true });
+  // タッチ端末の音声解放・割り込みからの復帰。隠れている間は予約も止める。
+  for (const type of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'])
+    document.addEventListener(type, () => Sound.init(), { capture: true, passive: true });
+  document.addEventListener('visibilitychange', () => {
+    if (!Sound.ctx) return;
+    if (document.hidden) {
+      Chip.suspend();
+      try { const p = Sound.ctx.suspend(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+    } else {
+      Sound.init();
+      Chip.resume();
+    }
+  });
   window.addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key;
@@ -5228,6 +5844,8 @@ function initDOM() {
   window.addEventListener('resize', () => { if (!el.heroPos.classList.contains('attack') && !el.enemyPos.classList.contains('attack')) calcSteps(); ui.wordyFor = null; renderQuestion(); });   // 画面サイズが変わったら問題表示の折り返し判定をやり直す
 
   /* ---------- 初期描画 & メインループ ---------- */
+  Sound.restoreMute();
+  el.mute.classList.toggle('muted', Sound.muted);
   probeStore(); el.saveWarn.hidden = !saveStatus.failed;
   el.selBg.innerHTML = selectBgSvg(); el.selBgW.innerHTML = selectBgSvg();
   applyTheme(0);
@@ -5528,7 +6146,8 @@ const __api = {
   ringMaxOf,   // rev20：指輪ごとの使用回数の上限（伝説の指輪 9・ほか 3）
   HIDDEN_INDEX, isHiddenStage, startHiddenStage,   // rev21：ワールドごとの隠しステージ（四天王）
   ENDING_PAGES, startEnding, endingNext,   // rev22：エンディング
-  Sound
+  Sound, Chip, SONGS, audioState: Music.audioState,
+  debug: { playSong: Music.playSong, musicScene: Music.scene, syncMusic: Music.sync }
 };
 if (typeof window !== 'undefined') { window.__sq2 = __api; window.__sq1 = __api; }
 else if (typeof globalThis !== 'undefined') { globalThis.__sq2 = __api; globalThis.__sq1 = __api; }
