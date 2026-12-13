@@ -1126,15 +1126,15 @@ const BALANCE = {
   finalBoss: { attack: 180 },
   // rev8：ラスボス戦の問題は4演算の混合。各ワールドの帯 bandFrom〜bandTo（0始まり。7〜10 = S8〜S11）から等確率で選ぶ（まず演算を等確率、次にその帯）
   finalMix: { bandFrom: 7, bandTo: 10 },
-  // rev19：四天王（rev21：各ワールドの隠しステージのボス＋ラストダンジョンのフロア0〜3）。HPは MONSTERS の flatHp（1000）。戦闘中は常時：制限時間 ×timeMult（2/3）・毎問の開始時に先制 preStrike（50。2026-12-13 本人指示で 20→50・軽減可能：calcDamageTaken を通す＝盾のカット・防御・ガード系が効く）・通常の反撃なし
-  tennou: { preStrike: 50, timeMult: 2 / 3 },
+  // rev19：四天王（rev21：各ワールドの隠しステージのボス＋ラストダンジョンのフロア0〜3）。HPは MONSTERS の flatHp（1000）。戦闘中は常時：制限時間 ×timeMult（2/3）・毎問の開始時に先制 preStrike（200。2026-12-13 本人指示で 20→50→200・軽減可能：calcDamageTaken を通す＝盾のカット・防御・ガード系が効く）・通常の反撃なし
+  tennou: { preStrike: 200, timeMult: 2 / 3 },
   // rev19：大魔王（MONSTERS.overlord。HPは flatHp 9999）。通常の反撃・従来の敵スペシャルなし。問題 every（3）問目に大技（同行中の仲間で内容が決まる）。大技は1回の戦闘で1度だけ（2026-12-12 仕様変更：発動済みフラグ firedOnce で2回目以降は出ない。算数クエスト2と同じ）。
   //   percentPct：割合ダメージ（現在HPの99%・切り捨て）／ poison：毒の基礎ダメージ（calcDamageTaken を通す）／ duration：持続系の問題数（発動の次の問題から。ニンジャの大技は持続なし）／ threshold：バードの大技中、1回の与ダメージがこれ未満なら0
   //   制限時間：大技の発動ターン（周期の3問目）と、初回発動後のすべての問題で ×timeMult（1/2）。ニンジャ同行時は ×ninjaTimeMult（1/4）。毎問この倍率だけで累積しない
-  //   先制：大技の初回発動のあとの問題から、毎問の開始時に preStrike（100。2026-12-13 本人指示で 50→100・軽減可能＝calcDamageTaken を通す。大技の割合ダメージ・毒の基礎値は従来どおり）。発動ターンの問題にはまだない
+  //   先制：大技の初回発動のあとの問題から、毎問の開始時に preStrike（350。2026-12-13 本人指示で 50→100→350・軽減可能＝calcDamageTaken を通す。大技の割合ダメージ・毒の基礎値は従来どおり）。発動ターンの問題にはまだない
   //   メイジ同行（主人公の職業が魔法使い）のときだけ（2026-12-13 本人指示・15:50 確定）：大技は無し。代わりに戦闘の最初に barrier 枚（10）のシールドを張る（内訳：従来色 barrier−barrierPurple＝5 枚＋紫 barrierPurple＝5 枚）。
-  //     攻撃（1ヒット）ごとに1枚割れ（手前＝従来色から先に・そのあと紫）、全部割れるまで本体へのダメージは0。大技が無いのでゲートがなく、先制（100）と時間倍率（×1/2）は1問目から毎問
-  daimaou: { every: 3, percentPct: 99, poison: 99, duration: 5, threshold: 400, preStrike: 100, timeMult: 1 / 2, ninjaTimeMult: 1 / 4, barrier: 10, barrierPurple: 5, priestPreSkip: 2 },   // 2026-12-13（本人指示）priestPreSkip：プリースト同行のとき、大技の発動直後の問題から数えて この問数は先制攻撃なし（時間 ×1/2 は通常どおり）
+  //     攻撃（1ヒット）ごとに1枚割れ（手前＝従来色から先に・そのあと紫）、全部割れるまで本体へのダメージは0。大技が無いのでゲートがなく、先制（350）と時間倍率（×1/2）は1問目から毎問
+  daimaou: { every: 3, percentPct: 99, poison: 99, duration: 5, threshold: 400, preStrike: 350, timeMult: 1 / 2, ninjaTimeMult: 1 / 4, barrier: 10, barrierPurple: 5, priestPreSkip: 2 },   // 2026-12-13（本人指示）priestPreSkip：プリースト同行のとき、大技の発動直後の問題から数えて この問数は先制攻撃なし（時間 ×1/2 は通常どおり）
   sub: { zeroRate: 0.03 },                // rev8：引き算で「答えが0」（a = b）になる問題を許す確率（低確率）。それ以外の a = b は引き直す
   enemySpecialEvery: 3,                   // 敵のスペシャルは敵の攻撃◯回ごと
   slowFactor: 0.75,                       // 「じかんをちぢめる」系の敵スペシャルを受けた次の1問の制限時間倍率
@@ -2354,7 +2354,7 @@ function startQuestion() {
   state.slowNext = false;
   state.timeLimit = limit; state.timeLeft = limit;
   // rev19：先制攻撃（四天王：毎問／大魔王：大技の初回発動後の毎問。メイジ同行なら1問目から毎問）。
-  //   2026-12-13（本人指示）：軽減可能。基礎ダメージ（魔人 50・大魔王 100）を通常の被ダメージ計算 calcDamageTaken（盾の%カット → 防御の固定引き → 最低1。まもりの指輪・ナイトのガードなら 0）に通す。
+  //   2026-12-13（本人指示）：軽減可能。基礎ダメージ（魔人 200・大魔王 350）を通常の被ダメージ計算 calcDamageTaken（盾の%カット → 防御の固定引き → 最低1。まもりの指輪・ナイトのガードなら 0）に通す。
   //   ナイトのガード（state.run.guards）は通常の反撃（enemyAttacks）と同じく、0 になったとき1回消費する。ps.base＝軽減前の基礎ダメージ・ps.damage＝実際に受けたダメージ（0 なら blocked）。
   //   HP0 の処理（復活の指輪・ゲームオーバー）は damageHero のまま
   state.preStrike = null;
