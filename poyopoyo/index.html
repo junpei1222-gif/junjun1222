@@ -41,7 +41,7 @@
   .vp .btn[data-act="down"] { height: clamp(24px, 4.2vh, 35px); }
   #app.solo #pad { display: flex; }
   #app.solo .btn[data-act="special"] { display: none; }   /* ひとり用では必殺を使わない */
-  #app.solo.cheat .btn[data-act="special"] { display: block; }   /* ただし ちーたん(フルアシスト)は使う */
+  #app.solo.cheat .btn[data-act="special"] { display: block; }   /* ただし ちーたん(じかん止まれ＋最強アシスト)は使う */
   #app.vs #padVs { display: flex; }
   #app.cpu #padVs { max-width: 440px; }
   #app.cpu .vp[data-p="1"] { display: none; }
@@ -240,6 +240,17 @@ const ZOOM_MAX = 0.03;                // 連鎖中のフィールド拡大(1.0�
 
 // ---- 必殺技 / ゲージ ----
 const GAUGE_MAX = 40;                 // ゲージ満タン = ぽよ40個消去ぶん
+// v6.7: おじゃまぽよ1個を消したときのゲージ加算は、通常ぽよ1個(=1)の何倍か。通常消去の加算(1個=1)は据え置き
+// (対戦で消えるおじゃまは 1回あたり数個〜十数個。3倍なら、おじゃま12個を消すと通常ぽよ36個ぶん=ほぼ満タン)
+const OJAMA_GAUGE_MUL = 3;
+// v6.7: 必殺のカットイン(ヒットストップ)と返し技。フレームは論理フレーム(60 = 1秒)
+const CUTIN_FRAMES = 60;              // 先手のカットイン時間 = 返し技の受付時間(約1秒)
+const CUTIN_COUNTER_FRAMES = 72;      // 返し技(後手)のカットイン時間(「させない！」の割り込み込み)
+const CUTIN_FADE_FRAMES = 6;          // カットイン終了前の暗転フェード
+const COUNTER_CLEARS_PENDING = true;  // 返し技成立時、すでに予約されているおじゃま(両者の pending)も消す
+const COUNTER_KEEP_AKAMARU_EXTRA = false;   // あかまるの返し技でも「集中1列」を送るか(false=おじゃまは両盤面とも0)
+const CPU_COUNTER_RATE = [0, 0.3, 0.6, 0.9];     // CPU が返し技を使う確率(段階別)。必殺を使わない段階(SPECIAL_DELAY=0)は使わない
+const CPU_COUNTER_REACT = [0, 38, 26, 14];       // CPU の返し技の反応時間の基準(フレーム)。実際は +0〜9 のばらつき
 // v6: 必殺は全キャラ共通で「相手に2列分のおじゃま」。キャラ差は落下パターン(CHARS[].pat)と追加効果だけ
 const SPECIAL_OJAMA = ROWS * 2;       // 必殺のおじゃま = 2列分(1列 = ROWS 個)= 24個
 const AKAMARU_EXTRA = ROWS;           // あかまる: 追加で1列分(12個)を focus(集中)で送る
@@ -276,12 +287,21 @@ const CHARS = [
   { name: 'むらさきの', color: '#b36cff', dark: '#7a3cc4', light: '#dbb3ff', pat: 'right',  skill: 'てっぺんクリア',   desc: ['右半分におじゃま', '自分の上3段を消す'] },
   { name: 'ももか',     color: '#ff8fc7', dark: '#d1508f', light: '#ffc9e4', pat: 'left',   skill: 'ぽよバリア',       desc: ['左半分におじゃま', '来るおじゃまを消す'] },
   // ちーたん(由来はチート)。v6.4 から全モードで使える。必殺でおじゃまを送らないので pat は null。light は差し色(黄)
-  { name: 'ちーたん',   color: '#3a3a44', dark: '#0d0d11', light: '#ffd93b', pat: null,     skill: 'フルアシスト',     desc: ['ヒントつねに表示', '3れんさ ねらい'] },
+  // v6.7c: 必殺は「じかん止まれ＋最強アシスト」(相手の落下を10秒止め、その間 自分は最強アシスト)。通常時のヒントは従来どおり(3連鎖ねらい)
+  { name: 'ちーたん',   color: '#3a3a44', dark: '#0d0d11', light: '#ffd93b', pat: null,     skill: 'じかん止まれ',     desc: ['相手を10秒とめる', '最強アシスト'],
+    weak: '弱点：返し技で防げない' },   // v6.7e: 弱点(本人決定)。ちーたんの返し技は相手の攻撃を止められず、時間止め＋アシストだけが発動する。選択カードに3行目として出す(縦持ちは文字領域が狭いので 11 字に収める)
 ];
 const CHEAT_CHAR = 6;                          // ちーたんの添字
+// v6.7: 返し技(後手)で割り込むときのセリフ。基本形は「させない！」系(CHARS と同じ添字)
+const COUNTER_LINES = ['させないっ！', 'させないよ！', 'させないぞ！', 'させないもん！', 'させないわ！', 'させませんっ！', 'させない…！'];
+// v6.7e: ちーたんの「弱い返し技」専用。攻撃は受けるけれど時間は止める(他キャラの COUNTER_LINES は変えない)
+const WEAK_COUNTER_LINE = 'あたってもいいもん…じかん、止まれ！';
+const WEAK_COUNTER_NOTE = 'こうげきは うける…でも じかんは とめる！';   // カットイン下部の一言(通常の返し技の「おじゃま そうさい！」の代わり)
 // ---- ちーたんのアシスト(ヒント) ----
 const ASSIST_DELAY = 0;                        // ヒントは常時表示(出現直後から)。遅延なし
-const FULL_ASSIST_FRAMES = 1800;               // 必殺フルアシストの効果時間(30秒)
+const FULL_ASSIST_FRAMES = 600;                // 必殺の最強アシスト(旧フルアシスト)の効果時間(10秒。v6.7c で30秒→10秒に凝縮。内容は従来のフルアシストと同じ)
+const TIME_STOP_FRAMES = 600;                  // v6.7c: 必殺「じかん止まれ」で相手の落下・タイマーが止まる時間(10秒)
+const TIMESTOP_BLOCK_MOVE = false;             // v6.7c: true にすると時間停止中の相手は 左右移動・回転も受け付けない(必殺・返し技・キー離しは通す)。既定は「落下とタイマーだけ止める」
 const ASSIST_GOAL = 3;                         // ねらう連鎖数(通常時)
 const ASSIST_CAP = 7;                          // 連鎖の構築範囲: 下からこの段数まで(通常時)
 const ASSIST_CAP_FULL = 8;                     // フルアシスト中の構築範囲: 下からこの段数まで(目標は固定せず範囲内で最大化)
@@ -366,6 +386,10 @@ const G = {
   inTick: false,             // tick() のフィールド処理中(対戦の勝敗確定を1フレーム分まとめる)
   losers: [],                // そのフレームで出現不能になったフィールド
   ojamaQueue: [],            // tick 中に発生したおじゃま { f, k, pat, col }。フレーム末尾でまとめて pending に反映(処理順依存の排除)
+  lmap: null,                // v6.7b: 勝ち抜きの進行マップ(勝利後〜次の対戦まで)の状態 { t, from, to }。gameover 中だけ非 null になりうる
+  endSfx: '',                // v6.7b: 直近の決着で鳴らした終了音('victory' | 'gameover')。検証用
+  cutin: null,               // v6.7: 必殺のカットイン中の状態 { first, counter, stage(0=先手/1=返し技), t, dur, cpu }。非 null の間は盤面・タイマーが止まる
+  cpuCounterRate: null,      // 検証用: CPU の返し技確率の上書き(null=難易度表どおり)
   frame: 0,
   goTimer: 0,
   players: [],
@@ -389,6 +413,7 @@ function resetField(f) {
   f.sub = 'spawn';           // 'fall'(操作中) | 'drop'(落下アニメ) | 'clear'(消去アニメ) | 'wait'(次の組までの間) | 'spawn'(出現待ち)
   f.waitT = 0;               // 'wait' の残りフレーム
   f.resumeFall = null;       // 段消し必殺(下2段/上3段)の間だけ退避している操作中の組
+  f.pendingRows = null;      // v6.7: 返し技の段消し(あおすけ/むらさきの)が消去中に決まったとき、消去が終わるまで保留する {fromTop, rows}
   if (f.char === undefined) f.char = f.idx;   // キャラ番号(CHARS の添字)
   f.gauge = 0;               // 必殺ゲージ 0..GAUGE_MAX
   if (f.gaugeMul === undefined) f.gaugeMul = 1;   // ゲージの溜まりやすさ(勝ち抜きの相手で変わる)
@@ -396,7 +421,8 @@ function resetField(f) {
   f.noRotLeft = 0;           // これから出る組のうち、回転できない残り手数(相手のきいろぼ)
   f.cpuSpecialT = -1;        // CPU: 必殺発動までのカウントダウン(-1=未設定)
   f.spawnFrame = G.frame;    // 現在の組が出現した論理フレーム(ちーたんのヒント表示までの経過に使う)
-  f.fullAssistUntil = 0;     // ちーたんの必殺フルアシストが切れる論理フレーム
+  f.fullAssistUntil = 0;     // ちーたんの必殺(最強アシスト)が切れる論理フレーム
+  f.timeStopUntil = 0;       // v6.7c: 相手のちーたんの必殺「じかん止まれ」で、このフィールドの落下・タイマーが止まっている間の終端(論理フレーム)
   f.assistEst = null;        // 直近に算出したヒントの est(進捗表示用)
   f.board = grid(0);         // 0=空 1..5=色 6=おじゃま
   f.off = grid(0);           // 落下アニメ用: 最終位置より上にずれているマス数
@@ -442,7 +468,7 @@ function assistFavorColors(b) {
 }
 const randPair = f => {
   const pair = [randColor(f), randColor(f)];
-  // 良ぽよチート: フルアシスト中のちーたんだけ、次組の色を連鎖構築に有利な色へ確率で寄せる(固定はしない)
+  // 良ぽよチート: 最強アシスト(旧フルアシスト)中のちーたんだけ、次組の色を連鎖構築に有利な色へ確率で寄せる(固定はしない)
   if (f.char === CHEAT_CHAR && (f.fullAssistUntil || 0) > G.frame) {
     const fav = assistFavorColors(f.board);
     if (fav.length) for (let i = 0; i < 2; i++)
@@ -455,6 +481,15 @@ const fieldInterval = f => f.fallBase || fallIntervalFor(f.level);
 const isVs = () => G.mode !== 'solo';
 const isCpuMode = () => G.mode === 'cpu' || G.mode === 'ladder';       // 2P側を CPU が操作するモード
 const isCpuSeat = f => !!f && f.idx === 1 && isCpuMode();
+// v6.7c: ちーたんの必殺「じかん止まれ」。止まっている間は このフィールドの落下・ロック猶予・消去/落下アニメ・出現待ち・おじゃま落下がすべて進まない
+// (論理フレーム G.frame 基準。カットイン中・ポーズ中は G.frame が進まないので残り時間も減らない)
+const timeStopLeft = f => (f ? Math.max(0, (f.timeStopUntil || 0) - G.frame) : 0);   // 残りフレーム
+const isTimeStopped = f => timeStopLeft(f) > 0;
+// v6.7f: どちらかのフィールドが時間停止中か。停止中は ①両者の必殺ゲージが溜まらない(accountClear) ②どちらのフィールドにもおじゃまが降らない(beginSpawn)。
+// 予告(pending)は消さずに積んだまま保留し、停止が終わったあとの次の出現サイクルで通常どおり(最大 OJAMA_MAX_DROP 個ずつ)降る。ひとり用は timeStopUntil が立たないので常に false
+const isAnyTimeStop = () => G.players.some(isTimeStopped);
+// v6.7f: 時間停止中の側の盤面を灰色(グレースケール)で描くか(描画と検証用状態で共通)
+const isFieldGray = f => G.phase === 'playing' && isTimeStopped(f);
 
 function setUiClass() {
   const app = document.getElementById('app');
@@ -521,6 +556,7 @@ function startMode(mode, opts) {
     G.players[0].char = Number.isFinite(me) && me >= 0 && me < CHARS.length ? me : 0;
   }
   G.phase = 'playing'; G.winner = null; G.draw = false; G.losers = []; G.ojamaQueue = []; G.goTimer = 0;
+  G.cutin = null; G.lmap = null;
   G.paused = false;
   G.shakeT = 0; G.flashT = 0; G.fadeAt = performance.now();
   clearInputs();
@@ -550,6 +586,7 @@ function togglePause() {
 
 function goTitle() {
   G.phase = 'title'; G.winner = null; G.draw = false; G.losers = []; G.ojamaQueue = []; G.goTimer = 0;
+  G.cutin = null; G.lmap = null;
   G.paused = false; updatePauseBtn();
   G.shakeT = 0; G.flashT = 0; G.fadeAt = performance.now(); G.titleAt = G.fadeAt;
   W = LAYOUT_SOLO.W; H = LAYOUT_SOLO.H;
@@ -562,6 +599,7 @@ function goSelect(ctx) {
   if (G.phase !== 'title') return;
   G.selectMode = ctx === 'solo' || ctx === 'cpu' || ctx === '2p' ? ctx : 'ladder';
   G.selectStep = 0; G.selectP1 = null;
+  PAD.sf = 0;
   if (!G.ladder) setupLadder(0, 0);
   G.ladder.best = loadBest();
   G.phase = 'select'; G.fadeAt = performance.now();
@@ -655,7 +693,8 @@ function withPairEffects(f, fl) {
 // 出現の直前: 対戦で未落下のおじゃまがあれば先に落とす(落下アニメ後、再びここへ戻る)。
 // 1回の出現サイクルで落とすのは最大30個まで: 落とした後に戻ってきたときは ojamaDropped により二重に落とさず出現判定へ進む
 function beginSpawn(f) {
-  if (isVs() && f.pending > 0 && !f.ojamaDropped && dropOjama(f)) { f.sub = 'drop'; return; }
+  // v6.7f: 時間停止中(どちらかが止まっている間)はおじゃまを落とさない。pending は残したまま次の組を出し、停止が終わったあとの出現サイクルで落とす
+  if (isVs() && f.pending > 0 && !f.ojamaDropped && !isAnyTimeStop() && dropOjama(f)) { f.sub = 'drop'; return; }
   spawn(f);
 }
 
@@ -669,6 +708,7 @@ function gameOver(f) {
 // losers: 出現不能になったフィールド。1つなら相手の勝ち、両方なら引き分け
 function concludeGame(losers) {
   G.phase = 'gameover';
+  G.cutin = null; G.lmap = null;
   G.paused = false; updatePauseBtn();
   G.goTimer = 0;
   G.draw = isVs() && losers.length >= 2;
@@ -676,7 +716,8 @@ function concludeGame(losers) {
   G.losers = [];
   if (G.mode === 'ladder' && G.winner === 0) ladderWon();
   for (const p of G.players) p.keys.left = p.keys.right = p.keys.down = false;
-  sfx.gameover();
+  // v6.7b: CPU戦・勝ち抜き戦で自分(1P)が相手を倒したときは明るい勝利ジングル。それ以外(負け・引き分け・ひとり用・2人対戦)は従来の音
+  if (isCpuMode() && G.winner === 0) { G.endSfx = 'victory'; sfx.victory(); } else { G.endSfx = 'gameover'; sfx.gameover(); }
 }
 
 // 重力: 各列で下に詰める。animate=true なら落下アニメ用のずれを記録。動いたぽよがあれば true
@@ -753,7 +794,8 @@ function updateLevel(f) {
 }
 
 // スコア・消去数・連鎖数を確定する(アニメ有無に依らず共通)。対戦ではおじゃまの発生・相殺もここで行う
-function accountClear(f, groups, chain) {
+// nOjama: この消去で巻き込んで消えるおじゃまの個数(v6.7: ゲージだけ OJAMA_GAUGE_MUL 倍で加算。得点・おじゃま送出には入れない)
+function accountClear(f, groups, chain, nOjama) {
   let n = 0;
   for (const g of groups) n += g.cells.length;
   const sc = scoreFor(groups, chain);
@@ -772,8 +814,9 @@ function accountClear(f, groups, chain) {
   // 必殺ゲージ: 消した個数ぶん(ladder の CPU は倍率つき)。満タンになった瞬間に音と表示。
   // ひとり用では溜まらない(従来どおり)。ただし ちーたん はひとり用でも同じ式で溜まる(おじゃまは送らない)
   if (isVs() || f.char === CHEAT_CHAR) {
-    if (f.gauge < GAUGE_MAX) {
-      f.gauge = Math.min(GAUGE_MAX, Math.round((f.gauge + n * f.gaugeMul) * 100) / 100);   // 小数誤差で満タン未満に留まらないよう丸める
+    if (f.gauge < GAUGE_MAX && !isAnyTimeStop()) {   // v6.7f: 時間停止中は両者とも溜まらない(停止が終われば通常どおり)
+      const gain = (n + (nOjama > 0 ? nOjama * OJAMA_GAUGE_MUL : 0)) * f.gaugeMul;   // v6.7: おじゃまを消した分は通常の OJAMA_GAUGE_MUL 倍
+      f.gauge = Math.min(GAUGE_MAX, Math.round((f.gauge + gain) * 100) / 100);   // 小数誤差で満タン未満に留まらないよう丸める
       if (f.gauge >= GAUGE_MAX) {
         sfx.gaugeFull();
         addPopup(f, 'ひっさつ OK！', { x: f.ox + f.fw / 2, y: f.oy + f.fh * 0.25, size: 28 * f.cell / 48, color: '#ffe066', life: 60, pop: true });
@@ -927,8 +970,8 @@ function enterCheck(f) {
   const groups = findGroups(f);
   if (!groups.length) { finishResolution(f); return; }
   const chain = f.chain + 1;
-  accountClear(f, groups, chain);
-  const oj = adjacentOjama(f, groups);
+  const oj = adjacentOjama(f, groups);   // 巻き込まれるおじゃま(ゲージ加算のため accountClear より先に求める)
+  accountClear(f, groups, chain, oj.length);
   for (const g of groups) for (const [x, y] of g.cells) f.clr[y][x] = true;
   for (const [x, y] of oj) f.clr[y][x] = true;
   f.clearing = groups; f.clearOjama = oj; f.curChain = chain; f.clearT = 0; f.sub = 'clear';
@@ -950,6 +993,10 @@ function finishResolution(f) {
   }
   f.afterOjama = false;
   f.chain = 0; f.clearing = null; f.clearOjama = [];
+  if (f.pendingRows) {                // v6.7: 返し技の段消しが消去中に決まっていた: 連鎖が終わったここで実行(詰める動きがあれば drop → 再びここへ戻る)
+    const r = f.pendingRows; f.pendingRows = null;
+    if (specialClearRows(f, r.fromTop, r.rows)) return;
+  }
   if (f.resumeFall) {                 // 段消し必殺の後始末: 退避していた組に操作を戻す(次の組は出さない)
     if (G.phase === 'playing') restoreFall(f);
     return;
@@ -1002,6 +1049,7 @@ function removeClearing(f) {
 // (フレーム間の操作で浮かせてロックタイマーが進む機会を消す回避を防ぐ)
 function afterAdjust(f, wasGrounded) {
   const fl = f.fall;
+  if (isTimeStopped(f)) return;   // v6.7c: 時間停止中は操作でロック猶予を動かさない・固定もしない(停止の間は組が固定されない)
   if (fl.resets >= MAX_LOCK_RESETS) {
     if (!placeable(f, fl.ax, fl.ay + 1, fl.rot)) lockPair(f);
     return;
@@ -1067,6 +1115,8 @@ function rotate(f, dir) { // dir: +1=右(時計回り) -1=左
 // プレイヤーへの入力(キー・タッチ・CPU 共通の入口)。ハードドロップは廃止済み
 function inputField(f, name, down) {
   if (!f) return;
+  if (G.cutin && down && name !== 'special') return;   // v6.7: カットイン中(盤面停止)は必殺(返し技)以外の押下を受け付けない。離す操作は通す
+  if (TIMESTOP_BLOCK_MOVE && down && name !== 'special' && isTimeStopped(f)) return;   // v6.7c(既定は無効): 時間停止中は必殺以外の押下を受け付けない
   switch (name) {
     case 'left': case 'right': {
       f.keys[name] = !!down;
@@ -1087,48 +1137,136 @@ function inputField(f, name, down) {
  *  必殺技
  *  発動条件: 対戦(isVs) で playing 中・ゲージ満タン・自分が 'fall'(操作中)。発動でゲージ0
  *  ちーたん以外は共通: 相手へ SPECIAL_OJAMA(2列分)個のおじゃまを、キャラごとの落下パターン(CHARS[].pat)で送る
- *  ちーたんは例外: おじゃまではなく フルアシスト(制限時間つきのアシスト強化。ひとり用でも発動可)に分岐する
+ *  ちーたんは例外: おじゃまではなく「じかん止まれ＋最強アシスト」に分岐する(v6.7c)。相手の落下・タイマーを10秒止め、その間 自分は最強アシスト(旧フルアシスト内容を10秒に凝縮)。
+ *    ひとり用でも発動可(相手がいないので最強アシストだけ)。返し技の例外にはしない: カットイン中に相手が返せば、時間止めも最強アシストも発動しない(効果の発動は finishCutin → applySpecial の後)
+ *  ちーたんの弱点(v6.7e。v6.7d の「返し技が使えない」を置き換え): ちーたんの返し技は「弱い返し技」。相手の特殊能力・おじゃまはそのまま発動し(相殺しない)、そのあとでちーたんの時間止め＋最強アシストも発動する。ゲージは両者とも消費。ちーたんの必殺が相手に返されるのは従来どおり
  *  追加効果: あかまる=1列分を focus で追加 / あおすけ=自分の下2段消し / みどりん=相手の色隠し3手 /
  *            きいろぼ=相手の回転不可3手 / むらさきの=自分の上3段消し / ももか=自分への予告おじゃまを全消し
  * ===================================================================== */
-// ちーたんだけはひとり用でも発動できる(フルアシスト)。それ以外のキャラはひとり用では発動できない(相手がいない)
+// ちーたんだけはひとり用でも発動できる(最強アシスト)。それ以外のキャラはひとり用では発動できない(相手がいない)
 const specialAllowed = f => !!f && (isVs() || f.char === CHEAT_CHAR);
 function canSpecial(f) {
-  return specialAllowed(f) && G.phase === 'playing' && f.alive && f.sub === 'fall' && !!f.fall && f.gauge >= GAUGE_MAX;
+  return specialAllowed(f) && G.phase === 'playing' && !G.cutin && f.alive && f.sub === 'fall' && !!f.fall && f.gauge >= GAUGE_MAX;
 }
+// v6.7: 必殺の入口(キー・タッチ・CPU 共通)。
+//  - カットイン中でなければ: 発動の決定 → ゲージ消費 → カットイン(ヒットストップ約1秒)開始。効果はカットインが終わってから(finishCutin → applySpecial)
+//  - カットイン中なら: 先手の相手だけが返し技(counterSpecial)として使える
 function useSpecial(f) {
+  if (G.cutin) return counterSpecial(f);
   if (!canSpecial(f)) return false;
-  if (f.char === CHEAT_CHAR) return useFullAssist(f);   // おじゃまの経路は通らない
-  if (!isVs()) return false;                            // 念のため: 相手不在では何もしない
-  const ch = CHARS[f.char] || CHARS[0], opp = G.players[1 - f.idx];
+  if (f.char !== CHEAT_CHAR && !isVs()) return false;   // 念のため: 相手不在では何もしない(ちーたんはひとり用でも可)
   f.gauge = 0; f.cpuSpecialT = -1;
-  if (f.char === 5) clearPending(f);   // ももか: 先に自分への予告を全消し(続く24個は相殺に使われず全部相手へ届く)
-  // 通常のおじゃまと同じ経路(自分宛ての pending をまず相殺し、残りを相手の pending へパターン付きで加える)
-  sendOjama(f, SPECIAL_OJAMA, ch.pat || 'even');
+  G.cutin = { first: f, counter: null, stage: 0, t: 0, dur: CUTIN_FRAMES, cpu: -1 };
+  sfx.kirari();
+  return true;
+}
+// v6.7e: ちーたんの弱点 = 返し技が「弱い返し技」になる(v6.7d の「返し技が使えない」を置き換え)。人間・CPU とも同じ。
+//  ちーたんが後手で返し技を押すと、相手の必殺は相殺されない(特殊能力もおじゃまもそのまま発動)。そのうえでちーたん側の「じかん止まれ＋最強アシスト」も発動する(両方起きる)。
+//  ゲージは両者とも消費する。ちーたんの必殺が相手(ちーたん以外)から返し技で止められる仕様、他キャラ同士の返し技(相殺)は従来どおり
+const isWeakCounterer = f => !!f && f.char === CHEAT_CHAR;
+// 返し技が使えるか: カットイン中・先手でない・まだ返されていない・対戦・生存・ゲージ満タン(盤面の状態 sub は問わない: 盤面は止まっている)。ちーたんも可(弱い返し技になる)
+function canCounter(f) {
+  const c = G.cutin;
+  return !!c && !c.counter && isVs() && !!f && f !== c.first && specialAllowed(f) && G.phase === 'playing' && !G.paused && f.alive && f.gauge >= GAUGE_MAX;
+}
+// v6.7g (M3): 「ひっさつ OK！」表示・必殺ボタンの発光の条件。ゲージ満タンで、押せる状態(canSpecial / canCounter)か、通常の進行ですぐ押せる状態になる見込みのとき。
+//  時間停止中にゲージが満タンで、組が操作できない(消去中・落下中・出現待ち)ままの側は、停止が解けるまで最大10秒 押しても発動しない → OK 表示にしない(満タンのゲージ表示は別に残す)。
+//  停止していなければ、消去・落下・出現待ちの短い間も従来どおり OK のまま(連鎖のたびに点滅しない)
+const specialStuck = f => !!f && G.phase === 'playing' && isTimeStopped(f) && !canSpecial(f) && !canCounter(f);
+const specialReady = f => specialAllowed(f) && G.phase === 'playing' && f.gauge >= GAUGE_MAX && !specialStuck(f);
+function counterSpecial(f) {
+  if (!canCounter(f)) return false;
+  const c = G.cutin;
+  f.gauge = 0; f.cpuSpecialT = -1;
+  c.counter = f; c.stage = 1; c.t = 0; c.dur = CUTIN_COUNTER_FRAMES;   // 後手のカットインへ切替(先手の効果は発動しない。ただし後手がちーたんなら v6.7e の弱い返し技で、先手の効果もそのまま発動する → finishCutin)
+  sfx.counter();
+  return true;
+}
+// カットイン中の1論理フレーム(tick の先頭から。盤面・落下・タイマー類は進めない)
+function tickCutin() {
+  const c = G.cutin;
+  if (G.phase !== 'playing') { G.cutin = null; return; }
+  c.t++;
+  if (c.stage === 0) cpuCounterThink(c);
+  if (c.t >= c.dur) finishCutin();
+}
+// CPU が後手のとき、返し技を使うか(確率)と使う時刻(反応時間)をカットイン開始直後に1回だけ決める
+function cpuCounterThink(c) {
+  const opp = G.players[1 - c.first.idx];
+  if (!isCpuSeat(opp)) return;
+  if (c.cpu === -1) {
+    const lvl = cpuLevel(), table = G.mode === 'ladder' ? LADDER_SPECIAL_DELAY : CPU_SPECIAL_DELAY;
+    const rate = G.cpuCounterRate !== null ? G.cpuCounterRate : CPU_COUNTER_RATE[lvl];
+    c.cpu = (G.cpuCounterRate !== null || table[lvl]) && canCounter(opp) && Math.random() < rate
+      ? CPU_COUNTER_REACT[lvl] + Math.floor(Math.random() * 10) : -2;   // -2 = 使わない
+    if (c.cpu >= 0) c.cpu = Math.min(c.cpu, c.dur - 2);              // 受付時間内に必ず間に合わせる
+  }
+  if (c.cpu >= 0 && c.t >= c.cpu) { c.cpu = -2; counterSpecial(opp); }
+}
+// カットイン終了: 返し技が無ければ先手の効果を通常どおり発動 / あれば後手の特殊能力だけ発動(おじゃまは相殺)
+//  v6.7e: 返し技がちーたん(弱い返し技)なら相殺しない。先手の効果を通常どおり(おじゃま込みで)先に解決し、そのあとでちーたんの「じかん止まれ＋最強アシスト」を発動する(両方起きる)
+function finishCutin() {
+  const c = G.cutin;
+  G.cutin = null;
+  if (!c || G.phase !== 'playing') return;
+  if (c.counter && isWeakCounterer(c.counter)) {
+    applySpecial(c.first, false);
+    if (G.phase === 'playing') applySpecial(c.counter, false, true);   // 先手の効果が解決したあと(時間止めの開始はその直後)
+  } else if (c.counter) applySpecial(c.counter, true);
+  else applySpecial(c.first, false);
+}
+// 必殺の効果の発動。counter=true: 返し技(後手)。おじゃま攻撃は両者とも無効(相殺)で、予約済みの両者のおじゃまも消し、後手の特殊能力だけ発動する
+// weak=true(v6.7e): ちーたんの弱い返し技。相殺はしない(counter は false で呼ぶ)。ちーたんの効果だけ発動し、「かえしわざ…」の表示を足す
+function applySpecial(f, counter, weak) {
+  const ch = CHARS[f.char] || CHARS[0], opp = G.players[1 - f.idx], cx = f.ox + f.fw / 2, s = f.cell / 48;
+  if (counter && COUNTER_CLEARS_PENDING) for (const p of G.players) clearPending(p);
+  if (f.char === CHEAT_CHAR) {
+    // ちーたんの必殺(v6.7c): 「じかん止まれ＋最強アシスト」。おじゃまは送らない
+    //  - 相手(いれば)の落下・タイマーを TIME_STOP_FRAMES(10秒) 止める
+    //  - 自分は FULL_ASSIST_FRAMES(10秒) の最強アシスト(ヒント常時表示+構築範囲8段で最大化+良ぽよチート。内容は旧フルアシストと同じ)
+    //  - v6.7e: 後手のちーたんが返し技を押した場合(弱い返し技)も ここへ来る(counter=false, weak=true)。先手の効果が先に解決済みで、止める相手=先手(おじゃま等は相殺されていない)。先手がちーたんで返されたときは、ここへ来ないので何も起きない
+    f.fullAssistUntil = G.frame + FULL_ASSIST_FRAMES;
+    const stopOpp = isVs() && !!opp;
+    //  v6.7g (M1): 自分(ちーたん)が相手のちーたんに止められている最中に通常の必殺を打った場合は「後から成立した停止を優先」する。
+    //   自分の停止は解除して相手を止める(両者が同時に止まって最強アシストを使い切るのを防ぐ)。弱い返し技(weak)は対象外:
+    //   v6.7e の設計どおり、ちーたん同士の返し技ではカットイン終了時に両者が止まる(先手の停止→後手の停止が同じ瞬間に成立する)
+    const releasedSelf = stopOpp && !weak && isTimeStopped(f);
+    if (releasedSelf) f.timeStopUntil = 0;
+    if (stopOpp) opp.timeStopUntil = Math.max(opp.timeStopUntil || 0, G.frame + TIME_STOP_FRAMES);
+    addPopup(f, stopOpp ? 'じかん止まれ！' : '最強アシスト！', { x: cx, y: f.oy + f.fh * 0.3, size: 36 * s, color: ch.light, life: 80, pop: true });
+    if (stopOpp) addPopup(f, '最強アシスト！', { x: cx, y: f.oy + f.fh * 0.3 + 42 * s, size: 24 * s, color: '#ffffff', life: 80, pop: true });
+    if (stopOpp) addPopup(opp, 'ストップ！', { x: opp.ox + opp.fw / 2, y: opp.oy + opp.fh * 0.3, size: 34 * opp.cell / 48, color: '#9fd8ff', life: 80, pop: true });
+    if (releasedSelf) addPopup(f, 'ストップ かいじょ！', { x: cx, y: f.oy + f.fh * 0.3 + 108 * s, size: 22 * s, color: '#9fd8ff', life: 80, pop: true });   // v6.7g
+    if (counter) addPopup(f, 'かえしわざ！', { x: cx, y: f.oy + f.fh * 0.3 + 76 * s, size: 22 * s, color: '#ffe066', life: 80, pop: true });
+    else if (weak) addPopup(f, 'よわい かえしわざ…', { x: cx, y: f.oy + f.fh * 0.3 + 76 * s, size: 22 * s, color: '#ffe066', life: 80, pop: true });   // v6.7e
+    triggerShake(12, 4);
+    sfx.special();
+    return true;
+  }
+  if (!isVs()) return false;
+  if (!counter) {
+    if (f.char === 5) clearPending(f);   // ももか: 先に自分への予告を全消し(続く24個は相殺に使われず全部相手へ届く)
+    // 通常のおじゃまと同じ経路(自分宛ての pending をまず相殺し、残りを相手の pending へパターン付きで加える)
+    sendOjama(f, SPECIAL_OJAMA, ch.pat || 'even');
+  } else if (f.char === 5 && !COUNTER_CLEARS_PENDING) clearPending(f);   // ももか: 返し技でも自分への予告は消す(上で両者を消していないとき)
   switch (f.char) {
-    case 0: sendOjama(f, AKAMARU_EXTRA, 'focus'); break;            // 別セグメントとして送る(列は送った時点でランダム)
-    case 1: specialClearRows(f, false, WAVE_ROWS); break;
+    case 0: if (!counter || COUNTER_KEEP_AKAMARU_EXTRA) sendOjama(f, AKAMARU_EXTRA, 'focus'); break;   // 別セグメント(列は送った時点でランダム)。返し技ではおじゃま扱いで相殺
+    case 1: runClearRows(f, false, WAVE_ROWS); break;
     case 2: if (opp) opp.hideLeft = Math.max(opp.hideLeft, HIDE_PAIRS); break;
     case 3: if (opp) opp.noRotLeft = Math.max(opp.noRotLeft, NOROT_PAIRS); break;
-    case 4: specialClearRows(f, true, TOP_CLEAR_ROWS); break;
+    case 4: runClearRows(f, true, TOP_CLEAR_ROWS); break;
   }
-  const cx = f.ox + f.fw / 2, s = f.cell / 48;
   addPopup(f, ch.name + '！', { x: cx, y: f.oy + f.fh * 0.3, size: 40 * s, color: ch.light, life: 80, pop: true });
   addPopup(f, ch.skill, { x: cx, y: f.oy + f.fh * 0.3 + 46 * s, size: 28 * s, color: '#ffffff', life: 80, pop: true });
+  if (counter) addPopup(f, 'かえしわざ！', { x: cx, y: f.oy + f.fh * 0.3 + 86 * s, size: 24 * s, color: '#ffe066', life: 80, pop: true });
   triggerShake(22, 7);
   sfx.special();
   return true;
 }
-// ちーたんの必殺: 30秒間フルアシスト(ヒント常時表示+構築範囲8段で最大化+良ぽよチート)。ゲージ消費。おじゃまは送らない
-function useFullAssist(f) {
-  const ch = CHARS[CHEAT_CHAR];
-  f.gauge = 0; f.cpuSpecialT = -1;
-  f.fullAssistUntil = G.frame + FULL_ASSIST_FRAMES;
-  const cx = f.ox + f.fw / 2, s = f.cell / 48;
-  addPopup(f, 'フルアシスト！', { x: cx, y: f.oy + f.fh * 0.3, size: 36 * s, color: ch.light, life: 80, pop: true });
-  triggerShake(12, 4);
-  sfx.special();
-  return true;
+// 段消し系の特殊能力(あおすけ/むらさきの): 盤面が消去・落下の途中なら連鎖が終わるまで保留(アニメ中の盤面を書き換えない)
+function runClearRows(f, fromTop, rows) {
+  if (f.sub === 'clear' || f.sub === 'drop') { f.pendingRows = { fromTop, rows }; return; }
+  specialClearRows(f, fromTop, rows);
 }
 // 段消し(あおすけ=下 WAVE_ROWS 段 / むらさきの=上 TOP_CLEAR_ROWS 段): 盤面の指定段を消す
 // (スコア加算のみ・おじゃま発生なし・連鎖/ゲージには数えない)。消去後は重力で詰める
@@ -1143,11 +1281,20 @@ function specialClearRows(f, fromTop, rows) {
     n++;
   }
   f.score += n * 10; f.totalErased += n;
-  if (!applyGravity(f, true)) { if (f.fall) f.fall.lock = 0; return; }
+  if (!applyGravity(f, true)) {
+    const fl = f.fall;
+    if (fl) {
+      // v6.7g (M2): 時間停止中は「停止した値から再開する」。詰める動きがなく盤面の足場も変わらないなら、ロック猶予は触らない。
+      //  停止中でも足場が消えて組が浮いた(n>0 かつ 直下に置ける)ときだけ、止めていた値は意味を失うので 0 に戻す。停止していなければ従来どおり常に 0
+      if (!isTimeStopped(f) || (n > 0 && placeable(f, fl.ax, fl.ay + 1, fl.rot))) fl.lock = 0;
+    }
+    return false;
+  }
   // 詰める動きがあった: 操作中の組を一時退避して、通常の drop → enterCheck(連鎖) → 終了時に組を戻す流れへ乗せる
-  f.resumeFall = f.fall; f.fall = null;
+  if (f.fall) { f.resumeFall = f.fall; f.fall = null; }   // v6.7: 組が無い(wait/連鎖後)ときは、すでに退避済みの resumeFall を消さない
   f.chain = 0; f.afterOjama = true;   // lastChain を 0 で上書きしない
   f.sub = 'drop';
+  return true;   // v6.7: 詰める動き(drop)に入った
 }
 function heldDir(f) {
   const l = f.keys.left, r = f.keys.right;
@@ -1343,7 +1490,7 @@ function cpuSpecial(f) {
 }
 
 /* =====================================================================
- *  ちーたんのアシスト(通常3連鎖ねらい・下7段で構築 / フルアシスト中は下8段で最大化のヒント)
+ *  ちーたんのアシスト(通常3連鎖ねらい・下7段で構築 / 最強アシスト(旧フルアシスト。必殺で10秒)中は下8段で最大化のヒント)
  *  - 対象: char===CHEAT_CHAR の人間フィールド(全モードのプレイヤー側。CPU席は除く)
  *  - ヒントは常時表示: 組の出現直後から推奨配置をゴースト表示する(遅延なし)
  *  - 構築範囲: 置いた後の盤面の高さが ASSIST_CAP(通常7段)/ ASSIST_CAP_FULL(フルアシスト中8段)を超える配置は候補から外す(全候補が超える場合のみ例外)
@@ -1530,6 +1677,12 @@ function assistState(f) {
 
 function tick() {
   if (G.paused) return;   // 一時停止中は論理フレームを進めない(落下・タイマー・アシスト・フルアシスト残時間・CPU思考がすべて止まる)
+  // v6.7: 必殺のカットイン中はヒットストップ。G.frame も粒子・ポップアップも進めない(= 落下・ロック猶予・フルアシスト残り・CPU思考・おじゃま落下がすべて止まる)。
+  // 進むのはカットインの経過だけ(返し技の受付・CPU の反応・終了時の効果発動)。ポーズはこの上で優先され、勝敗判定は盤面が止まるため起きない
+  if (G.cutin) {
+    if (G.phase === 'playing') { tickCutin(); return; }
+    G.cutin = null;
+  }
   G.frame++;
   for (const f of G.players) {
     updateParticles(f); updatePopups(f); updateZoom(f);
@@ -1538,19 +1691,23 @@ function tick() {
   if (G.shakeT > 0) G.shakeT--;
   if (G.flashT > 0) G.flashT--;
   if (G.phase === 'title' || G.phase === 'select') return;
-  if (G.phase === 'gameover') { G.goTimer++; return; }
+  if (G.phase === 'gameover') { G.goTimer++; if (G.lmap) tickLadderMap(); return; }
   // 両フィールドの処理を終えてから勝敗を確定する(同じフレームで両者が出現不能なら引き分け)
   G.inTick = true; G.losers = [];
   try {
     for (const f of G.players) {
       if (G.phase !== 'playing') break;
       if (isCpuSeat(f)) cpuThink(f);
+      if (G.cutin) break;   // v6.7: このフレームに必殺が決まった(CPU)。残りの処理は止める
+      // v6.7c: ちーたんの必殺「じかん止まれ」で止まっているフィールドは、落下・タイマー(ロック猶予/消去・落下アニメ/出現待ち/おじゃま落下)を進めない。
+      // 操作中の組(fall)だけは tickFall に入り、左右リピートだけ通して重力・ロックを止める。粒子・ポップアップ・ちーたんのヒントなど見た目の更新は止めない
+      const stopped = isTimeStopped(f);
       switch (f.sub) {
         case 'fall': tickFall(f); break;
-        case 'drop': tickDrop(f); break;
-        case 'clear': tickClear(f); break;
-        case 'wait': if (--f.waitT <= 0) beginSpawn(f); break;
-        case 'spawn': beginSpawn(f); break;
+        case 'drop': if (!stopped) tickDrop(f); break;
+        case 'clear': if (!stopped) tickClear(f); break;
+        case 'wait': if (!stopped && --f.waitT <= 0) beginSpawn(f); break;
+        case 'spawn': if (!stopped) beginSpawn(f); break;
       }
       if (isCheatan(f)) maintainAssistHint(f);   // ちーたん: ヒントの初回算出 + 到達不能なら再算出 / null なら30フレームごとに再試行
     }
@@ -1570,6 +1727,8 @@ function tickFall(f) {
     if (f.hold >= DAS && (f.hold - DAS) % ARR === 0) tryMove(f, dir);
     if (f.fall !== fl) return;   // 移動の結果その場で固定された(次の組に切り替わっている)
   } else f.hold = 0;
+  // v6.7c: 時間停止中は重力もロック猶予も進めない(fl.cnt / fl.lock / fl.frac はそのまま。解除後に続きから再開する)
+  if (isTimeStopped(f)) return;
   // 重力
   const soft = f.keys.down && fl.softArmed;   // 出現後に押し直した時だけ
   const base = fieldInterval(f);
@@ -1797,6 +1956,17 @@ const sfx = {
   gameover() {
     [392, 330, 262, 196].forEach((f, i) => tone(f, 0.32, 'sawtooth', 0.14, i * 0.22, f * 0.94));
   },
+  victory() {     // v6.7b 相手を倒した「やったー！」: 短い上昇フレーズ(ド・ミ・ソ・高いド) → 明るい和音の伸ばし + きらきら高音
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {          // タタタターン: 三角波の主旋律 + 矩形波の細い輪郭で明るく
+      tone(f, 0.13, 'triangle', 0.26, i * 0.1);
+      tone(f * 2, 0.09, 'square', 0.05, i * 0.1);
+    });
+    [1046.5, 1318.5, 1568].forEach(f => tone(f, 0.75, 'triangle', 0.18, 0.4));   // 決めの和音(ド・ミ・ソ、高い音域)
+    [523.25, 659.25, 783.99].forEach(f => tone(f, 0.75, 'square', 0.05, 0.4));
+    tone(261.63, 0.75, 'sine', 0.24, 0.4);                                       // 土台
+    [2093, 2637, 3136, 4186, 3136, 4186].forEach((f, i) => tone(f, 0.12, 'sine', 0.08, 0.5 + i * 0.065));   // きらきら(上昇して瞬く)
+    noise(0.22, 0.09, 0.42);
+  },
   gaugeFull() {   // きらりん
     [1047, 1319, 1568, 2093].forEach((f, i) => tone(f, 0.16, 'triangle', 0.16, i * 0.06));
   },
@@ -1805,6 +1975,19 @@ const sfx = {
     [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, 0.3, 'square', 0.09, 0.12 + i * 0.05));
     tone(1568, 0.34, 'triangle', 0.18, 0.3);
     noise(0.25, 0.16, 0.05);
+  },
+  kirari() {      // v6.7 必殺のカットイン「キラーん」: 鋭い高音のきらめき + 上昇アルペジオ + 余韻
+    tone(2637, 0.09, 'sine', 0.2, 0);
+    tone(3520, 0.5, 'sine', 0.16, 0.02, 3136);
+    [1568, 2093, 2637, 3136, 4186].forEach((f, i) => tone(f, 0.16, 'triangle', 0.1, 0.05 + i * 0.05));
+    tone(220, 0.3, 'sawtooth', 0.1, 0, 440);
+    noise(0.18, 0.1, 0.0);
+  },
+  counter() {     // v6.7 返し技の割り込み: 下降する鋭い一撃 + 低音 + 高いきらめき
+    tone(1320, 0.14, 'sawtooth', 0.18, 0, 330);
+    tone(110, 0.3, 'square', 0.16, 0, 70);
+    noise(0.16, 0.18, 0);
+    [1568, 2093, 2637].forEach((f, i) => tone(f, 0.16, 'triangle', 0.12, 0.1 + i * 0.05));
   },
 };
 
@@ -1928,7 +2111,7 @@ function drawBody(color, g, pal) {
   ctx.fillStyle = grad; ctx.fill();
   ctx.lineWidth = Math.max(1, g.w * 0.04); ctx.strokeStyle = c.dark; ctx.stroke();
 }
-// opt: { angry: 怒った顔(落下中の組), sweat: 汗マーク(盤面が危険なとき) }
+// opt: { angry: 怒った顔(ピンチ中の落下する組), sweat: 汗マーク(盤面が危険なとき) }
 function drawDecor(color, g, t, flash, opt) {
   // ハイライト
   ctx.save();
@@ -2295,7 +2478,8 @@ function drawFieldBody(f) {
     const stretch = 0.045 + (f.keys.down && fl.softArmed ? 0.06 : 0) + 0.12 * fl.frac;
     const sy = 1 + 0.035 * w + stretch, sx = 1 - 0.025 * w - stretch * 0.5;
     const parts = [[fl.ax, fl.ay, fl.ca], [fl.ax + d[0], fl.ay + d[1], fl.cb]];
-    const opt = { angry: true, sweat: danger, hidden: !!fl.hidden };   // 怒った顔。危険なら汗。色隠し中は灰色+？
+    // v6.7b: 落下中の顔は普段の顔。怒り顔はピンチ(盤面が高い/おじゃま大量=サイドの表情 'pinch' と同じ条件)のときだけ。危険なら汗。色隠し中は灰色+？
+    const opt = { angry: G.phase === 'playing' && isPinch(f), sweat: danger, hidden: !!fl.hidden };
     for (const [px, py, c] of parts) {
       const cx = FX + (px + 0.5) * CELL, by = FY + (py + 1 + fl.frac) * CELL;
       drawPoyo(c, cx, by, CELL, sx, sy, t, 0, opt);
@@ -2316,7 +2500,8 @@ function drawFieldBody(f) {
     ctx.restore();
   }
   ctx.restore();
-  drawAssistLabel(f);   // ちーたん: フィールド上部の「3連鎖ねらい」+ 進捗(フルアシスト中は最大化表示)
+  drawTimeStop(f);      // v6.7c: ちーたんの「じかん止まれ」で止められている間: 青白い色味 + 止まった時計 + 残り秒数
+  drawAssistLabel(f);   // ちーたん: フィールド上部の「3連鎖ねらい」+ 進捗(最強アシスト中は最大化表示)
 
   // ポップアップ(連鎖表示など): 発生したフィールド側に出す
   drawRings(f);
@@ -2336,6 +2521,49 @@ function drawFieldBody(f) {
     if (p.style) drawChainText(p); else bigText(p.text, 0, 0, p.size, p.color, '#241446');
     ctx.restore();
   }
+}
+// v6.7f: 描画済みの内容をグレースケールにする(呼び出し側でクリップ済み)。'saturation' ブレンドで灰色を重ねると、下の色の明るさだけ残して色が消える。
+// 非対応の環境(合成モードが代入されない)では、灰色の半透明の膜で代用する(単色で塗りつぶすことは無い)
+const RENDER_INFO = { gray: [false, false], mode: '' };   // 検証用: 直近の描画で各フィールドを灰色にしたか / どの方式で灰色にしたか
+function grayOutRect(x, y, w, h) {
+  ctx.save();
+  ctx.globalCompositeOperation = 'saturation';
+  if (ctx.globalCompositeOperation === 'saturation') {
+    ctx.fillStyle = '#808080'; ctx.fillRect(x, y, w, h);
+    RENDER_INFO.mode = 'saturation';
+  } else {
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 0.6;
+    ctx.fillStyle = '#7a7a7a'; ctx.fillRect(x, y, w, h);
+    RENDER_INFO.mode = 'veil';
+  }
+  ctx.restore();
+}
+// v6.7c: 時間停止中のフィールドの表示(表示のみ。状態は変えない)。止まった時計(残り割合の弧つき)・残り秒数。残り1.5秒で点滅
+// v6.7f: 止められている側の盤面は灰色(グレースケール)で描く。青白い色味は無彩色の膜に変えた
+function drawTimeStop(f) {
+  const left = G.phase === 'playing' ? timeStopLeft(f) : 0;
+  RENDER_INFO.gray[f.idx] = left > 0;
+  if (left <= 0) return;
+  const FX = f.ox, FY = f.oy, FW = f.fw, FH = f.fh, C = f.cell, t = G.frame, q = Math.min(1, left / TIME_STOP_FRAMES);
+  const blink = left < 90 && Math.floor(t / 6) % 2 === 1 ? 0.5 : 1;
+  // 灰色化は枠ごと。自分の側は通常の色のまま。止まりが解けたらこの処理に入らないので色も戻る。このあとに描くポップアップ・光の輪は灰色にしない
+  ctx.save();
+  rr(FX - 11, FY - 11, FW + 22, FH + 22, 21); ctx.clip();   // 枠(外周 FX-10.5 まで)の縁も含める
+  grayOutRect(FX - 11, FY - 11, FW + 22, FH + 22);
+  ctx.restore();
+  ctx.save();
+  rr(FX, FY, FW, FH, 10); ctx.clip();
+  ctx.fillStyle = 'rgba(120,120,128,' + (0.16 * blink) + ')'; ctx.fillRect(FX, FY, FW, FH);   // 灰色表示を崩さない無彩色に近い膜(残り1.5秒の点滅は従来どおり)
+  const cx = FX + FW / 2, cy = FY + FH * 0.4, r = Math.min(FW * 0.22, C * 1.4);
+  ctx.globalAlpha = 0.62 * blink; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.fillStyle = 'rgba(20,45,100,0.6)'; ctx.fill();
+  ctx.lineWidth = Math.max(3, C * 0.09); ctx.strokeStyle = '#eaf6ff'; ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx, cy, r * 0.8, -Math.PI / 2, -Math.PI / 2 + TAU * q); ctx.strokeStyle = '#9fd8ff'; ctx.stroke();   // 残り時間の弧
+  ctx.lineWidth = Math.max(2.5, C * 0.07); ctx.strokeStyle = '#ffffff';
+  ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx, cy - r * 0.5); ctx.moveTo(cx, cy); ctx.lineTo(cx + r * 0.36, cy + r * 0.12); ctx.stroke();   // 止まった針
+  ctx.globalAlpha = 1;
+  label(Math.ceil(left / 60) + '', cx, cy + r + C * 0.55, Math.max(16, C * 0.5), '#eaf6ff', 'center');
+  ctx.restore();
 }
 // ちーたんのヒント: 推奨配置の2マスに 半透明の色 + 白枠(色隠し中は灰色)、目標列の上部に ▼
 function drawAssistGhost(f) {
@@ -2369,7 +2597,7 @@ function drawAssistLabel(f) {
   const cur = f.fall && f.fall.assistHint;
   if (cur && cur.release && hintVisible(f)) { label('れんさ かいほう！', f.ox + f.fw / 2, ly, 13, '#ffd93b', 'center'); return; }
   const est = f.assistEst, goal = assistGoal(f);
-  const text = fullAssistLeft(f) > 0 ? 'フルアシスト: できるだけ おおきく！'
+  const text = fullAssistLeft(f) > 0 ? '最強アシスト: できるだけ おおきく！'
     : goal + '連鎖ねらい' + (typeof est === 'number' ? '　' + assistProgress(est, goal) : '');
   label(text, f.ox + f.fw / 2, ly, 13, '#ffd93b', 'center');
 }
@@ -2617,10 +2845,12 @@ function drawPortrait(idx, cx, cy, size, mood, t) {
   rr(x0, y0, s, s, r); ctx.lineWidth = s * 0.055; ctx.strokeStyle = ch.color; ctx.lineJoin = 'round'; ctx.stroke();
   ctx.restore();
 }
+// ピンチ: 盤面が高い(危険の1段手前から)/ 予告されたおじゃまが多い。サイドの表情と、落下中の組の怒り顔(v6.7b)が共有する
+const isPinch = f => maxHeight(f) >= DANGER_HEIGHT - 1 || f.pending >= 15;
 // 画面上のプレイヤーの表情: 終了時は勝ち負け、プレイ中は盤面が高い/おじゃま大量ならピンチ
 function moodOf(f) {
   if (G.phase === 'gameover') return G.draw ? 'normal' : G.winner === f.idx ? 'win' : 'lose';
-  return maxHeight(f) >= DANGER_HEIGHT - 1 || f.pending >= 15 ? 'pinch' : 'normal';
+  return isPinch(f) ? 'pinch' : 'normal';
 }
 
 // NEXT の1組ぶんの枠(軸ぽよが下、子ぽよが上)。hidden: その組が出現時に色隠しになる(灰色+？で描く)
@@ -2657,7 +2887,7 @@ function drawSide(f) {
   stat('最大連鎖', f.maxChain, 478);
 
   if (f.char === CHEAT_CHAR) {
-    // ちーたん: 操作説明の場所に 必殺ゲージ + 効果チップ(フルアシスト残り秒数) + 必殺キー
+    // ちーたん: 操作説明の場所に 必殺ゲージ + 効果チップ(最強アシスト残り秒数) + 必殺キー
     drawGauge(f, L, 530, R - L);
     drawEffectChips(f, { x: L, y: 548 });
     label('Space  ひっさつ', L, 588, 12, '#8d84d0', 'left', 'normal');
@@ -2695,18 +2925,21 @@ function drawGauge(f, x0, y0, w0) {
       ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = '#fff';
       starPath(sx, y + h / 2 + Math.sin(ph) * 2, 4 + 6 * a, t * 0.05 + i); ctx.fill(); ctx.restore();
     }
-    label('ひっさつ OK！', x + w, y - 9, 12, '#ffe066', 'right');
+    if (specialStuck(f)) label('まんたん（とまり中）', x + w, y - 9, 11, '#cfc8ff', 'right', 'normal');   // v6.7g (M3): 時間停止中で押しても出ない間は OK を出さない
+    else label('ひっさつ OK！', x + w, y - 9, 12, '#ffe066', 'right');
   } else label('ひっさつ', x, y - 9, 11, '#cfc8ff', 'left', 'normal');
 }
 // 効果の状態表示(効果を受けている側のフィールド下): 色隠し / 回転不可 とその残り手数(現在の組+これから出る組)、
-// ちーたんのフルアシスト残り秒数。pos 省略時は対戦の定位置(フィールド下に横並び)。pos={x,y} なら縦に積む(ひとり用サイドパネル)
+// ちーたんの最強アシスト残り秒数 / 時間停止中(止められている側)の残り秒数。pos 省略時は対戦の定位置(フィールド下に横並び)。pos={x,y} なら縦に積む(ひとり用サイドパネル)
 function drawEffectChips(f, pos) {
   const chips = [];
   const hide = effectPairsLeft(f, 'hidden', f.hideLeft), noRot = effectPairsLeft(f, 'noRot', f.noRotLeft);
   if (hide > 0) chips.push(['いろ？ あと' + hide + '手', '#7fe09a']);
   if (noRot > 0) chips.push(['回転不可 あと' + noRot + '手', '#ffd93b']);
   const fa = G.phase === 'playing' ? fullAssistLeft(f) : 0;
-  if (fa > 0) chips.push(['フルアシスト あと' + Math.ceil(fa / 60) + '秒', '#ffd93b']);
+  if (fa > 0) chips.push(['最強アシスト あと' + Math.ceil(fa / 60) + '秒', '#ffd93b']);
+  const ts = G.phase === 'playing' ? timeStopLeft(f) : 0;
+  if (ts > 0) chips.push(['じかん停止 あと' + Math.ceil(ts / 60) + '秒', '#9fd8ff']);
   let px = 0;
   chips.forEach(([text, col], i) => {
     const fs = text.length > 10 ? 11 : 12;
@@ -2765,6 +2998,7 @@ function drawVsCenter() {
     const L = G.ladder;
     label(L.wins + '人抜き中！', cx, 22, 18, '#ffe066', 'center');
     label('最高 ' + L.best + '人抜き', cx, 42, 12, '#cfc8ff', 'center', 'normal');
+    drawLadderStrip(cx);
   }
   label('おじゃま予告', cx, 106, 12, '#a9a0e0', 'center');
   for (const f of G.players) {
@@ -2848,7 +3082,8 @@ function drawPaused() {
   rr(p.x, p.y, p.w, p.h, 22); ctx.fillStyle = 'rgba(30,22,80,0.96)'; ctx.fill();
   ctx.lineWidth = 4; ctx.strokeStyle = '#8576e0'; ctx.stroke();
   bigText('一時停止中', W / 2, p.y + 52, 36, '#ffe066', '#2a1650');
-  label('P キー でも つづけられるよ', W / 2, p.y + 92, 14, '#cfc8ff', 'center', 'normal');
+  const pmsg = padInPlay() ? 'P キー / コントローラーの Start でも つづけられるよ' : 'P キー でも つづけられるよ';   // v6.8
+  label(pmsg, W / 2, p.y + 92, fitFont(pmsg, 14, p.w - 24), '#cfc8ff', 'center', 'normal');
   drawButton(pb.resume, 'つづける', ['#35b7a0', '#1f8a77', '#0f5b4d'], false, 20);
 }
 // ボタンのバウンド: ホバー(マウスオーバー/タッチ中)で膨らみ、押した瞬間にへこんで弾む(ばねで更新。描画フレームごと)
@@ -2877,6 +3112,33 @@ function drawButton(b, text, hue, active, size) {
   ctx.lineWidth = active ? 4 : 2.5; ctx.strokeStyle = active ? '#ffffff' : 'rgba(255,255,255,0.55)'; ctx.stroke();
   label(text, b.x + b.w / 2, b.y + b.h / 2, size || 22, '#ffffff', 'center');
   ctx.restore();
+}
+
+// v6.8: コントローラーのフォーカス枠(メニュー用。接続中だけ描く)
+function drawPadFocus(b) {
+  if (!b) return;
+  ctx.save();
+  ctx.globalAlpha = 0.65 + 0.35 * Math.sin(performance.now() / 160);
+  ctx.lineWidth = 4; ctx.strokeStyle = '#8ffff0';
+  rr(b.x - 3, b.y - 3, b.w + 6, b.h + 6, 16); ctx.stroke();
+  ctx.restore();
+}
+// v6.8: タイトルの「コントローラー対応・対戦は2台まで」。接続中は 台数と操作の一覧(2行目)も出す
+function drawPadHint(cx, cy, maxW) {
+  const r1 = 'コントローラー対応・対戦は2台まで';
+  const r2 = PAD.count ? PAD.count + '台接続　↑↓ 選択　A 決定　B 戻る　A/B 回転　X/Y 必殺　Start 一時停止' : '使うコントローラーのボタンを押してね';
+  const s1 = fitFont(r1, 14, maxW - 28), s2 = fitFont(r2, 12, maxW - 28);
+  ctx.save();
+  ctx.font = 'bold ' + s1 + 'px ' + FONT;
+  const w1 = ctx.measureText(r1).width;
+  ctx.font = 'bold ' + s2 + 'px ' + FONT;
+  const w = Math.max(w1, ctx.measureText(r2).width);
+  rr(cx - w / 2 - 14, cy - 13, w + 28, 42, 13);
+  ctx.fillStyle = 'rgba(8,6,24,0.62)'; ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = '#6a5dc8'; ctx.stroke();
+  ctx.restore();
+  label(r1, cx, cy, s1, '#ffe066', 'center');
+  label(r2, cx, cy + 18, s2, '#e4e0ff', 'center', 'normal');
 }
 
 function drawTitle() {
@@ -2935,6 +3197,8 @@ function drawTitle() {
   }
   const cpuB = titleButtons()[0];
   label('CPUの', cpuB.x + 12, cpuB.y + 71, 13, '#a9a0e0', 'left', 'normal');   // 強さボタン行(cpu の 56px 下 + 高さ15)に追随
+  if (PAD.count > 0) drawPadFocus(titleButtons().find(b => b.id === TITLE_ORDER[PAD.tf]));   // v6.8: コントローラー接続中だけフォーカス枠
+  drawPadHint(lcx, wide ? (kv ? 226 : 289) : (kv ? 195 : 235), wide ? 430 : W - 32);
   if (wide) label('最高記録：' + ladderBest() + '人抜き', lcx, 335, 16, '#ffe066', 'center');
   else label('最高記録：' + ladderBest() + '人抜き', W / 2, 582, 15, '#ffe066', 'center');
   const by = wide ? 548 : 594, bh = wide ? 62 : 44, ly0 = wide ? 563 : 607, lsp = wide ? 17 : 13, lfs = wide ? 12 : 11;
@@ -2986,10 +3250,13 @@ function drawSelect() {
       drawPortrait(c.i, cx, c.y + c.h * 0.27, c.h * 0.38, hov ? 'win' : 'normal', t + c.i * 9);
       rr(c.x + 8, c.y + 8, 28, 24, 8); ctx.fillStyle = badge; ctx.fill();
       label(String(c.i + 1), c.x + 22, c.y + 20.5, 17, ink, 'center');
-      label(ch.name, cx, c.y + c.h * 0.565, 19 * k, '#ffffff', 'center');
-      label('★' + ch.skill, cx, c.y + c.h * 0.69, 14 * k, ch.light, 'center');
-      label(ch.desc[0], cx, c.y + c.h * 0.81, 12.5 * k, '#cfc8ff', 'center', 'normal');
-      label(ch.desc[1], cx, c.y + c.h * 0.91, 12.5 * k, '#cfc8ff', 'center', 'normal');
+      // v6.7d: 弱点行(ch.weak)がある子だけ、下の4行を詰めて 3行目に弱点を足す(無い子は従来と同じ位置)
+      const wk = !!ch.weak;
+      label(ch.name, cx, c.y + c.h * (wk ? 0.545 : 0.565), 19 * k, '#ffffff', 'center');
+      label('★' + ch.skill, cx, c.y + c.h * (wk ? 0.655 : 0.69), 14 * k, ch.light, 'center');
+      label(ch.desc[0], cx, c.y + c.h * (wk ? 0.765 : 0.81), 12.5 * k, '#cfc8ff', 'center', 'normal');
+      label(ch.desc[1], cx, c.y + c.h * (wk ? 0.858 : 0.91), 12.5 * k, '#cfc8ff', 'center', 'normal');
+      if (wk) label(ch.weak, cx, c.y + c.h * 0.948, fitFont(ch.weak, 12.5 * k, c.w - 16), '#ff9aa6', 'center');
     } else {
       // 横長カード(縦持ち 2列): 左に顔、右に文字。配置は w/h に対する比率、文字は小さくなりすぎないよう下限つき
       const k = c.h / 142, fk = Math.max(0.85, Math.min(1.2, k)), tx = c.x + c.w * (94 / 210);
@@ -3000,6 +3267,8 @@ function drawSelect() {
       label('★' + ch.skill, tx, c.y + c.h * (56 / 142), 13 * fk, ch.light, 'left');
       label(ch.desc[0], tx, c.y + c.h * (82 / 142), 11.5 * fk, '#cfc8ff', 'left', 'normal');
       label(ch.desc[1], tx, c.y + c.h * (102 / 142), 11.5 * fk, '#cfc8ff', 'left', 'normal');
+      // v6.7d: 弱点行(ch.weak)。カード右端に収まるよう幅で縮める(縦持ちの横長カードは文字領域が狭い)
+      if (ch.weak) label(ch.weak, tx, c.y + c.h * (122 / 142), fitFont(ch.weak, 11.5 * fk, c.x + c.w - tx - 6), '#ff9aa6', 'left');
     }
     if (sm === '2p' && G.selectStep === 1 && c.i === G.selectP1) {
       // 2P の選択中: 1P が選んだカードに目印(右上)
@@ -3009,7 +3278,14 @@ function drawSelect() {
     }
     ctx.restore();
   }
-  label('タップ か 数字キー 1〜7 でえらぶ', W / 2, isWideW() ? 620 : 566, 13, '#e4e0ff', 'center', 'normal');
+  if (PAD.count > 0) drawPadFocus(selectCards().find(c => c.i === PAD.sf));   // v6.8: コントローラー接続中だけフォーカス枠
+  let foot = 'タップ か 数字キー 1〜7 でえらぶ';
+  if (PAD.count > 0) {   // v6.8: コントローラー接続中は その操作を案内(2人対戦で2台なら、いま選ぶ番の台を案内)
+    foot = sm === '2p' && PAD.slots[0] !== null && PAD.slots[1] !== null
+      ? (G.selectStep === 1 ? '2台目' : '1台目') + 'のコントローラーで えらんでね　A けってい　B もどる'
+      : 'コントローラー：十字キー/スティック で えらぶ　A けってい　B もどる';
+  }
+  label(foot, W / 2, isWideW() ? 620 : 566, fitFont(foot, 13, W - 24), '#e4e0ff', 'center', 'normal');
 }
 
 function drawGameOver() {
@@ -3041,9 +3317,379 @@ function drawGameOver() {
   ctx.globalAlpha = (ready ? 1 : 0.4) * Math.min(1, e * 1.6);
   let retryText = 'もういちど　[Enter]';
   if (L) retryText = G.winner === 0 ? (L.champion ? 'はじめから　[Enter]' : 'つぎの相手へ　[Enter]') : 'さいせん　[Enter]';
+  const padReady = padInPlay();
+  if (padReady) retryText = retryText.replace('[Enter]', '[Enter / A]');
   drawButton(eb.retry, retryText, G.winner === 0 && L && !L.champion ? ['#ffc84a', '#e08a1c', '#8f4f0a'] : ['#e0679a', '#b43c72', '#7a1f4b'], false, 20);
-  drawButton(eb.menu, 'モード選択へ　[Esc]', ['#6f62d8', '#4a3fae', '#2c2475'], false, 20);
+  drawButton(eb.menu, padReady ? 'モード選択へ　[Esc / B]' : 'モード選択へ　[Esc]', ['#6f62d8', '#4a3fae', '#2c2475'], false, 20);
   ctx.restore();
+}
+
+/* =====================================================================
+ *  v6.7b 勝ち抜きの進行表示(ワールドマップ風)
+ *  ・対戦中: drawLadderStrip … 中央の縦1列に相手6体(上=最終戦)。倒した相手は ✓、いま戦う相手は金の枠と ▶
+ *  ・勝利後「つぎの相手へ」: G.lmap(進行マップの演出) … 相手6体を道なりに横へ並べ、倒した相手に CLEAR のスタンプ →
+ *    自分のコマが次の相手へ跳ねて進む → 「つぎは○○！」。LMAP_FRAMES 後(または Enter/タップ)で次の対戦を開始
+ *  既存の勝ち抜きの仕組み(相手の順・強さ・セーブ・pos/wins の更新)は変えない。pos を進めて startMode するのは演出の最後(finishLadderMap)
+ *  すべて G.lmap.t だけから決まる決定的な描画
+ * ===================================================================== */
+const LMAP_FRAMES = 130;                         // 演出の全長(論理フレーム。60fps で約2.2秒)
+const LMAP_SKIP_AT = 14;                         // これ以降なら Enter/タップで飛ばせる(勝利パネルの Enter 連打で一瞬で消えないように)
+const LMAP_IN = 12, LMAP_STAMP = 26, LMAP_HOP0 = 54, LMAP_HOP1 = 92;   // フェードイン完了 / CLEAR スタンプ / コマが跳ね始める / 着地
+// 勝利後の「つぎの相手へ」: 進行マップを始める(まだ pos は進めない)。始められなければ false(従来どおりすぐ次の対戦へ)
+function startLadderMap() {
+  const L = G.ladder;
+  if (!L || G.mode !== 'ladder' || G.phase !== 'gameover' || G.winner !== 0 || L.champion || G.lmap) return false;
+  if (L.pos + 1 >= L.order.length) return false;
+  G.lmap = { t: 0, from: L.pos, to: L.pos + 1 };
+  clearInputs();
+  return true;
+}
+// 進行マップを終えて次の相手との対戦を始める(従来の endRetry の「pos++ して startMode」と同じ)
+function finishLadderMap() {
+  const L = G.ladder;
+  G.lmap = null;
+  if (!L || G.mode !== 'ladder') return;
+  L.pos++;
+  startMode('ladder', { cpuLevel: G.cpuLevel });
+}
+function tickLadderMap() {
+  const m = G.lmap;
+  m.t++;
+  if (m.t === LMAP_STAMP) sfx.gaugeFull();   // CLEAR スタンプ(既存の「きらりん」を流用)
+  if (m.t === LMAP_HOP1) sfx.land();         // コマの着地(既存の着地音を流用)
+  if (m.t >= LMAP_FRAMES) finishLadderMap();
+}
+// ノード(相手)の道なり配置: 左から右へ、上下に振れるジグザグ
+function ladderMapGeom(n) {
+  const mx = Math.max(64, W * 0.1), step = n > 1 ? (W - mx * 2) / (n - 1) : 0;
+  const size = Math.min(78, Math.max(40, step * 0.62)), cy = H * 0.5, amp = Math.min(44, H * 0.07);
+  const pts = [];
+  for (let i = 0; i < n; i++) pts.push({ x: n > 1 ? mx + step * i : W / 2, y: cy + (i % 2 ? amp : -amp) });
+  return { pts, size };
+}
+// 緑の丸に白い ✓(クリアマーク)。r=半径
+function drawCheckBadge(x, y, r) {
+  if (r <= 0.5) return;
+  ctx.save();
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.arc(x, y, r, 0, TAU);
+  ctx.fillStyle = '#35c768'; ctx.fill(); ctx.lineWidth = Math.max(1.5, r * 0.22); ctx.strokeStyle = '#ffffff'; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x - r * 0.45, y + r * 0.02); ctx.lineTo(x - r * 0.1, y + r * 0.38); ctx.lineTo(x + r * 0.5, y - r * 0.32);
+  ctx.lineWidth = Math.max(2, r * 0.3); ctx.strokeStyle = '#ffffff'; ctx.stroke();
+  ctx.restore();
+}
+// 星のはじけ(スタンプ・着地の瞬間)。k0=開始フレーム
+function drawMapBurst(x, y, t, k0, size, color) {
+  const q = (t - k0) / 28;
+  if (q < 0 || q > 1) return;
+  ctx.save();
+  ctx.globalAlpha = ctx.globalAlpha * (1 - q);
+  ctx.fillStyle = color;
+  for (let i = 0; i < 8; i++) {
+    const a = i * Math.PI / 4 + 0.3, d = size * (0.45 + 0.9 * easeOutCubic(q));
+    starPath(x + Math.cos(a) * d, y + Math.sin(a) * d, size * 0.1 * (1 - q * 0.5) + 2, t * 0.1 + i);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+function drawLadderMap() {
+  const m = G.lmap, L = G.ladder;
+  if (!m || !L) return;
+  const t = m.t, n = L.order.length, geo = ladderMapGeom(n), P = geo.pts, S = geo.size;
+  const fade = easeOutCubic(t / LMAP_IN);
+  const hopE = clamp01((t - LMAP_HOP0) / (LMAP_HOP1 - LMAP_HOP0)), hopS = hopE * hopE * (3 - 2 * hopE);
+  const stamped = t >= LMAP_STAMP, arrived = t >= LMAP_HOP1;
+  const prog = m.from + hopS;   // 道のどこまで進んだか(ノード添字の小数)
+  ctx.save();
+  ctx.globalAlpha = fade;
+  // 背景 + きらめく星
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#221760'); bg.addColorStop(1, '#0a0724');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 40; i++) {
+    ctx.globalAlpha = fade * 0.8 * (0.3 + 0.7 * Math.abs(Math.sin(t * 0.07 + i * 1.7)));
+    ctx.fillStyle = '#ffffff';
+    starPath(cutHash(i + 1) * W, cutHash(i + 77) * H, 1.5 + cutHash(i + 31) * 2.5, t * 0.02 + i); ctx.fill();
+  }
+  ctx.globalAlpha = fade;
+  // タイトル + 直前の結果
+  bigText('勝ち抜きバトル', W / 2, 62, Math.min(44, W * 0.09), '#ffe066', '#2a1650');
+  if (stamped) {
+    const pe = easeOutBack((t - LMAP_STAMP) / 14);
+    ctx.save(); ctx.translate(W / 2, 112); ctx.scale(Math.max(0.01, pe), Math.max(0.01, pe));
+    label((CHARS[L.order[m.from]] || CHARS[0]).name + ' に勝った！　' + L.wins + '人抜き', 0, 0, Math.min(22, W * 0.05), '#ffffff', 'center');
+    ctx.restore();
+  }
+  // 道(外枠 → 路面 → 中央の点線 → 通ってきた部分は金色)
+  const road = (upTo, lw, color) => {
+    ctx.beginPath(); ctx.moveTo(P[0].x, P[0].y);
+    const k = Math.min(n - 1, Math.floor(upTo));
+    for (let i = 1; i <= k; i++) ctx.lineTo(P[i].x, P[i].y);
+    if (k < n - 1 && upTo > k) { const q = upTo - k; ctx.lineTo(P[k].x + (P[k + 1].x - P[k].x) * q, P[k].y + (P[k + 1].y - P[k].y) * q); }
+    ctx.lineWidth = lw; ctx.strokeStyle = color; ctx.stroke();
+  };
+  ctx.save();
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  road(n - 1, 28, '#1b1240'); road(n - 1, 20, '#6b5fb8');
+  ctx.setLineDash([2, 14]); road(n - 1, 4, 'rgba(255,255,255,0.55)'); ctx.setLineDash([]);
+  road(prog, 20, '#ffcf4a'); road(prog, 8, '#fff2b0');
+  ctx.restore();
+  // ノード(相手)
+  for (let i = 0; i < n; i++) {
+    const p = P[i], idx = L.order[i], ch = CHARS[idx] || CHARS[0];
+    const cleared = i < m.from || (i === m.from && stamped);
+    const isCur = hopE >= 1 ? i === m.to : hopE <= 0 && i === m.from;   // 現在地(コマが跳ねている間は無し)
+    const swell = i === m.from ? 1 - hopS : i === m.to ? hopS : 0;       // 出発点は縮み、到着点は膨らむ
+    const sz = S * (0.92 + 0.26 * swell), pulse = isCur ? 1 + 0.04 * Math.sin(t * 0.25) : 1, s2 = sz * pulse;
+    if (isCur) {   // 現在地: 金色のやわらかい光 + 脈打つ枠
+      ctx.save();
+      ctx.globalAlpha = fade * (0.35 + 0.15 * Math.sin(t * 0.25));
+      ctx.fillStyle = '#ffd93b'; ctx.beginPath(); ctx.arc(p.x, p.y, s2 * 0.82, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
+    drawPortrait(idx, p.x, p.y, s2, cleared && i === m.from ? 'lose' : 'normal', t + i * 17);
+    if (cleared || i > m.to) {   // 倒した相手・まだ先の相手は少し暗く
+      ctx.save(); ctx.globalAlpha = fade * (cleared ? 0.42 : 0.28);
+      rr(p.x - s2 / 2, p.y - s2 / 2, s2, s2, s2 * 0.24); ctx.fillStyle = '#0a0724'; ctx.fill(); ctx.restore();
+    }
+    if (isCur) {
+      rr(p.x - s2 / 2 - 5, p.y - s2 / 2 - 5, s2 + 10, s2 + 10, s2 * 0.28);
+      ctx.lineWidth = 4; ctx.strokeStyle = '#ffd93b'; ctx.stroke();
+    }
+    // クリアマーク: 先に倒した相手は ✓ バッジ。直前に倒した相手はスタンプ演出(バッジがぽんと出て CLEAR の斜め文字)
+    if (i < m.from) drawCheckBadge(p.x + s2 * 0.42, p.y - s2 * 0.42, s2 * 0.21);
+    else if (i === m.from && stamped) {
+      const pe = easeOutBack((t - LMAP_STAMP) / 14);
+      drawCheckBadge(p.x + s2 * 0.42, p.y - s2 * 0.42, s2 * 0.21 * Math.max(0, pe));
+      ctx.save(); ctx.translate(p.x, p.y + s2 * 0.08); ctx.rotate(-0.28); ctx.scale(Math.max(0.01, pe), Math.max(0.01, pe));
+      bigText('CLEAR', 0, 0, s2 * 0.3, '#ff5a5f', '#ffffff', 5);
+      ctx.restore();
+      drawMapBurst(p.x, p.y, t, LMAP_STAMP, s2, '#ffe066');
+    }
+    // 名前と「第N戦」
+    label(ch.name, p.x, p.y + s2 / 2 + 20, 16, cleared ? '#9a93c8' : '#ffffff', 'center');
+    label(i === n - 1 ? '最終戦！' : '第' + (i + 1) + '戦', p.x, p.y + s2 / 2 + 40, 12, i === n - 1 ? '#ffd93b' : '#a9a0e0', 'center', 'normal');
+  }
+  // 自分のコマ: 出発点から次の相手へ弧を描いて跳ねる(目印の ▼ つき)
+  {
+    const a = P[m.from], b = P[m.to];
+    const tx = a.x + (b.x - a.x) * hopS, ty = a.y + (b.y - a.y) * hopS - Math.sin(Math.PI * hopE) * 36;
+    const top = ty - S * 0.6 - 36;
+    ctx.save();
+    ctx.fillStyle = '#ffd93b'; ctx.strokeStyle = '#7a3a00'; ctx.lineWidth = 2; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(tx - 9, top + 22); ctx.lineTo(tx + 9, top + 22); ctx.lineTo(tx, top + 36); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+    drawPortrait(L.me, tx, top, 44, hopE > 0 && hopE < 1 ? 'win' : 'normal', t);
+    if (arrived) drawMapBurst(b.x, b.y, t, LMAP_HOP1, S, '#fff2b0');
+  }
+  // 着地後: 「つぎは ○○！」のリボン
+  if (arrived) {
+    const nx = CHARS[L.order[m.to]] || CHARS[0], pe = easeOutBack((t - LMAP_HOP1) / 14);
+    ctx.save(); ctx.translate(W / 2, H * 0.8); ctx.scale(Math.max(0.01, pe), Math.max(0.01, pe));
+    const bw = Math.min(W - 60, 460), bh = 64;
+    rr(-bw / 2, -bh / 2, bw, bh, 32); ctx.fillStyle = 'rgba(30,22,80,0.95)'; ctx.fill();
+    ctx.lineWidth = 4; ctx.strokeStyle = nx.color; ctx.stroke();
+    label((m.to === n - 1 ? '最終戦！　' : '第' + (m.to + 1) + '戦　') + 'つぎは ' + nx.name + '！', 0, -4, fitFont('第9戦　つぎは むらさきの！', 26, bw - 40), '#ffffff', 'center');
+    ctx.restore();
+  }
+  // すすむの案内(演出を飛ばせるようになってから点滅)
+  if (t >= LMAP_SKIP_AT) label('Enter / タップ で すすむ', W / 2, H * 0.93, 15, '#cfc8ff', 'center', 'normal');
+  ctx.restore();
+}
+// 対戦中の進行表示: 中央の縦1列に相手6体(上=最終戦)。倒した相手に ✓、いま戦う相手は金の枠と ▶
+function drawLadderStrip(cx) {
+  const L = G.ladder, n = L.order.length, y0 = 322, dy = 40;
+  const won = G.phase === 'gameover' && G.winner === 0;
+  const yOf = i => y0 + (n - 1 - i) * dy;   // 添字 i の相手の y(i=0 が一番下)
+  label('勝ち抜き', cx, y0 - 38, 12, '#cfc8ff', 'center');
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(cx, yOf(0)); ctx.lineTo(cx, yOf(n - 1)); ctx.lineWidth = 6; ctx.strokeStyle = '#3b3290'; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx, yOf(0)); ctx.lineTo(cx, yOf(Math.min(n - 1, L.pos))); ctx.lineWidth = 6; ctx.strokeStyle = '#ffcf4a'; ctx.stroke();
+  ctx.restore();
+  for (let i = 0; i < n; i++) {
+    const y = yOf(i), cur = i === L.pos, cleared = i < L.pos || (cur && won), sz = cur ? 36 : 28;
+    drawPortrait(L.order[i], cx, y, sz, 'normal', G.frame + i * 13);
+    if (cleared) {
+      ctx.save(); ctx.globalAlpha = 0.4; rr(cx - sz / 2, y - sz / 2, sz, sz, sz * 0.24); ctx.fillStyle = '#0a0724'; ctx.fill(); ctx.restore();
+      drawCheckBadge(cx + sz * 0.42, y - sz * 0.38, 8);
+    } else if (!cur) {
+      ctx.save(); ctx.globalAlpha = 0.25; rr(cx - sz / 2, y - sz / 2, sz, sz, sz * 0.24); ctx.fillStyle = '#0a0724'; ctx.fill(); ctx.restore();
+    }
+    if (cur) {
+      const pulse = 0.5 + 0.5 * Math.sin(G.frame * 0.15);
+      rr(cx - sz / 2 - 4, y - sz / 2 - 4, sz + 8, sz + 8, sz * 0.3);
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,217,59,' + (0.7 + 0.3 * pulse) + ')'; ctx.stroke();
+      ctx.fillStyle = '#ffd93b'; ctx.beginPath();   // ▶(左側から現在地を指す)
+      ctx.moveTo(cx - sz / 2 - 22, y - 7); ctx.lineTo(cx - sz / 2 - 22, y + 7); ctx.lineTo(cx - sz / 2 - 10, y); ctx.closePath(); ctx.fill();
+    }
+  }
+}
+
+/* =====================================================================
+ *  v6.7 必殺カットイン(描画のみ。状態は G.cutin)
+ *  stage 0 = 先手: 閃光(キラーん) → 色帯が開く → キャラ挿絵(CHAR_ART)が横から飛び込む → 技名。下部に返し技の受付バー
+ *  stage 1 = 返し技(後手): 閃光 → 「させない！」の吹き出し → 後手の挿絵と技名。先手は小さく出して ✕ で打ち消す
+ *            (v6.7e: 後手がちーたんのときは「弱い返し技」: ✕ なし・専用セリフ「あたってもいいもん…じかん、止まれ！」・下部は「こうげきは うける…でも じかんは とめる！」)
+ *  すべて G.cutin.t(カットイン内の経過フレーム)だけから決まる決定的な描画(論理フレーム停止中でも安全)
+ * ===================================================================== */
+const cutHash = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const clamp01 = k => Math.max(0, Math.min(1, k));
+const easeOutCubic = k => 1 - Math.pow(1 - clamp01(k), 3);
+const easeOutBack = k => { k = clamp01(k); return 1 + 2.70158 * Math.pow(k - 1, 3) + 1.70158 * Math.pow(k - 1, 2); };
+// 十字に伸びる「キラーん」の閃光(加算合成)。r=大きさ a=濃さ
+function drawGlint(x, y, r, a, rot) {
+  if (a <= 0 || r <= 0) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = Math.min(1, a);
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r * 0.9);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,240,170,0.55)'); g.addColorStop(1, 'rgba(255,240,170,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 0.9, 0, TAU); ctx.fill();
+  ctx.translate(x, y); ctx.rotate(rot || 0);
+  ctx.fillStyle = '#fffbe0';
+  for (let k = 0; k < 2; k++) {
+    const L = r * (k ? 1.7 : 2.7), w = r * 0.09;
+    ctx.beginPath(); ctx.moveTo(-L, 0); ctx.lineTo(0, -w); ctx.lineTo(L, 0); ctx.lineTo(0, w); ctx.closePath(); ctx.fill();
+    ctx.rotate(Math.PI / 2);
+  }
+  ctx.restore();
+}
+// 幅 maxW に収まるフォントサイズ(上限 size)
+function fitFont(str, size, maxW) {
+  ctx.font = 'bold ' + size + 'px ' + FONT;
+  const w = ctx.measureText(str).width;
+  return w > maxW ? size * maxW / w : size;
+}
+// 吹き出し(白地・縁取り・しっぽ)。しっぽは (tx,ty) を向く
+function drawBubble(cx, cy, w, h, tx, ty, color, u) {
+  const bx = cx - w / 2, by = cy - h / 2, sx = Math.max(bx + h * 0.5, Math.min(bx + w - h * 0.5, tx));   // しっぽの根元は吹き出しの下辺の中に収める
+  ctx.save();
+  ctx.lineJoin = 'round'; ctx.lineWidth = 5 * u; ctx.strokeStyle = color; ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.moveTo(sx - 16 * u, by + h - 4); ctx.lineTo(tx, ty); ctx.lineTo(sx + 16 * u, by + h - 4); ctx.closePath(); ctx.fill(); ctx.stroke();
+  rr(bx, by, w, h, h * 0.42); ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+function drawCutin() {
+  const c = G.cutin;
+  if (!c) return;
+  const f = c.stage === 1 ? c.counter : c.first;
+  if (!f) return;
+  const ch = CHARS[f.char] || CHARS[0];
+  const t = c.t, dur = c.dur, counter = c.stage === 1;
+  const u = W >= 800 ? 1 : 0.62;                                    // 文字・線の基準(ひとり用の狭い画面は小さめ)
+  const right = G.mode !== 'solo' && f.idx === 1, dir = right ? 1 : -1;   // 2P は右、1P/ひとり用は左から飛び込む
+  const ov = Math.min(counter ? 1 : clamp01((t + 1) / 5), clamp01((dur - t) / CUTIN_FADE_FRAMES));   // 暗転の濃さ(入り・終わりでフェード)
+  ctx.save();
+  ctx.fillStyle = 'rgba(8,5,25,' + (0.62 * ov).toFixed(3) + ')'; ctx.fillRect(0, 0, W, H);
+  // 色帯(斜め)。縦に開く
+  const cy = H * 0.52, bh = H * 0.30 * easeOutCubic(t / 7), sk = 46 * u;
+  const bandPath = () => {
+    ctx.beginPath(); ctx.moveTo(-20, cy - bh / 2 + sk / 2); ctx.lineTo(W + 20, cy - bh / 2 - sk / 2);
+    ctx.lineTo(W + 20, cy + bh / 2 - sk / 2); ctx.lineTo(-20, cy + bh / 2 + sk / 2); ctx.closePath();
+  };
+  ctx.globalAlpha = ov;
+  const gr = ctx.createLinearGradient(0, cy - bh / 2, 0, cy + bh / 2);
+  gr.addColorStop(0, ch.dark); gr.addColorStop(0.5, ch.color); gr.addColorStop(1, ch.dark);
+  bandPath(); ctx.fillStyle = gr; ctx.fill();
+  ctx.save();   // 流れる集中線(帯の中だけ)
+  bandPath(); ctx.clip();
+  ctx.fillStyle = 'rgba(255,255,255,0.32)';
+  for (let i = 0; i < 16; i++) {
+    const len = (110 + cutHash(i + 20) * 260) * u, span = W + len, spd = 16 + cutHash(i + 60) * 22;
+    const x = (((cutHash(i + 40) * span - dir * t * spd * 1) % span) + span) % span - len;
+    ctx.fillRect(x, cy + (cutHash(i) - 0.5) * bh * 0.95, len, (2 + cutHash(i + 80) * 3) * u);
+  }
+  ctx.restore();
+  bandPath(); ctx.lineJoin = 'round'; ctx.lineWidth = 5 * u; ctx.strokeStyle = 'rgba(255,255,255,0.92)'; ctx.stroke();
+
+  // キャラ挿絵(カットイン): 横から飛び込んで少し弾み、その後ゆっくり拡大。到着直後は小さく震える
+  const S = Math.min(H * 0.46, W * 0.46), pcx = right ? W * 0.70 : W * 0.30, pcy = cy - 6 * u;
+  const slide = (1 - easeOutCubic(t / 9)) * dir * W * 0.75;
+  const shk = t < 12 ? (cutHash(t * 3 + 1) - 0.5) * 14 * u * (1 - t / 12) : 0;
+  const sc = (0.82 + 0.18 * easeOutBack(t / 10)) * (1 + 0.07 * clamp01(t / dur));
+  ctx.save();
+  ctx.translate(pcx + slide + shk, pcy);
+  ctx.rotate(dir * 0.045 * clamp01(1 - t / 14));
+  ctx.scale(sc, sc);
+  ctx.shadowColor = ch.light; ctx.shadowBlur = 34 * u;
+  drawPortrait(f.char, 0, 0, S, 'win', t);
+  ctx.restore();
+
+  // 技名(挿絵と反対側の帯の中)
+  const tcx = right ? W * 0.31 : W * 0.69, tw = W * 0.40, tk = easeOutCubic((t - 3) / 8), tx = tcx - dir * (1 - tk) * W * 0.4;
+  ctx.globalAlpha = ov * clamp01((t - 2) / 4);
+  const tag = counter ? 'かえしわざ！' : 'ひっさつ！';
+  ctx.save(); ctx.translate(tx, cy - bh * 0.30); ctx.rotate(0.05 * dir);
+  bigText(tag, 0, 0, fitFont(tag, 26 * u, tw), counter ? '#ffe066' : '#fff6b0', '#2a1650');
+  ctx.restore();
+  const skill = ch.skill, ssz = fitFont(skill, 54 * u, tw) * (1 + 0.04 * Math.sin(t * 0.5));
+  bigText(skill, tx, cy + bh * 0.02, ssz, '#ffffff', ch.dark, ssz * 0.2);
+  bigText(ch.name, tx, cy + bh * 0.32, fitFont(ch.name, 28 * u, tw), ch.light, '#2a1650');
+  ctx.globalAlpha = 1;
+
+  // きらきら(星): 位置は経過フレームで決まる
+  for (let i = 0; i < 30; i++) {
+    const ph = cutHash(i) * 50, cyc = Math.floor((t + ph) / 40), s = Math.sin(clamp01(((t + ph) % 40) / 40) * Math.PI);
+    if (s <= 0.02) continue;
+    const x = cutHash(i * 7 + cyc) * W, y = H * 0.1 + cutHash(i * 11 + cyc + 3) * H * 0.8, r = (5 + cutHash(i + 9) * 13) * u * s;
+    ctx.globalAlpha = 0.9 * ov;
+    ctx.fillStyle = i % 3 === 0 ? '#ffffff' : i % 3 === 1 ? '#fff0a0' : ch.light;
+    starPath(x, y, r, cutHash(i + 2) * TAU + t * 0.05); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  // 「キラーん」: 挿絵の角で十字の閃光(1発目は到着と同時、2発目は少し遅れて)
+  const g1 = Math.sin(clamp01((t - 2) / 22) * Math.PI), g2 = Math.sin(clamp01((t - 16) / 22) * Math.PI);
+  drawGlint(pcx + S * 0.34, pcy - S * 0.36, S * 0.55 * g1, g1 * 1.1, t * 0.04);
+  drawGlint(pcx - S * 0.32, pcy + S * 0.30, S * 0.32 * g2, g2, -t * 0.05);
+
+  if (counter) {
+    // 割り込み: 先手を小さく出して ✕ で打ち消す + 「させない！」の吹き出し
+    // v6.7e: ちーたんの弱い返し技(weakC)は打ち消さない: ✕ は出さず(先手は普通の表情で小さく)、吹き出しと下部の一言を専用にする
+    const first = c.first, weakC = isWeakCounterer(f);
+    const gs = H * 0.15, gx = right ? W * 0.1 : W * 0.9, gy = H * 0.14;
+    ctx.save();
+    ctx.globalAlpha = 0.55 * ov;
+    drawPortrait(first.char, gx, gy, gs, weakC ? 'normal' : 'lose', t);
+    const xk = weakC ? 0 : easeOutBack((t - 5) / 7);
+    if (xk > 0) {
+      ctx.globalAlpha = ov; ctx.translate(gx, gy); ctx.scale(xk, xk);
+      ctx.lineCap = 'round'; ctx.strokeStyle = '#2a0b18'; ctx.lineWidth = gs * 0.2;
+      ctx.beginPath(); ctx.moveTo(-gs * 0.42, -gs * 0.42); ctx.lineTo(gs * 0.42, gs * 0.42); ctx.moveTo(gs * 0.42, -gs * 0.42); ctx.lineTo(-gs * 0.42, gs * 0.42); ctx.stroke();
+      ctx.strokeStyle = '#ff4f6a'; ctx.lineWidth = gs * 0.12; ctx.stroke();
+    }
+    ctx.restore();
+    const line = weakC ? WEAK_COUNTER_LINE : (COUNTER_LINES[f.char] || 'させない！'), bk = easeOutBack((t - 1) / 8);
+    if (bk > 0) {
+      const bsz = fitFont(line, 56 * u, W * (weakC ? 0.58 : 0.42));   // 専用セリフは長いので吹き出しを広げる(中心 0.45/0.55W ± 0.35W 以内に収まる)
+      ctx.font = 'bold ' + bsz + 'px ' + FONT;   // fitFont は元のサイズで測るので、確定サイズで測り直す
+      const bw = ctx.measureText(line).width + 56 * u, bhh = bsz * 1.55;
+      const bcx = right ? W * 0.45 : W * 0.55, bcy = H * 0.2;
+      ctx.save();
+      ctx.globalAlpha = ov; ctx.translate(bcx, bcy); ctx.rotate(0.03 * Math.sin(t * 0.6) * dir); ctx.scale(bk, bk); ctx.translate(-bcx, -bcy);
+      drawBubble(bcx, bcy, bw, bhh, pcx, pcy - S * 0.5 + 6 * u, ch.color, u);
+      bigText(line, bcx, bcy + 2 * u, bsz, ch.dark, '#ffffff', bsz * 0.12);
+      ctx.restore();
+    }
+    if (t >= 14) {
+      const k = easeOutBack((t - 14) / 8);
+      ctx.save(); ctx.globalAlpha = ov; ctx.translate(W / 2, H * 0.82); ctx.scale(k, k);
+      const note = weakC ? WEAK_COUNTER_NOTE : 'おじゃま そうさい！';
+      bigText(note, 0, 0, fitFont(note, 36 * u, W * 0.7), '#ffe066', '#2a1650');
+      ctx.restore();
+    }
+  } else if (isVs()) {   // v6.7e: ちーたんも(弱い)返し技を押せるので、相手がちーたんでも受付バーを出す(v6.7d の非表示は廃止)
+    // 返し技の受付バー(カットインの残り時間 = 受付の残り)
+    const opp = G.players[1 - f.idx], can = canCounter(opp), bw = W * 0.34, bx = W / 2 - bw / 2, by = H * 0.86;
+    ctx.globalAlpha = ov;
+    rr(bx, by, bw, 10 * u, 5 * u); ctx.fillStyle = 'rgba(255,255,255,0.2)'; ctx.fill();
+    rr(bx, by, Math.max(10 * u, bw * (1 - t / dur)), 10 * u, 5 * u); ctx.fillStyle = can ? '#ffe066' : '#8d86c9'; ctx.fill();
+    if (!can || Math.floor(t / 6) % 2 === 0) label(can ? '★ かえしわざ チャンス！ ★' : 'かえしわざ うけつけ中', W / 2, by - 18 * u, 20 * u, can ? '#ffe066' : '#cfc8ff', 'center');
+  }
+  ctx.restore();
+  // 最初の閃光(画面全体が白く光る)。返し技のときは割り込みの一瞬だけ
+  const fl = counter ? clamp01(1 - t / 5) * 0.8 : clamp01(1 - t / 7) * 0.92;
+  if (fl > 0) { ctx.fillStyle = 'rgba(255,252,235,' + fl.toFixed(3) + ')'; ctx.fillRect(0, 0, W, H); }
 }
 
 function render() {
@@ -3054,10 +3700,11 @@ function render() {
   }
   fit();
   ctx.setTransform(K, 0, 0, K, 0, 0);
+  RENDER_INFO.gray[0] = RENDER_INFO.gray[1] = false;   // v6.7f: フィールドを描かない画面では灰色表示なし(drawTimeStop が描いた分だけ true になる)
   drawBackground();
   // 画面シェイク(連鎖・必殺): 背景は固定のまま、手前だけ揺らす。残りフレームに比例して減衰
   // 一時停止中は揺らさない(残り時間も tick 側で止まっている。オーバーレイのボタン位置とタップ判定を一致させる)
-  if (G.shakeT > 0 && !G.paused) {
+  if (G.shakeT > 0 && !G.paused && !G.cutin) {   // v6.7: カットイン中も揺らさない(shakeT が止まったまま揺れ続けるのを防ぐ)
     const a = G.shakeAmp * G.shakeT / G.shakeMax;
     ctx.translate((Math.random() * 2 - 1) * a, (Math.random() * 2 - 1) * a);
   }
@@ -3067,6 +3714,8 @@ function render() {
     for (const f of G.players) { drawField(f); if (isVs()) drawVsSide(f); else drawSide(f); }
     if (isVs()) drawVsCenter();
     if (G.phase === 'gameover') drawGameOver();
+    if (G.lmap && G.phase === 'gameover') drawLadderMap();   // v6.7b: 勝ったあと次の相手へ進む進行マップ(終了パネルの上に重ねる)
+    if (G.cutin && G.phase === 'playing') drawCutin();   // v6.7: ポーズ画面より下(ポーズ中もカットインは止まったまま見える)
     if (G.paused && G.phase === 'playing') drawPaused();
   }
   // 全消しのフラッシュ(金白): 揺れの外・最前面。短く減衰
@@ -3089,7 +3738,7 @@ function render() {
 // [プレイヤー番号, 操作名]
 const KEYS_SOLO = {
   ArrowLeft: [0, 'left'], ArrowRight: [0, 'right'], ArrowDown: [0, 'down'], KeyZ: [0, 'rotL'], KeyX: [0, 'rotR'],
-  Space: [0, 'special'],   // ひとり用では ちーたん(フルアシスト)だけ有効。他キャラは useSpecial が何もしない
+  Space: [0, 'special'],   // ひとり用では ちーたん(最強アシスト)だけ有効。他キャラは useSpecial が何もしない
 };
 const KEYS_P1 = {
   KeyA: [0, 'left'], KeyD: [0, 'right'], KeyS: [0, 'down'], KeyF: [0, 'rotL'], KeyG: [0, 'rotR'],
@@ -3134,9 +3783,11 @@ function chooseMode(mode) {
 }
 function endRetry() {
   if (G.phase !== 'gameover' || G.goTimer < GAMEOVER_LOCK) return;
+  if (G.lmap) { if (G.lmap.t >= LMAP_SKIP_AT) finishLadderMap(); return; }   // v6.7b: 進行マップの表示中は「すすむ」= 演出を飛ばして次の対戦へ
   const L = G.mode === 'ladder' ? G.ladder : null;
-  if (L && G.winner === 0) {          // 勝ち抜き: 勝てば次の相手へ。全員ぬきなら最初から(勝ち抜き数はリセット)
-    if (L.champion) { L.pos = 0; L.wins = 0; L.champion = false; } else L.pos++;
+  // 勝ち抜き: 勝てば次の相手へ(v6.7b: 進行マップの演出を挟み、終わったら finishLadderMap が pos を進めて開始)。全員ぬきなら最初から(勝ち抜き数はリセット)
+  if (L && G.winner === 0) {
+    if (L.champion) { L.pos = 0; L.wins = 0; L.champion = false; } else { if (startLadderMap()) return; L.pos++; }
   }                                   // 負け(引き分け含む)は同じ相手に再戦
   // 選んだキャラのまま もういちど(勝ち抜きに me を渡すと記録がリセットされるので、キャラの引き継ぎは solo / 通常対戦だけ)
   if (G.mode === 'solo') startMode('solo', { cpuLevel: G.cpuLevel, me: G.players[0].char });
@@ -3188,6 +3839,185 @@ function releaseAll() {
 }
 window.addEventListener('blur', releaseAll);
 
+/* =====================================================================
+ *  入力 (ゲームパッド) v6.8
+ *  ・navigator.getGamepads() を毎 rAF フレームでポーリング(標準マッピング前提)。論理フレーム(auto の有無)とは独立
+ *  ・スロット: 0=1台目=1P(左) / 1=2台目=2P(右)。2P に効くのは G.mode==='2p' のときだけ(1人用・CPU戦・勝ち抜きは1台目だけ)
+ *  ・試合中(playing/gameover)に台が抜けても、残った台は 1P/2P を入れ替わらない(空いたスロットだけを新しい台が埋める)
+ *  ・キーボード / タッチと併用(heldKeys に 'Pad0' / 'Pad1' として登録: 全ソースが離れたときだけ解除)
+ *  割り当て(標準マッピング): 十字キー / 左スティック=左右・ソフトドロップ(下) / A(0)・LB(4)=↺ 左回転 / B(1)・RB(5)=↻ 右回転 /
+ *   X(2)・Y(3)=必殺 / Start(9)=一時停止・再開。メニュー: 十字キー/スティック=移動 / A・Start=けってい / B=もどる
+ * ===================================================================== */
+const PAD_STICK_ON = 0.55, PAD_STICK_OFF = 0.35;   // スティックのしきい値(押し込み / 戻し。ヒステリシスでちらつきを防ぐ)
+const TITLE_ORDER = ['cpu', 'ladder', '2p', 'solo'];  // タイトルのフォーカス順(画面の上から下)
+const PAD_GAME_KEYS = [['left', 'left'], ['right', 'right'], ['down', 'down'], ['rotL', 'rotL'], ['rotR', 'rotR'], ['sp', 'special']];
+const padBlank = () => ({ left: false, right: false, up: false, down: false, rotL: false, rotR: false, sp: false, start: false, a: false, b: false });
+const PAD = {
+  slots: [null, null],           // スロット → Gamepad.index(未接続は null)
+  prev: [padBlank(), padBlank()], // 前回のボタン状態(エッジ検出用)
+  count: 0,                      // 使える(標準マッピングの)接続台数
+  tf: 0, sf: 0,                  // メニューのフォーカス: タイトル(TITLE_ORDER の添字) / キャラ選択(キャラ番号)
+  woke: new Set(),               // 「接続の合図」を済ませた Gamepad.index。ブラウザはボタンを押すまでパッドを見せないので、現れた直後の最初の押下は操作にしない(切断で忘れる)
+  polls: 0, err: null,
+};
+// 使える台の一覧 [{ g, idx }]。未対応ブラウザ・例外・未接続は空。標準マッピング以外の台は無視する(mapping が無いモックは標準扱い)
+function padList() {
+  let raw = null;
+  try { raw = typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : null; } catch (e) { raw = null; }
+  const out = [];
+  if (!raw) return out;
+  for (let i = 0; i < raw.length; i++) {
+    const g = raw[i];
+    if (!g || g.connected === false) continue;
+    if (g.mapping !== undefined && g.mapping !== 'standard') continue;
+    out.push({ g, idx: Number.isInteger(g.index) ? g.index : i });
+  }
+  return out;
+}
+// 1台の状態を論理ボタンへ(十字キー + 左スティック。スティックはヒステリシス付き)
+function padRead(g, prev) {
+  const btns = g.buttons || [];
+  const bt = i => { const x = btns[i]; return !!x && (typeof x === 'object' ? (x.pressed === true || x.value > 0.5) : true); };
+  const axis = i => { const v = g.axes ? g.axes[i] : 0; return typeof v === 'number' && isFinite(v) ? v : 0; };
+  const sx = axis(0), sy = axis(1);
+  const th = was => was ? PAD_STICK_OFF : PAD_STICK_ON;
+  return {
+    left: bt(14) || sx < -th(prev.left), right: bt(15) || sx > th(prev.right),
+    up: bt(12) || sy < -th(prev.up), down: bt(13) || sy > th(prev.down),
+    rotL: bt(0) || bt(4), rotR: bt(1) || bt(5), sp: bt(2) || bt(3),
+    start: bt(9), a: bt(0), b: bt(1),
+  };
+}
+// 論理ボタンに割り当てていないボタン(Select など)を含め、何かボタンが押されているか(接続の合図の判定用。スティックは padRead 側で判定)
+function padRawTouched(g) {
+  const btns = g.buttons || [];
+  for (let i = 0; i < btns.length; i++) { const x = btns[i]; if (x && (typeof x === 'object' ? (x.pressed === true || x.value > 0.5) : true)) return true; }
+  return false;
+}
+// タイトルでは index 順。2人対戦の選択開始から試合終了までは残った台の担当を固定する。
+function padSync(list) {
+  if (G.phase === 'title' || (G.phase === 'select' && G.selectMode !== '2p')) {
+    const all = list.slice().sort((a, b) => a.idx - b.idx);
+    PAD.slots = [all[0] ? all[0].idx : null, all[1] ? all[1].idx : null];
+    return;
+  }
+  const alive = list.map(o => o.idx);
+  for (let s = 0; s < 2; s++) if (PAD.slots[s] !== null && !alive.includes(PAD.slots[s])) PAD.slots[s] = null;
+  const fresh = list.filter(o => !PAD.slots.includes(o.idx)).sort((a, b) => a.idx - b.idx);
+  for (const o of fresh) { const s = PAD.slots.indexOf(null); if (s < 0) break; PAD.slots[s] = o.idx; }
+}
+// スロット → 操作するプレイヤー番号(-1=ゲーム操作なし)。2P は対戦(人間 vs 人間)のときだけ
+const padPlayer = s => s === 0 ? 0 : (G.mode === '2p' ? 1 : -1);
+const padInPlay = () => PAD.slots[0] !== null || (G.mode === '2p' && PAD.slots[1] !== null);
+function padPress(slot, name, down) {
+  const p = padPlayer(slot), f = p >= 0 ? G.players[p] : null;
+  if (!f) return;
+  const k = p + ':' + name, id = 'Pad' + slot;
+  let set = heldKeys.get(k);
+  if (!set) { set = new Set(); heldKeys.set(k, set); }
+  if (down) { set.add(id); inputField(f, name, true); }
+  else { set.delete(id); if (!isHeld(p, name)) inputField(f, name, false); }   // キーボード / タッチが押していれば解除しない
+}
+// 台が抜けた/入れ替わったスロットの押しっぱなしを全て離す(左押しっぱなしのまま固まるのを防ぐ)
+function padRelease(slot) { for (const [, act] of PAD_GAME_KEYS) padPress(slot, act, false); }
+
+// キャラ選択のフォーカス移動: カードの中心座標から、押した方向で一番近いカードへ(縦持ち2列 / 横持ち4列のどちらでも同じ処理)
+function padSelectMove(dx, dy) {
+  const cards = selectCards().filter(c => c.id !== 'back');
+  const cur = cards.find(c => c.i === PAD.sf) || cards[0];
+  const cx = cur.x + cur.w / 2, cy = cur.y + cur.h / 2;
+  let best = null, bd = Infinity;
+  for (const c of cards) {
+    if (c === cur) continue;
+    const vx = c.x + c.w / 2 - cx, vy = c.y + c.h / 2 - cy;
+    const along = vx * dx + vy * dy;                 // 押した方向への距離
+    if (along <= 1) continue;
+    const d = along + Math.abs(vx * dy - vy * dx) * 2;   // 方向がずれるほど遠いとみなす
+    if (d < bd) { bd = d; best = c; }
+  }
+  if (best) PAD.sf = best.i;
+}
+// 2人対戦の選択画面では手番の台だけを使う。片方だけなら、その台で両方を選べる。
+function padSlotOk(slot) {
+  if (G.phase === 'playing' || G.phase === 'gameover') return padPlayer(slot) >= 0;
+  if (G.phase !== 'select' || G.selectMode !== '2p') return slot === 0;
+  if (PAD.slots[0] === null || PAD.slots[1] === null) return true;
+  return slot === (G.selectStep === 1 ? 1 : 0);
+}
+// メニュー操作。決定の押しっぱなしで次の画面に進めないよう、押した瞬間だけ受け取る。
+function padMenu(cur, prev) {
+  const ed = k => cur[k] && !prev[k], ok = ed('a') || ed('start');
+  if (G.phase === 'title') {
+    if (ed('up')) PAD.tf = (PAD.tf + TITLE_ORDER.length - 1) % TITLE_ORDER.length;
+    else if (ed('down')) PAD.tf = (PAD.tf + 1) % TITLE_ORDER.length;
+    else if (ed('left')) G.cpuLevel = Math.max(1, G.cpuLevel - 1);
+    else if (ed('right')) G.cpuLevel = Math.min(3, G.cpuLevel + 1);
+    else if (ok) { const id = TITLE_ORDER[PAD.tf]; pressBounce(id); chooseMode(id); }
+  } else if (G.phase === 'select') {
+    if (ed('left')) padSelectMove(-1, 0);
+    else if (ed('right')) padSelectMove(1, 0);
+    else if (ed('up')) padSelectMove(0, -1);
+    else if (ed('down')) padSelectMove(0, 1);
+    else if (ok && charSelectable(PAD.sf)) { pressBounce('c' + PAD.sf); pickChar(PAD.sf); }
+    else if (ed('b')) selectBack();
+  } else if (G.phase === 'gameover') {
+    if (ok) endRetry();
+    else if (ed('b')) endMenu();
+  }
+}
+function pollPads() {
+  PAD.polls++;
+  const list = padList();
+  if (!list.length && !PAD.count) return;
+  const old = PAD.slots.slice(), prev = PAD.prev, active = [], current = [];
+  padSync(list);
+  PAD.count = Math.min(2, list.length);
+  for (const i of Array.from(PAD.woke)) if (!PAD.slots.includes(i)) PAD.woke.delete(i);   // 抜けた台(や割当てから外れた台)は忘れる。再接続・途中参加でまた最初の押下を合図として扱う
+
+  // 先に両方の入力を記録。選択の手番交代・画面遷移・停止をまたいで押下が漏れないようにする。
+  let lost = false;
+  for (let s = 0; s < 2; s++) {
+    const idx = PAD.slots[s];
+    if (old[s] !== null && old[s] !== idx && G.phase === 'playing' && padPlayer(s) >= 0) {
+      padRelease(s);
+      lost = true;
+    }
+    if (idx === null) { current.push(padBlank()); continue; }
+    const prior = old.indexOf(idx);
+    const pg = list.find(o => o.idx === idx).g;
+    let before = prior < 0 ? padBlank() : prev[prior];
+    const cur = padRead(pg, before);
+    current.push(cur);
+    // 現れた直後の最初の押下(何のボタンでも)は「接続の合図」。その状態を前回扱いにして、押した瞬間(エッジ)を作らない。次の押下から通常どおり。
+    let wake = false;
+    if (!PAD.woke.has(idx) && (Object.keys(cur).some(k => cur[k]) || padRawTouched(pg))) { PAD.woke.add(idx); wake = true; }
+    if (!padSlotOk(s)) continue;
+    if ((!actx || actx.state === 'suspended') && Object.keys(cur).some(k => cur[k] && !before[k])) {
+      try { initAudio(); } catch (e) {}   // ブラウザが許す範囲で音声を開始(合図の押下でも試す)
+    }
+    if (wake) before = cur;
+    active.push({ s, cur, before });
+  }
+  PAD.prev = current;
+  if (G.phase !== 'playing') {
+    // 結果画面で2台が同時に操作されたら1台目を優先。
+    const keys = G.phase === 'gameover' ? ['a', 'b', 'start'] : ['left', 'right', 'up', 'down', 'a', 'b', 'start'];
+    const action = active.find(({ cur, before }) => keys.some(k => cur[k] && !before[k]));
+    if (action) padMenu(action.cur, action.before);
+    return;
+  }
+  // 操作中の台の切断を最優先。2台で同時に Start を押した場合も切り替えは1回だけ。
+  if (lost) { if (!G.paused) togglePause(); return; }
+  if (active.some(({ cur, before }) => cur.start && !before.start)) { togglePause(); return; }
+  if (G.paused) return;
+  for (const { s, cur, before } of active) {
+    for (const [k, act] of PAD_GAME_KEYS) if (cur[k] !== before[k]) padPress(s, act, cur[k]);
+  }
+}
+function pollPadsSafe() { try { pollPads(); } catch (e) { PAD.err = String((e && e.message) || e); } }   // 描画ループを止めない
+window.addEventListener('gamepadconnected', pollPadsSafe);
+window.addEventListener('gamepaddisconnected', pollPadsSafe);
+
 // キャンバスのタップ/クリック(タイトルのモード選択・終了画面の導線)
 function toLogical(e) {
   const r = canvas.getBoundingClientRect();
@@ -3225,6 +4055,7 @@ canvas.addEventListener('pointerdown', e => {
       return;
     }
   } else if (G.phase === 'gameover') {
+    if (G.lmap) { endRetry(); return; }   // v6.7b: 進行マップの表示中はどこをタップしても「すすむ」(演出を飛ばす。受付は LMAP_SKIP_AT 以降)
     const eb = endButtons();
     if (hitRect(eb.retry, x, y)) { pressBounce('retry'); endRetry(); }
     else if (hitRect(eb.menu, x, y)) { pressBounce('menu'); endMenu(); }
@@ -3253,7 +4084,7 @@ const spButtons = Array.from(document.querySelectorAll('.btn[data-act="special"]
 function updateSpecialButtons() {
   for (const el of spButtons) {
     const f = G.players[Number(el.dataset.p) || 0];
-    const ready = specialAllowed(f) && G.phase === 'playing' && f.gauge >= GAUGE_MAX;
+    const ready = specialReady(f);   // v6.7g (M3): 時間停止中で押しても出ない間は光らせない
     if (el._ready !== ready) { el._ready = ready; el.classList.toggle('ready', ready); el.classList.toggle('dim', !ready); }
   }
 }
@@ -3300,6 +4131,7 @@ function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.min(100, now - lastTime);
   lastTime = now;
+  pollPadsSafe();   // v6.8: ゲームパッド(論理フレームを止めていても入力は読む)
   if (auto) {
     acc += dt;
     let n = 0;
@@ -3340,8 +4172,8 @@ function resolveNow(f) {
     first = false;
     if (!groups.length) break;
     chain++;
-    accountClear(f, groups, chain);
     const oj = adjacentOjama(f, groups);
+    accountClear(f, groups, chain, oj.length);
     for (const g of groups) for (const [x, y] of g.cells) f.board[y][x] = 0;
     for (const [x, y] of oj) f.board[y][x] = 0;
     applyGravity(f, false);
@@ -3373,7 +4205,7 @@ function setBoardP(idx, g) {
   }
   f.off = grid(0); f.vel = grid(0); f.sq = grid(0); f.clr = grid(false);
   f.clearing = null; f.clearOjama = []; f.chain = 0; f.fall = null; f.afterOjama = false; f.ojamaDropped = false;
-  f.resumeFall = null; f.waitT = 0;
+  f.resumeFall = null; f.pendingRows = null; f.waitT = 0;
   if (G.phase === 'playing') f.sub = 'spawn';
 }
 
@@ -3415,9 +4247,22 @@ const fallingOf = f => {
   return { ax: fl.ax, ay: fl.ay, bx: fl.ax + d[0], by: fl.ay + d[1], ca: fl.ca, cb: fl.cb, hidden: !!fl.hidden, noRot: !!fl.noRot };
 };
 
+function skipCutin() { if (!G.cutin) return false; finishCutin(); return true; }   // 検証用: カットインを今すぐ終わらせて効果を発動
+// v6.7: カットイン状態(検証用)。active=カットイン中 / stage 0=先手 1=返し技 / first・counter=フィールド番号(無ければ null) / t・dur=経過と長さ(フレーム)
+function getCutin() {
+  const c = G.cutin;
+  return {
+    active: !!c, stage: c ? c.stage : -1, t: c ? c.t : 0, dur: c ? c.dur : 0,
+    first: c ? c.first.idx : null, counter: c && c.counter ? c.counter.idx : null,
+    weak: !!(c && c.counter && isWeakCounterer(c.counter)),   // v6.7e: 返し技がちーたんの「弱い返し技」か
+    canCounter: G.players.map(p => canCounter(p)), frame: G.frame,
+  };
+}
+
 function getState() {
   const f = G.players[0];
   return {
+    cutin: getCutin(),
     phase: G.phase,
     board: f.board.map(r => r.slice()),
     falling: fallingOf(f),
@@ -3453,6 +4298,9 @@ function getVsState() {
   return {
     mode: G.mode, phase: G.phase, winner: G.winner, draw: G.draw, cpuLevel: G.cpuLevel,
     muted: G.muted,
+    cutin: getCutin(), frame: G.frame,
+    anyTimeStop: isAnyTimeStop(), grayMode: RENDER_INFO.mode,   // v6.7f: どちらかが時間停止中(ゲージ停止・おじゃま保留の条件) / 灰色化の方式('saturation' | 'veil' | '')
+    lmap: G.lmap ? { t: G.lmap.t, from: G.lmap.from, to: G.lmap.to, dur: LMAP_FRAMES } : null, endSfx: G.endSfx,   // v6.7b
     ladder: G.mode === 'ladder' ? getLadder() : null,
     players: G.players.map(f => ({
       board: f.board.map(r => r.slice()),
@@ -3463,12 +4311,15 @@ function getVsState() {
       next: f.next.map(p => p.slice()),
       ojamaFrac: f.ojamaFrac, lastChain: f.lastChain,
       fallInterval: fieldInterval(f),
-      sub: f.sub,
+      sub: f.sub, pendingRows: f.pendingRows ? { fromTop: f.pendingRows.fromTop, rows: f.pendingRows.rows } : null,
       char: f.char, gauge: f.gauge, gaugeMax: GAUGE_MAX, gaugeFull: f.gauge >= GAUGE_MAX,
+      specialReady: specialReady(f), specialStuck: specialStuck(f), canSpecial: canSpecial(f), canCounter: canCounter(f),   // v6.7g (M3): 表示条件と受付条件(検証用)
       // 色隠し / 回転不可の残り手数(現在の組のフラグ + これから出る組のカウンタ。効果チップの表示と同じ値)
       hide: effectPairsLeft(f, 'hidden', f.hideLeft), noRot: effectPairsLeft(f, 'noRot', f.noRotLeft),
       hideLeft: f.hideLeft, noRotLeft: f.noRotLeft,
       assist: assistState(f),   // ちーたんのヒント状態(fullAssistLeft は残りフレーム数)
+      timeStopLeft: timeStopLeft(f), timeStopped: isTimeStopped(f),   // v6.7c: 時間停止の残りフレーム(0=止まっていない)
+      gray: isFieldGray(f), grayDrawn: !!RENDER_INFO.gray[f.idx],      // v6.7f: 灰色表示の状態(論理状態 / 直近の描画で実際に灰色にしたか)
     })),
   };
 }
@@ -3477,12 +4328,30 @@ window.__poyo = {
   getState,
   getVsState,
   getLadder,
+  // v6.8: ゲームパッド(検証用)。pollPads は rAF を待たず今すぐ1回ポーリング(getGamepads のモックを差し替えたあと呼ぶ)
+  pad: {
+    pollPads() { pollPadsSafe(); return PAD.err === null; },
+    state() { return { slots: PAD.slots.slice(), count: PAD.count, tf: PAD.tf, sf: PAD.sf, woke: Array.from(PAD.woke), polls: PAD.polls, err: PAD.err, held: Array.from(heldKeys).filter(([, s]) => s.size > 0).map(([k, s]) => [k, Array.from(s)]) }; },
+  },
   audioState() { return { ctx: actx ? actx.state : null, bgmPlaying: !!bgmTimer, track: bgmTrack, muted: G.muted, paused: G.paused }; },
   debug: {
     getLadder,
     selectChar(i) { if (G.phase === 'title') goSelect(); pickChar(i | 0); },   // 勝ち抜きの文脈(従来どおり)
     goSelect(ctx) { goSelect(ctx); },                                           // ctx: 'ladder'(既定) | 'solo'
-    useSpecial(idx) { return useSpecial(G.players[idx]); },
+    // 従来互換(v6.6 以前の probe 用): 必殺を決めたら、カットインを飛ばして即座に効果まで進める。カットイン中の呼び出し(返し技)は飛ばさない
+    useSpecial(idx) {
+      const had = !!G.cutin, r = useSpecial(G.players[idx]);
+      if (r && !had) skipCutin();
+      return r;
+    },
+    useSpecialCutin(idx) { return useSpecial(G.players[idx]); },   // v6.7: 実際のカットイン経路(効果は step で時間を進めるか skipCutin で確定)
+    skipCutin() { return skipCutin(); },
+    getCutin,
+    // v6.7b: 勝ち抜きの進行マップ。endRetry は「つぎの相手へ」の実キー/タップと同じ入口(gameover 後 GAMEOVER_LOCK フレーム以降のみ有効)
+    endRetry() { endRetry(); },
+    skipLadderMap() { if (!G.lmap) return false; G.lmap.t = Math.max(G.lmap.t, LMAP_SKIP_AT); finishLadderMap(); return true; },
+    playSfx(name) { if (sfx[name]) sfx[name](); },   // 効果音を単体で鳴らす(例外が出ないことの検証用)
+    setCpuCounterRate(r) { G.cpuCounterRate = r === null || r === undefined ? null : Math.max(0, Math.min(1, Number(r) || 0)); },
     setGauge(idx, n) {
       const f = G.players[idx];
       if (!f) return;
@@ -3492,7 +4361,7 @@ window.__poyo = {
       const f = G.players[idx];
       if (!f) return;
       const v = Math.max(0, Math.min(CHARS.length - 1, Math.floor(Number(c)) || 0));
-      if (f.char !== v) f.fullAssistUntil = 0;   // キャラが実際に変わるときだけフルアシストを切る(ゲージはそのまま)
+      if (f.char !== v) f.fullAssistUntil = 0;   // キャラが実際に変わるときだけ最強アシストを切る(ゲージはそのまま)
       f.char = v;
       setUiClass();                              // ひとり用の必殺ボタン表示(.cheat)を追随させる
     },
