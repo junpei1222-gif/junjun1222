@@ -50,10 +50,10 @@ const PW_NAMES  = ['スピードアップ！', 'ミサイル装備！', 'ダブ�
 const SPEED_LV_MAX = 3;            // スピードの最大段階
 const OPTION_MAX = 2;              // オプションの最大数
 const BOMB_MAX = 3;                // ボムの最大所持数（ゲージが1周＝シールド→スピードへ移るたびに自動で+1）
-const HYPER_CHARGE_MAX = 5;        // ハイパーパワーアップ（旧リザレクション）：ボム満タンでゲージが周回するたびチャージ+1。この値まで溜まると1回使える（それ以上は溜まらない）
+const HYPER_CHARGE_MAX = 5;        // ハイパーパワーアップ（旧リザレクション）：ボム満タンでゲージが周回するたびチャージ+1。この値に届くとストック+1（P.hyperStock、上限なし）になりチャージは0に戻る
 const BOMB_ENEMY_DMG = 999;        // ボム：画面内の通常敵へのダメージ（雑魚は一掃）
 const BOMB_CORE_DMG = 15;          // ボム：要塞・ボスの各コアへの固定ダメージ（ガード中・隠れ中のコアには通らない）
-const BOMB_INV = 180;              // ボム発動後の無敵時間（フレーム）
+const BOMB_INV = 420;              // ボム発動後の無敵時間（フレーム。60fps で7秒）
 const OPT_HIT_R = 9;               // オプションが敵弾を防ぐ判定半径（敵弾の半径を足して判定）
 
 const cv = document.getElementById('c');
@@ -331,7 +331,7 @@ function onTouchStart(e) {
     if (state === 'play') {
       const L = tbtnLayout();
       if (hitPause(p, L)) { pressed.TouchPause = true; continue; }
-      if (paused && P.hyper >= HYPER_CHARGE_MAX && hitResBtn(p)) { pressed.TouchRes = true; continue; }   // ポーズ画面のハイパーパワーアップボタン（チャージ満タン時だけ出る。使えない状態なら update 側で却下）
+      if (paused && P.hyperStock >= 1 && hitResBtn(p)) { pressed.TouchRes = true; continue; }   // ポーズ画面のハイパーパワーアップボタン（ストック1以上のときだけ出る。使えない状態なら update 側で却下）
       if (paused && hitResetBtn(p)) { pressed.TouchReset = true; continue; }          // ポーズ画面のリセットボタン
       if (!paused && hitPower(p, L)) { pressed.TouchPower = true; continue; }
       if (!paused && hitBomb(p, L)) { pressed.TouchBomb = true; continue; }
@@ -380,7 +380,7 @@ document.addEventListener('touchstart', onTouchStart, { passive: false });
 window.addEventListener('mousedown', e => {
   if (state !== 'play' || !paused) return;
   const p = toGame(e);
-  if (P.hyper >= HYPER_CHARGE_MAX && hitResBtn(p)) pressed.TouchRes = true;
+  if (P.hyperStock >= 1 && hitResBtn(p)) pressed.TouchRes = true;
   else if (hitResetBtn(p)) pressed.TouchReset = true;
 });
 document.addEventListener('touchmove', onTouchMove, { passive: false });
@@ -960,9 +960,10 @@ const bossK = () => 1 + 0.06 * (G.stage - 1);                 // 中ボス・ボ
 function makePlayer() {
   const p = { x: 110, y: H / 2, px: 110, py: H / 2, alive: true, inv: 120, respawnT: 0, speedLv: 0, missile: 0, double: 0,
               laser: 0, options: 0, shieldF: 0, shieldB: 0, shieldFlashF: 0, shieldFlashB: 0, gauge: -1, shotCd: 0, missileCd: 0, trail: [], tilt: 0,
-              bombs: 0, bombInv: 0, weapon: 0, hyper: 0 };
-  // hyper：ハイパーパワーアップ（旧リザレクション）のチャージ数（0〜HYPER_CHARGE_MAX=5。ボム満タンでゲージが1周するたび+1。5で1回使える・それ以上は溜まらない）。
-  // ボムと同じく死亡・ステージ・周回をまたいで持ち越し、新しいゲームで0。ポーズ画面から好きなときに使う（useHyper）。使うと0に戻る
+              bombs: 0, bombInv: 0, weapon: 0, hyper: 0, hyperStock: 0 };
+  // hyper：ハイパーパワーアップ（旧リザレクション）のチャージ数（0〜HYPER_CHARGE_MAX-1。ボム満タンでゲージが1周するたび+1。5に届いたら hyperStock+1 してチャージは0に戻る）。
+  // hyperStock：ハイパーパワーアップのストック数（上限なし。1以上でポーズ画面から使える。使うと1消費・チャージ途中の分は保持）。
+  // どちらもボムと同じく死亡・ステージ・周回をまたいで持ち越し、新しいゲームで0。ポーズ画面から好きなときに使う（useHyper）
   // （Round 12：旧 P.res（ストック）・P.resLaps（周回数）・P.deathSnap（死んだ時の装備）は廃止）
   // double/laser：レベル（0=未装備〜ダブル5／レーザー5。持ち替えても両方保持）。weapon：有効な武器（0=通常弾のみ／2=ダブル／3=レーザー。ゲージ番号と同じ）。shieldF／shieldB：前ガード・後ろガードの残り枚数（各0〜5・合計10まで。shieldFlashF／B はブロック時にその側だけ光らせる残りフレーム）。bombs：ボム所持数（死亡しても持ち越す）。bombInv：ボム無敵の残り（表示の区別用）
   resetTrail(p);
@@ -1045,7 +1046,18 @@ function addScore(n) {
     sfx('extend');
   }
 }
-function addText(x, y, str, color) { texts.push({ x, y, str, color, t: 60, dead: false }); }
+const FLOAT_TEXT_FONT = 'bold 15px ' + FONT;
+function addText(x, y, str, color, keepVisible = false) {
+  if (keepVisible) {
+    ctx.save();
+    ctx.font = FLOAT_TEXT_FONT;
+    const margin = Math.ceil(ctx.measureText(str).width / 2) + 4;
+    ctx.restore();
+    x = clamp(x, margin, W - margin);
+    y = Math.max(y, 42);   // 60フレームで30px上昇しても上端に余白を残す
+  }
+  texts.push({ x, y, str, color, t: 60, dead: false });
+}
 
 // ============================================================
 //  ステージ構成（スクロール位置で出現）
@@ -1406,18 +1418,19 @@ function useBomb() {
   sfx('bomb');
 }
 // カプセル取得でゲージが1周した（シールド→スピード）ときの自動ストック。
-// ボムが上限未満なら+1（従来どおりボム優先＝チャージは増えない）。上限なら ハイパーパワーアップのチャージ+1（P.hyper、上限 HYPER_CHARGE_MAX=5）。
-// 5 溜まると1回使える。すでに 5 のときに周回してもチャージは 5 のまま（1回分だけ。ストックは貯まらない＝何も起きない）。
+// ボムが上限未満なら+1（従来どおりボム優先＝チャージは増えない）。上限なら ハイパーパワーアップのチャージ+1（P.hyper）。
+// チャージが HYPER_CHARGE_MAX（5）に届いたらストック+1（P.hyperStock、上限なし）にしてチャージは0に戻り、次の周回を溜められる。
 // チャージはボムを使って上限未満になっても保持する（旧 resLaps と同じ。次に満タンの状態で周回したら続きから数える）
 function onGaugeLap() {
   if (P.bombs < BOMB_MAX) {
     P.bombs++;
     addText(P.x, P.y - 26, 'ボムストック+1！', '#ffd27a');
     sfx('power');
-  } else if (P.hyper < HYPER_CHARGE_MAX) {
+  } else {
     P.hyper++;
     if (P.hyper >= HYPER_CHARGE_MAX) {
-      addText(P.x, P.y - 26, 'ハイパーパワーアップ チャージ完了！', '#ff9cf0');
+      P.hyper = 0; P.hyperStock++;
+      addText(P.x, P.y - 26, `ハイパーパワーアップ ストック+1！（×${P.hyperStock}）`, '#ff9cf0', true);
       rings.push({ x: P.x, y: P.y, r: 8, vr: 5, life: 26, max: 26, dead: false });
       sfx('resget');
     } else {
@@ -1425,22 +1438,22 @@ function onGaugeLap() {
     }
   }
 }
-// ハイパーパワーアップ（旧リザレクション。消費型）：ポーズ画面から好きなときに使う。チャージが HYPER_CHARGE_MAX（5）溜まっていると1回使える。
+// ハイパーパワーアップ（旧リザレクション。消費型）：ポーズ画面から好きなときに使う。ストック（P.hyperStock）が1以上あると1回使える。
 // 効果（Round 12）：スピード／ミサイル／ダブル／レーザー／オプションを全て最大（各 *_MAX）にし、シールドを前5・後5（合計 SHIELD_TOTAL_MAX=10）まで全開にする。
 // ・ボムの個数・ゲージの位置・装備中の武器 P.weapon は変えない（ただし weapon 0＝通常弾だけのときはダブル（2）を装備。旧「スナップショットなし」時と同じ判断）
-// ・使うとチャージは 0 に戻り、G.hyperUsed が立つ（隠しボスの出現条件は従来どおり「一度も使っていなければ出現」）
+// ・使うとストックを1消費（チャージ途中の分 P.hyper は保持）し、G.hyperUsed が立つ（隠しボスの出現条件は従来どおり「一度も使っていなければ出現」。ストックを溜めるだけでは立てない）
 // ・死んだ時の装備への復元（旧 deathSnap）は廃止
 // hyperGain：使えば何かが変わるか（全パワーアップが最大・シールドも前5後5・通常弾のままでもない、なら使っても消費するだけなので使わせない）
 function hyperGain() {
   return P.speedLv < SPEED_LV_MAX || P.missile < MISSILE_LV_MAX || P.double < DOUBLE_LV_MAX || P.laser < LASER_LV_MAX || P.options < OPTION_MAX ||
          P.shieldF < SHIELD_SIDE_MAX || P.shieldB < SHIELD_SIDE_MAX || P.weapon === 0;
 }
-// ポーズ画面でハイパーパワーアップを使える状態か：プレイ中・生存中でチャージが満タン、かつ使えば何かが変わるとき。
+// ポーズ画面でハイパーパワーアップを使える状態か：プレイ中・生存中でストックが1以上、かつ使えば何かが変わるとき。
 // 死亡演出中（やられている間）は使えない（復活後に使う。最後の1機でのミスは従来どおりゲームオーバー）
-function hyperReady() { return !!P && state === 'play' && P.alive && P.hyper >= HYPER_CHARGE_MAX && hyperGain(); }
+function hyperReady() { return !!P && state === 'play' && P.alive && P.hyperStock >= 1 && hyperGain(); }
 function useHyper() {
   if (!hyperReady()) return false;
-  P.hyper = 0; G.hyperUsed = true;   // 一度でも使うと、このプレイでは隠しボスが出ない
+  P.hyperStock--; G.hyperUsed = true;   // ストック1消費（チャージ途中の分 P.hyper は保持）。一度でも使うと、このプレイでは隠しボスが出ない
   P.speedLv = SPEED_LV_MAX; P.missile = MISSILE_LV_MAX; P.double = DOUBLE_LV_MAX; P.laser = LASER_LV_MAX; P.options = OPTION_MAX;
   P.shieldF = SHIELD_SIDE_MAX; P.shieldB = SHIELD_SIDE_MAX;
   if (P.weapon === 0) P.weapon = 2;   // 通常弾だけだったときはダブルを装備（オプションはダブルのフォーメーションへ滑らかに移る）
@@ -1451,7 +1464,19 @@ function useHyper() {
 }
 // ポーズ画面のハイパーパワーアップボタン／リセットボタン（タッチ・マウス用の配置。ゲーム座標）
 function resBtnRect() { const w = 300, h = 56; return { x: (W - w) / 2, y: H / 2 + 64, w, h }; }
-function hitResBtn(p) { const b = resBtnRect(), m = 10; return p.x >= b.x - m && p.x <= b.x + b.w + m && p.y >= b.y - m && p.y <= b.y + b.h + m; }
+const HYPER_STOCK_FONT = 'bold 13px ' + FONT;
+function hyperStockLabel() { return `ハイパー ストック ×${P.hyperStock}　（チャージ ${P.hyper}/${HYPER_CHARGE_MAX}）`; }
+function hitResBtn(p) {
+  const b = resBtnRect(), m = 10;
+  if (p.x < b.x - m || p.x > b.x + b.w + m || p.y < b.y - m || p.y > b.y + b.h + m) return false;
+  if (p.y >= b.y) return true;
+  // 上余白では残数行の幅（縁取りを左右2pxずつ含む）だけを判定から外す。
+  ctx.save();
+  ctx.font = HYPER_STOCK_FONT;
+  const halfWidth = ctx.measureText(hyperStockLabel()).width / 2 + 2;
+  ctx.restore();
+  return Math.abs(p.x - W / 2) > halfWidth;
+}
 function resetBtnRect() { const w = 220, h = 46; return { x: (W - w) / 2, y: H / 2 + 150, w, h }; }
 function hitResetBtn(p) { const b = resetBtnRect(), m = 10; return p.x >= b.x - m && p.x <= b.x + b.w + m && p.y >= b.y - m && p.y <= b.y + b.h + m; }
 function touchesTerrain(cx, cy) {
@@ -1690,13 +1715,13 @@ function killPlayer() {
   const cx = Math.max(P.x, 150);
   dropCap(cx, clamp(P.y, ceilY(cx) + 16, groundY(cx) - 16), true);
   // ミサイルLv・ダブルLv・レーザーLv・シールド（前・後ろとも0枚。次の取得で前2に戻る）も含めて全装備をリセット
-  // （ボムとハイパーパワーアップのチャージ P.hyper は持ち越し。Round 12 で「死んだ時の装備」の記録 deathSnap は廃止）
+  // （ボムとハイパーパワーアップのチャージ P.hyper・ストック P.hyperStock は持ち越し。Round 12 で「死んだ時の装備」の記録 deathSnap は廃止）
   P.speedLv = 0; P.missile = 0; P.double = 0; P.laser = 0; P.weapon = 0; P.options = 0; P.shieldF = 0; P.shieldB = 0; P.gauge = -1;
   G.lives--;
 }
 function respawn() {
   P.alive = true; P.x = 90; P.y = clamp(gapMid(90), 70, H - 70); P.px = P.x; P.py = P.y;
-  P.inv = 150; P.shotCd = 0; P.tilt = 0;
+  P.inv = 210; P.shotCd = 0; P.tilt = 0;   // 復活後の無敵 3.5秒（60fps）
   touch.accX = touch.accY = touch.adjY = 0;
   resetTrail(P);
   ebul.length = 0;
@@ -3182,7 +3207,7 @@ function update() {
         // ハイパーパワーアップはポーズ画面からだけ使える（Enter / パッドA・X / 画面のボタン）。使ったらポーズを閉じてプレイに戻る
         else if (resArmed && (pressed.Enter || pressed.NumpadEnter || pressed.GpRes || pressed.TouchRes)) {
           if (useHyper()) paused = false;
-          else if (P.hyper >= HYPER_CHARGE_MAX) sfx('deny');   // チャージは満タンだが今は使えない（やられている間／全パワーアップ最大でシールドも前5後5）
+          else if (P.hyperStock >= 1) sfx('deny');   // ストックはあるが今は使えない（やられている間／全パワーアップ最大でシールドも前5後5）
         }
       }
       else stepGame();
@@ -4476,21 +4501,23 @@ function drawHUD() {
   ctx.textAlign = 'left';
   const bombTxt = 'ボム ×' + P.bombs;
   ctx.fillStyle = P.bombs > 0 ? '#ffd27a' : 'rgba(160,150,120,0.6)'; ctx.fillText(bombTxt, gr + 10, gy + ch / 2 + 1);
-  // ボム表示の1段上：「⚡ ハイパーパワーアップ ●●●○○」（チャージの進みを HYPER_CHARGE_MAX=5 個の●○で示す）。
-  // チャージがあるか、ボム満タンで進みが見える状態（次の周回からチャージが溜まる）のときだけ出す。
-  // チャージが満タン（5）のときは使えることが分かるよう、明るい色で点滅させる（ポーズ画面から使う。文字列は変えず、右端の ●×5 も明るくする）
-  if (P.hyper > 0 || P.bombs >= BOMB_MAX) {
+  // ボム表示の1段上：「⚡ ハイパーパワーアップ ●●●○○ ×2」（チャージの進みを HYPER_CHARGE_MAX=5 個の●○で、ストック数を ×N で示す）。
+  // ストックかチャージがあるか、ボム満タンで進みが見える状態（次の周回からチャージが溜まる）のときだけ出す。
+  // ストックが1以上のときは使えることが分かるよう、明るい色で点滅させる（ポーズ画面から使う。文字列は変えず、右端の ●○ と ×N も明るくする）
+  if (P.hyper > 0 || P.hyperStock > 0 || P.bombs >= BOMB_MAX) {
     ctx.font = 'bold 11px ' + FONT;
-    const full = P.hyper >= HYPER_CHARGE_MAX, rx = W - 6;
-    const prog = '●'.repeat(P.hyper) + '○'.repeat(HYPER_CHARGE_MAX - P.hyper);
+    const full = P.hyperStock >= 1, rx = W - 6;
+    const prog = '●'.repeat(P.hyper) + '○'.repeat(HYPER_CHARGE_MAX - P.hyper) + (P.hyperStock > 0 ? ' ×' + P.hyperStock : '');
     const s = '⚡ ハイパーパワーアップ';
     if (full) {
       const a = 0.55 + 0.45 * Math.sin(frameCount * 0.2);
       ctx.fillStyle = `rgba(255,${200 + 40 * a | 0},250,${0.6 + 0.4 * a})`;
     } else ctx.fillStyle = 'rgba(230,184,255,0.8)';
-    // 右端に進み（●○×5）を右揃えで置き、残りの幅に収まらない文字は横方向だけ縮めて描く
-    ctx.fillText(s, gr + 10, gy - 9, Math.max(40, rx - (gr + 10) - 56));
-    ctx.textAlign = 'right'; ctx.fillStyle = full ? '#ffe0fa' : 'rgba(230,184,255,0.8)'; ctx.fillText(prog, rx, gy - 9); ctx.textAlign = 'left';
+    // フォントごとの実幅で進みと残数の領域を確保。桁数が多くてもラベルとの間を4px空ける
+    const room = rx - (gr + 10) - 4;
+    const progWidth = Math.min(Math.ceil(ctx.measureText(prog).width), room - 40);
+    ctx.fillText(s, gr + 10, gy - 9, room - progWidth);
+    ctx.textAlign = 'right'; ctx.fillStyle = full ? '#ffe0fa' : 'rgba(230,184,255,0.8)'; ctx.fillText(prog, rx, gy - 9, progWidth); ctx.textAlign = 'left';
     ctx.font = 'bold 12px ' + FONT;
   }
   // 盾：前ガード・後ろガードの枚数を「盾 前2 後1」の数値で表示（合計1枚以上のときだけ。どちらかが0枚なら「前0」のように出す）
@@ -4524,7 +4551,7 @@ function drawHUD() {
     if (st) outlinedText(st[0], W / 2, by + 26, st[1]);
   }
   // 浮遊テキスト
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = 'bold 15px ' + FONT;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = FLOAT_TEXT_FONT;
   for (const t of texts) { ctx.globalAlpha = Math.min(1, t.t / 20); outlinedText(t.str, t.x, t.y, t.color); }
   ctx.globalAlpha = 1;
   // バナー（banner.t は stepGame でしか減らないので、プレイ中だけ描く）
@@ -4666,9 +4693,11 @@ function render() {
     ctx.font = '900 48px ' + FONT; outlinedText('ポーズ中', W / 2, H / 2 - 20, '#ffffff');
     ctx.font = 'bold 18px ' + FONT;
     outlinedText(touchUIOn() ? '右上の ▶ ボタン / P / START で再開' : 'P / START で再開', W / 2, H / 2 + 30, '#cfe0ff');
-    // チャージが満タン（HYPER_CHARGE_MAX）のときは「ハイパーパワーアップを使う」ボタンを出す。使えるのは生存中で、使えば何かが上がるときだけ（それ以外は灰色＋理由）
-    if (P.hyper >= HYPER_CHARGE_MAX) {
+    // ストックが1以上のときは「ハイパーパワーアップを使う」ボタンを出す（ボタンの上にストック数とチャージの進みも表示）。使えるのは生存中で、使えば何かが上がるときだけ（それ以外は灰色＋理由）
+    if (P.hyperStock >= 1) {
       const b = resBtnRect(), on = hyperReady(), pl = 0.7 + 0.3 * Math.sin(frameCount * 0.15);
+      ctx.font = HYPER_STOCK_FONT;
+      outlinedText(hyperStockLabel(), W / 2, b.y - 8, on ? '#ffd0f6' : 'rgba(210,200,225,0.7)');
       ctx.fillStyle = on ? `rgba(200,60,180,${0.45 + 0.25 * pl})` : 'rgba(60,50,80,0.6)'; ctx.fillRect(b.x, b.y, b.w, b.h);
       ctx.strokeStyle = on ? '#ffd0f6' : 'rgba(190,170,210,0.6)'; ctx.lineWidth = 2.5; ctx.strokeRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2);
       ctx.font = '900 20px ' + FONT; outlinedText('⚡ ハイパーパワーアップを使う', W / 2, b.y + 20, on ? '#ffffff' : 'rgba(210,200,225,0.7)');
