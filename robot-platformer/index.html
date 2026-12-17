@@ -97,10 +97,12 @@ var RP = {};
   var GAUGE_DRAIN = 13 / 60;   // 飛行・ダッシュ中の毎フレーム減少量（1秒あたり13 → 連続約7.7秒）
   var GAUGE_PUNCH = 8;         // パンチ1回
   var GAUGE_HURT = 30;         // 変身中の被弾
-  var WALK_STEP = 9;           // 歩行ポーズの切替フレーム数（最高速度時）
+  var WALK_STEP = 7;           // 歩行ポーズの切替フレーム数（ちびロボ・最高速度時）。1周期14フレーム≒0.23秒、2.8px/fで1周期≒39px進む
+  var WALKER_STEP = 10;        // 歩行ロボ(敵)の切替フレーム数
+  var BIG_CLK = 0.8;           // 大型ロボは歩行時計をゆっくり進める（1ポーズ≒8.75フレーム。どっしり歩く）
   RP.CONST = { CAR_BREAK_SPEED: CAR_BREAK_SPEED, CAR_KILL_SPEED: CAR_KILL_SPEED, INV_FRAMES: INV_FRAMES, HURT_INV: HURT_INV,
                PUNCH_REACH: PUNCH_REACH, PUNCH_DUR: PUNCH_DUR, BOSS_HP: BOSS_HP, HP_MAX: HP_MAX, GAUGE_MAX: GAUGE_MAX,
-               GAUGE_DRAIN: GAUGE_DRAIN, GAUGE_PUNCH: GAUGE_PUNCH, GAUGE_HURT: GAUGE_HURT, WALK_STEP: WALK_STEP };
+               GAUGE_DRAIN: GAUGE_DRAIN, GAUGE_PUNCH: GAUGE_PUNCH, GAUGE_HURT: GAUGE_HURT, WALK_STEP: WALK_STEP, WALKER_STEP: WALKER_STEP };
 
   var SOLID = { '#': 1, 'B': 1, 'C': 1, 'R': 1 };
   RP.isSolidChar = function (c) { return !!SOLID[c]; };
@@ -452,7 +454,7 @@ var RP = {};
 
     // 歩行ポーズ: 地上で動いている間、一定フレームごとに通常/歩行を交互に切り替える（速度に応じて速さが変わる）
     var moving = p.onGround && Math.abs(p.vx) > 0.3;
-    if (moving) p.walkClk += Math.max(0.5, Math.min(1.8, Math.abs(p.vx) / (F.speed || 1)));
+    if (moving) p.walkClk += Math.max(0.5, Math.min(1.8, Math.abs(p.vx) / (F.speed || 1))) * (p.form === 'big' ? BIG_CLK : 1);
     else p.walkClk = 0;
     p.pose = 'stand';
     if (p.form === 'big' && p.punchT > 0 && p.punchT <= PUNCH_DUR - 2 && p.punchT >= 3) p.pose = 'punch';
@@ -508,7 +510,7 @@ var RP = {};
         }
         if (moveX(g, e, e.dir * e.speed, false)) e.dir = -e.dir;
         // 歩行ポーズ: 地上を歩いている間、一定フレームごとに通常/歩行を切り替える
-        if (e.onGround && e.speed > 0) { e.walkClk = (e.walkClk || 0) + 1; e.pose = Math.floor(e.walkClk / (WALK_STEP + 1)) % 2 === 1 ? 'walk' : 'stand'; }
+        if (e.onGround && e.speed > 0) { e.walkClk = (e.walkClk || 0) + 1; e.pose = Math.floor(e.walkClk / WALKER_STEP) % 2 === 1 ? 'walk' : 'stand'; }
         else { e.walkClk = 0; e.pose = 'stand'; }
         if (e.y > g.H + 40) g.enemies.splice(i, 1);
       } else if (e.kind === 'drone') {
@@ -1304,19 +1306,22 @@ window.RP_ASSETS={"hero": {"src": "data:image/webp;base64,UklGRiQiAABXRUJQVlA4WA
   }
 
   // ================= キャラ描画 =================
-  var WSTEP = RP.CONST.WALK_STEP;
+  var WSTEP = RP.CONST.WALK_STEP, WKSTEP = RP.CONST.WALKER_STEP;
   function drawPlayer(g) {
     var p = g.p;
     if (p.inv > 0 && g.state === 'play' && Math.floor(p.inv / 4) % 2 === 0) return;
     var cx = p.x + p.w / 2, bottom = p.y + p.h;
     var flip = p.face < 0, moving = p.onGround && Math.abs(p.vx) > 0.3;
     // 歩行の上下動（画像・図形どちらでも動きが分かる）。切替1周期=2*WSTEP フレーム
-    var bob = moving ? -Math.abs(Math.sin(p.walkClk / WSTEP * Math.PI)) * 2.6 : 0;
+    var bob = moving ? -Math.abs(Math.sin(p.walkClk / WSTEP * Math.PI)) * 2 : 0;
+    // 足踏みの左右の揺れ（トコトコ感）: 通常ポーズ中は+、歩行ポーズ中は−に傾き、少し前かがみ。足元を支点に回転する
+    var swayK = moving ? Math.sin(p.walkClk / WSTEP * Math.PI) : 0;
     var fbStep = moving ? (Math.floor(p.walkClk / WSTEP) % 2 === 0 ? 1 : 2) : 0;   // 図形フォールバックの足入れ替え
     var rot = 0, sy = 1;
     if (!p.onGround) sy = p.vy < -1 ? 1.06 : 1;
     if (g.state === 'dying') rot = Math.sin(g.t * 0.4) * 0.5;
     var f = p.form;
+    if (moving && g.state !== 'dying' && (f === 'small' || f === 'big')) rot = swayK * (f === 'small' ? 0.07 : 0.035) + p.face * (f === 'small' ? 0.04 : 0.02);
     if (f === 'small') {
       if (!drawSprite(p.pose === 'walk' ? 'hero_walk' : 'hero', cx, bottom + 3 + bob, 27, { flip: flip, rot: rot, sy: sy })) fbHero(cx, bottom + 2 + bob, 0.95, flip, fbStep);
     } else if (f === 'plane') {
@@ -1331,7 +1336,7 @@ window.RP_ASSETS={"hero": {"src": "data:image/webp;base64,UklGRiQiAABXRUJQVlA4WA
     } else {
       var punching = p.pose === 'punch';
       var nm = punching ? 'big_punch' : p.pose === 'walk' ? 'big_walk' : 'big';
-      if (!drawSprite(nm, cx, bottom + 3 + bob, 56, { flip: flip })) fbBig(cx, bottom + 2 + bob, 62, flip, fbStep, punching);
+      if (!drawSprite(nm, cx, bottom + 3 + bob, 56, { flip: flip, rot: punching ? 0 : rot })) fbBig(cx, bottom + 2 + bob, 62, flip, fbStep, punching);
     }
     // 変身エフェクト
     if (p.tfT > 0) {
@@ -1370,11 +1375,11 @@ window.RP_ASSETS={"hero": {"src": "data:image/webp;base64,UklGRiQiAABXRUJQVlA4WA
     var cx = e.x + e.w / 2;
     if (e.kind === 'walker') {
       var wk = e.state === 'alive' && e.pose === 'walk';
-      var sw = e.state === 'alive' ? Math.sin((e.walkClk || 0) / (WSTEP + 1) * Math.PI) * 0.05 : 0;
-      var wb = e.state === 'alive' && e.onGround ? -Math.abs(Math.sin((e.walkClk || 0) / (WSTEP + 1) * Math.PI)) * 2 : 0;
+      var sw = e.state === 'alive' ? Math.sin((e.walkClk || 0) / WKSTEP * Math.PI) * 0.05 : 0;
+      var wb = e.state === 'alive' && e.onGround ? -Math.abs(Math.sin((e.walkClk || 0) / WKSTEP * Math.PI)) * 2 : 0;
       var o = { flip: e.dir > 0, rot: e.state === 'fly' ? g.t * 0.4 : sw };
       if (e.state === 'squash') o.sy = 0.35;
-      if (!drawSprite(wk ? 'walker_walk' : 'walker', cx, e.y + e.h + 3 + wb, 38, o)) fbWalker(cx, e.y + e.h + 2 + wb, 38, e.dir > 0, e.state === 'alive' && e.onGround && (e.walkClk || 0) > 0 ? (Math.floor(e.walkClk / (WSTEP + 1)) % 2 === 0 ? 1 : 2) : 0);
+      if (!drawSprite(wk ? 'walker_walk' : 'walker', cx, e.y + e.h + 3 + wb, 38, o)) fbWalker(cx, e.y + e.h + 2 + wb, 38, e.dir > 0, e.state === 'alive' && e.onGround && (e.walkClk || 0) > 0 ? (Math.floor(e.walkClk / WKSTEP) % 2 === 0 ? 1 : 2) : 0);
     } else {
       var cy = e.y + e.h / 2;
       if (!drawImg('drone', cx, cy + 18, 50, { flip: e.dir > 0, rot: e.state === 'fly' ? g.t * 0.4 : Math.sin(g.t * 0.1) * 0.05, sy: e.state === 'squash' ? 0.35 : 1 })) fbDrone(cx, cy, 48);
