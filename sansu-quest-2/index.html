@@ -1109,6 +1109,13 @@ button{font-family:inherit;cursor:pointer}
 }
 
 
+/* Keep battle sprites sized by species and rank; leave treasure chests alone. */
+ @supports (height:1cqh){
+  .enemy-pos.battle-enemy{--enemy-max-h:86cqh;--enemy-max-w:50cqw;height:min(calc(var(--eh) * var(--es,1)),var(--enemy-max-h),var(--enemy-max-w))}
+  .enemy-pos.battle-enemy.bossglow{--enemy-max-h:88cqh;--enemy-max-w:54cqw}
+  .enemy-pos.battle-enemy.tennou-size{--enemy-max-h:91cqh;--enemy-max-w:55cqw}
+  .enemy-pos.battle-enemy.final-size{--enemy-max-h:94cqh;--enemy-max-w:57cqw}
+}
 /* At 320x568 the long-question block must leave room for both the boss and warnings. */
 @media (max-aspect-ratio:1/1) and (max-width:360px) and (max-height:650px){
   .qpanel{padding:4px 8px 3px;gap:2px}
@@ -4687,6 +4694,20 @@ function tennouCrown(e) {
   return poly(`${cx - 22},${b} ${cx - 20},${b - 24} ${cx - 10},${b - 12} ${cx},${b - 30} ${cx + 10},${b - 12} ${cx + 20},${b - 24} ${cx + 22},${b}`, GOLD, 3) +
     circ(cx, b - 10, 4, gem, 1.5) + circ(cx - 14, b - 6, 2.6, gem, 1.2) + circ(cx + 14, b - 6, 2.6, gem, 1.2);
 }
+// Scale in the battle scene only; do not change enemy stats.
+const ENEMY_DISPLAY_SCALE = Object.freeze({
+  slime:.50, red_slime:.56, poison_slime:.60, metal_almiraj:.48, almiraj:.60,
+  big_almiraj:.78, king_slime:.82, mimic:.68, bigeye:.66,
+  squid:.72, ghost_squid:.66, cockatrice:.73, lamia:.77, werewolf:.80,
+  griffin:.82, vapula:.83, hippogriff:.84, manticore:.84, minotaur:.86,
+  werelion:.87, dark_griffin:.87, frost_manticore:.88, chimera:.93, dragon:.98
+});
+function enemyDisplayScale(e) {
+  if (e.finalBoss) return 1.40;
+  if (e.tennou) return 1.15;
+  const normal = ENEMY_DISPLAY_SCALE[e.id] ?? (e.tier === 'weak' ? .57 : e.tier === 'strong' ? .88 : .76);
+  return e.isBoss ? .82 + normal * .28 : normal;
+}
 function enemySvg(e) {
   if (e.id && e.shape !== 'chest' && e.shape !== 'chestOpen' && artOk('enemy.' + e.id)) return svgWrap(artImage('enemy.' + e.id));   // 画像（四天王・大魔王も同じ。光・大きさは CSS／--es で従来どおり）
   if (e.shape === 'chest') return svgWrap(chestSvg(false, '#9a6a34', '#5a3a18'));
@@ -4894,6 +4915,14 @@ function artImage(key) {
   return `<image href="${u}" xlink:href="${u}" x="${L.x}" y="${L.y}" width="${L.w}" height="${L.h}" preserveAspectRatio="none"/>`;
 }
 // 勇者（画像）。体 → 武器 → こぶしの重ね絵 → 盾。武器・盾は画像パーツ（weapon.<id> / shield.<id>）があればそれを、なければ従来の図形を、画像のこぶし位置(anchors)へ寄せて重ねる。攻撃ポーズは武器を前へ傾ける
+function swordGripDetail(x, y, rotation, stick) {
+  // The fingers are in front of the handle and move with the two pose anchors.
+  const hide = stick ? "#79512f" : "#584035";
+  return `<g class="sword-grip" transform="translate(${x} ${y}) rotate(${rotation})">` +
+    `<path d="M0 -8V7" fill="none" stroke="${hide}" stroke-width="4.8" stroke-linecap="round"/>` +
+    `<path d="M-4 -4Q1 -5 3 -2 M-4 0Q1 -1 3 2 M-4 4Q0 3 2 6" fill="none" stroke="#80684b" stroke-width="2.9" stroke-linecap="round"/>` +
+    `<path d="M-4 -4.5Q1 -5.5 3 -2.5 M-4 -.5Q1 -1.5 3 1.5 M-4 3.5Q0 2.5 2 5.5" fill="none" stroke="#f2d9a6" stroke-width="1.65" stroke-linecap="round"/></g>`;
+}
 function heroArtSvg(weaponId, shieldId) {
   if (!artOk('hero.idle')) return null;
   const wid = weaponId || START_WEAPON, sid = shieldId || START_SHIELD;
@@ -4902,15 +4931,17 @@ function heroArtSvg(weaponId, shieldId) {
   const shield = artOk(sKey) ? artImage(sKey) : shieldShape(sid);       // 画像パーツ／従来の図形（どちらも中心が (62,142)）
   const pose = (key, rot) => {
     const A = ART.layout[key].anchors || { weapon: [160, 150], shield: [62, 142] };
+    const [x,y] = A.weapon, pivotY = artOk(wKey) ? 150 : (wid === "wood_stick" ? 144 : 141);
     return artImage(key) +
-      `<g transform="translate(${A.weapon[0] - 160} ${A.weapon[1] - 150}) rotate(${rot} 160 150)">${weapon}</g>` +
-      (artOk(wKey) && artOk(key + '.fist') ? artImage(key + '.fist') : '') +   // 握っている見え方：こぶしだけを武器の前へ戻す（画像の武器のときだけ）
+      `<g class="held-weapon" transform="translate(${x} ${y}) rotate(${rot}) translate(-160 -${pivotY})">${weapon}</g>` +
+      (artOk(key + '.fist') ? artImage(key + '.fist') : '') +
+      swordGripDetail(x, y, rot, wid === 'wood_stick') +
       `<g transform="translate(${A.shield[0] - 62} ${A.shield[1] - 142})">${shield}</g>`;
   };
-  const idle = pose('hero.idle', 28);
+  const idle = pose('hero.idle', 19);
   // 攻撃画像がないときは、突進中に待機画像を隠す poseOff を適用しない。
   if (!artOk('hero.attack')) return svgWrap(idle);
-  return svgWrap(`<g class="pose-idle">${idle}</g><g class="pose-attack">${pose('hero.attack', 62)}</g>`);
+  return svgWrap(`<g class="pose-idle">${idle}</g><g class="pose-attack">${pose('hero.attack', 53)}</g>`);
 }
 function companionArtSvg(id, tired) {
   const key = 'ally.' + id + (tired ? '.tired' : '.normal');
@@ -4925,8 +4956,9 @@ function heroSvg(weaponId, shieldId) {
   // ナイト（#8aa0c8 / #4a5f90）の色は使わない
   const c = '#2a6ad0', c2 = '#1a3a8a', CAPE = '#c8243c', CAPE2 = '#8a1226';
   const weapon = weaponShape(weaponId || START_WEAPON), shield = shieldShape(shieldId || START_SHIELD);
+  const stick = (weaponId || START_WEAPON) === 'wood_stick';
   return svgWrap(
-    weapon +
+    `<g class="held-weapon" transform="translate(152 137) rotate(15) translate(-160 -${stick ? 144 : 141})">${weapon}</g>` +
     // 大きな赤マント：首元から背中〜左右に大きく広がり、すそがギザギザに足元近くまで垂れる（右は剣の握りを隠さない範囲）
     path('M80 102 Q40 116 26 186 L50 176 L60 194 L80 178 L100 196 L120 178 L140 194 L150 176 Q142 136 130 102Z', CAPE, 3) +
     path('M80 108 Q52 124 44 176 L60 168 Q66 140 84 122Z', CAPE2, 0) + path('M124 110 Q140 134 142 170 L130 176 Q130 140 118 120Z', CAPE2, 0) +
@@ -4937,7 +4969,7 @@ function heroSvg(weaponId, shieldId) {
     path('M76 106 L130 106 L134 160 L72 160Z', c) + poly('86,112 122,112 118,142 90,142', '#6aa0f4', 2.5) + line('M87 113 L121 113 L117 141 L91 141Z', GOLD, 2.2) + hl('M92 118 L92 138') +
     poly('104,118 112,127 104,136 96,127', CAPE, 2) + poly('72,148 134,148 134,160 72,160', c2, 2.5) + poly('96,147 112,147 112,161 96,161', GOLD, 2) + circ(104, 154, 3, CAPE, 1.2) +
     poly('68,104 92,102 90,120 64,118', GOLD, 3) + line('M68 108 L88 106', '#fff6b0', 2.5, .7) + poly('116,102 140,104 144,118 118,120', GOLD, 3) + line('M120 106 L138 108', '#fff6b0', 2.5, .7) +
-    poly('124,112 142,114 154,132 146,142 128,130', c, 3) + line('M130 116 L146 120', GOLD, 2.5) + circ(152, 138, 8, GOLD, 2.5) +
+    poly('124,112 142,114 154,132 146,142 128,130', c, 3) + line('M130 116 L146 120', GOLD, 2.5) + circ(152, 138, 8, GOLD, 2.5) + swordGripDetail(152, 137, 15, stick) +
     shield +
     circ(104, 82, 25, SKIN, 3) + cheeks(94, 114, 85) + gentleEyes(94, 114, 85, 4.4, OL, false) + gentleMouth(104, 94, false) +
     // 髪：額の上ともみあげだけ（顔・目・眉は隠さない）
@@ -5369,9 +5401,9 @@ function initDOM() {
   function showEnemy(e, animate) {
     ui.enemyView = e;
     el.enemyIdle.innerHTML = enemySvg(e);
-    const es = (e.scale || 1) * (e.isBoss && !e.scale ? 1.1 : 1);
+    const es = enemyDisplayScale(e);
     el.enemyPos.style.setProperty('--es', es);
-    el.enemyPos.className = 'enemy-pos' + (e.metal ? ' metal' : '') + (e.isBoss ? ' bossglow' : '');
+    el.enemyPos.className = 'enemy-pos battle-enemy' + (e.metal ? ' metal' : '') + (e.isBoss ? ' bossglow' : '') + (e.finalBoss ? ' final-size' : e.tennou ? ' tennou-size' : '');
     el.enemyBody.className = 'enemy-body';
     el.stage.classList.toggle('bossfloor', !!e.isBoss);
     if (animate) playAnim(el.enemyBody, 'enter', 800);
