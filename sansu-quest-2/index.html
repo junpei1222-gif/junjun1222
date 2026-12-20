@@ -4915,33 +4915,24 @@ function artImage(key) {
   return `<image href="${u}" xlink:href="${u}" x="${L.x}" y="${L.y}" width="${L.w}" height="${L.h}" preserveAspectRatio="none"/>`;
 }
 // 勇者（画像）。体 → 武器 → こぶしの重ね絵 → 盾。武器・盾は画像パーツ（weapon.<id> / shield.<id>）があればそれを、なければ従来の図形を、画像のこぶし位置(anchors)へ寄せて重ねる。攻撃ポーズは武器を前へ傾ける
-function swordGripDetail(x, y, rotation, stick) {
-  // The fingers are in front of the handle and move with the two pose anchors.
-  const hide = stick ? "#79512f" : "#584035";
-  return `<g class="sword-grip" transform="translate(${x} ${y}) rotate(${rotation})">` +
-    `<path d="M0 -8V7" fill="none" stroke="${hide}" stroke-width="4.8" stroke-linecap="round"/>` +
-    `<path d="M-4 -4Q1 -5 3 -2 M-4 0Q1 -1 3 2 M-4 4Q0 3 2 6" fill="none" stroke="#80684b" stroke-width="2.9" stroke-linecap="round"/>` +
-    `<path d="M-4 -4.5Q1 -5.5 3 -2.5 M-4 -.5Q1 -1.5 3 1.5 M-4 3.5Q0 2.5 2 5.5" fill="none" stroke="#f2d9a6" stroke-width="1.65" stroke-linecap="round"/></g>`;
-}
 function heroArtSvg(weaponId, shieldId) {
   if (!artOk('hero.idle')) return null;
   const wid = weaponId || START_WEAPON, sid = shieldId || START_SHIELD;
   const wKey = 'weapon.' + wid, sKey = 'shield.' + sid;
   const weapon = artOk(wKey) ? artImage(wKey) : weaponShape(wid);       // 画像パーツ（握りの中心が (160,150)）／従来の図形（つかの中心が (160,150)）
   const shield = artOk(sKey) ? artImage(sKey) : shieldShape(sid);       // 画像パーツ／従来の図形（どちらも中心が (62,142)）
-  const pose = (key, rot) => {
+  const pose = (key, rot, shieldNudge) => {
     const A = ART.layout[key].anchors || { weapon: [160, 150], shield: [62, 142] };
     const [x,y] = A.weapon, pivotY = artOk(wKey) ? 150 : (wid === "wood_stick" ? 144 : 141);
     return artImage(key) +
       `<g class="held-weapon" transform="translate(${x} ${y}) rotate(${rot}) translate(-160 -${pivotY})">${weapon}</g>` +
-      (artOk(key + '.fist') ? artImage(key + '.fist') : '') +
-      swordGripDetail(x, y, rot, wid === 'wood_stick') +
-      `<g transform="translate(${A.shield[0] - 62} ${A.shield[1] - 142})">${shield}</g>`;
+      (artOk(key + '.fist') ? `<g class="original-fist">${artImage(key + '.fist')}</g>` : '') +
+      `<g class="held-shield" transform="translate(${A.shield[0] - 62 + shieldNudge[0]} ${A.shield[1] - 142 + shieldNudge[1]})">${shield}</g>`;
   };
-  const idle = pose('hero.idle', 19);
+  const idle = pose('hero.idle', wid === 'legend_sword' ? 26 : 22, [-4, 6]);
   // 攻撃画像がないときは、突進中に待機画像を隠す poseOff を適用しない。
   if (!artOk('hero.attack')) return svgWrap(idle);
-  return svgWrap(`<g class="pose-idle">${idle}</g><g class="pose-attack">${pose('hero.attack', 53)}</g>`);
+  return svgWrap(`<g class="pose-idle">${idle}</g><g class="pose-attack">${pose('hero.attack', 50, [-8, 7])}</g>`);
 }
 function companionArtSvg(id, tired) {
   const key = 'ally.' + id + (tired ? '.tired' : '.normal');
@@ -4969,8 +4960,8 @@ function heroSvg(weaponId, shieldId) {
     path('M76 106 L130 106 L134 160 L72 160Z', c) + poly('86,112 122,112 118,142 90,142', '#6aa0f4', 2.5) + line('M87 113 L121 113 L117 141 L91 141Z', GOLD, 2.2) + hl('M92 118 L92 138') +
     poly('104,118 112,127 104,136 96,127', CAPE, 2) + poly('72,148 134,148 134,160 72,160', c2, 2.5) + poly('96,147 112,147 112,161 96,161', GOLD, 2) + circ(104, 154, 3, CAPE, 1.2) +
     poly('68,104 92,102 90,120 64,118', GOLD, 3) + line('M68 108 L88 106', '#fff6b0', 2.5, .7) + poly('116,102 140,104 144,118 118,120', GOLD, 3) + line('M120 106 L138 108', '#fff6b0', 2.5, .7) +
-    poly('124,112 142,114 154,132 146,142 128,130', c, 3) + line('M130 116 L146 120', GOLD, 2.5) + circ(152, 138, 8, GOLD, 2.5) + swordGripDetail(152, 137, 15, stick) +
-    shield +
+    poly('124,112 142,114 154,132 146,142 128,130', c, 3) + line('M130 116 L146 120', GOLD, 2.5) + circ(152, 138, 8, GOLD, 2.5) +
+    `<g class="held-shield" transform="translate(-2 3)">${shield}</g>` +
     circ(104, 82, 25, SKIN, 3) + cheeks(94, 114, 85) + gentleEyes(94, 114, 85, 4.4, OL, false) + gentleMouth(104, 94, false) +
     // 髪：額の上ともみあげだけ（顔・目・眉は隠さない）
     path('M78 80 Q74 56 104 54 Q134 56 130 80 Q124 68 104 66 Q84 68 78 80Z', '#7a4a22', 3) + poly('77,80 85,78 86,96 79,92', '#7a4a22', 2.5) + poly('131,80 123,78 122,96 129,92', '#7a4a22', 2.5) +
