@@ -664,6 +664,8 @@ button{font-family:inherit;cursor:pointer}
 .ally-pos{position:absolute;bottom:7%;left:1.5%;height:37%;aspect-ratio:1;z-index:12;pointer-events:none;transform-origin:50% 100%}
 .ally-pos svg{width:100%;height:100%;display:block;overflow:visible}
 .ally-idle{position:absolute;inset:0;transform-origin:50% 100%;animation:idle 2.6s ease-in-out infinite;animation-delay:-1.2s}
+.ally-idle>svg{transform-origin:50% 96%;transform:scale(.85)}
+.ally-pos>.shadow{transform:scaleX(.85)}
 .ally-pos.tired .ally-idle{animation-duration:4.6s;filter:saturate(.55) brightness(.9)}
 .ally-pos.cast{animation:heroCast .6s ease-out both}
 .ally-pos.revive{animation:lvGlow 1.4s ease-out both}
